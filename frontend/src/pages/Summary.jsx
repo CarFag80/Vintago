@@ -6,10 +6,12 @@ import JourneyMap from "@/components/JourneyMap";
 import StopsList from "@/components/StopsList";
 import ExportActions from "@/components/ExportActions";
 import { useJourney } from "@/context/JourneyContext";
+import { useI18n } from "@/i18n/I18nContext";
 import { formatShortDate } from "@/lib/format";
 
 export default function Summary() {
   const { state } = useJourney();
+  const { t, locale } = useI18n();
 
   const stats = useMemo(() => {
     const dayKeys = new Set(
@@ -42,9 +44,9 @@ export default function Summary() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12" data-testid="summary-page">
         <EmptyState
           icon={BarChart3}
-          title="No journey to summarize yet"
-          description="Add photos and build a few stops to see your trip come together here."
-          actionLabel="Upload photos"
+          title={t("summary.empty_title")}
+          description={t("summary.empty_body")}
+          actionLabel={t("summary.empty_cta")}
           actionTo="/"
           testId="summary-empty"
         />
@@ -57,17 +59,17 @@ export default function Summary() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <div className="text-xs uppercase tracking-[0.22em] text-vintago-terracotta font-semibold">
-            Journey summary
+            {t("summary.eyebrow")}
           </div>
           <h1
             className="text-3xl sm:text-4xl font-medium tracking-tight text-vintago-ink mt-2"
             style={{ fontFamily: "Outfit, sans-serif", letterSpacing: "-0.03em" }}
           >
-            Your trip at a glance
+            {t("summary.title")}
           </h1>
           {dateRange && (
             <p className="text-vintago-ink-soft mt-2 leading-relaxed">
-              {formatShortDate(dateRange.start)} — {formatShortDate(dateRange.end)}
+              {formatShortDate(dateRange.start, locale)} — {formatShortDate(dateRange.end, locale)}
             </p>
           )}
         </div>
@@ -87,7 +89,7 @@ export default function Summary() {
             className="text-xl font-medium text-vintago-ink mb-3"
             style={{ fontFamily: "Outfit, sans-serif", letterSpacing: "-0.02em" }}
           >
-            Stops in order
+            {t("summary.stops_in_order")}
           </h2>
           <StopsList compact />
         </div>

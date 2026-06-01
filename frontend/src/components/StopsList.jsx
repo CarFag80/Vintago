@@ -1,9 +1,11 @@
 import { MapPin, Pencil, Trash2, Camera } from "lucide-react";
 import { useJourney } from "@/context/JourneyContext";
+import { useI18n } from "@/i18n/I18nContext";
 import { formatShortDate, formatCoords } from "@/lib/format";
 
 export default function StopsList({ onEdit, onFocus, compact = false }) {
   const { state, dispatch } = useJourney();
+  const { t, locale } = useI18n();
   const stops = [...state.stops].sort((a, b) => {
     const da = a.date ? new Date(a.date).getTime() : 0;
     const db = b.date ? new Date(b.date).getTime() : 0;
@@ -16,7 +18,7 @@ export default function StopsList({ onEdit, onFocus, compact = false }) {
         className="bg-vintago-surface border border-dashed border-vintago-border rounded-3xl p-8 text-center text-sm text-vintago-ink-soft"
         data-testid="stops-empty"
       >
-        No stops yet. Click anywhere on the map to drop your first one.
+        {t("stops.empty")}
       </div>
     );
   }
@@ -42,14 +44,14 @@ export default function StopsList({ onEdit, onFocus, compact = false }) {
                   {stop.name}
                 </div>
                 <div className="text-xs text-vintago-ink-soft mt-0.5">
-                  {formatShortDate(stop.date)} · <span className="font-mono">{formatCoords(stop.lat, stop.lng)}</span>
+                  {formatShortDate(stop.date, locale)} · <span className="font-mono">{formatCoords(stop.lat, stop.lng)}</span>
                 </div>
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
                 {onFocus && (
                   <button
                     onClick={() => onFocus(stop)}
-                    title="Focus on map"
+                    title={t("stops.focus")}
                     data-testid={`stop-focus-${stop.id}`}
                     className="w-8 h-8 rounded-full bg-vintago-surface-container hover:bg-vintago-border/60 flex items-center justify-center text-vintago-ink-soft transition-colors"
                   >
@@ -59,7 +61,7 @@ export default function StopsList({ onEdit, onFocus, compact = false }) {
                 {onEdit && (
                   <button
                     onClick={() => onEdit(stop)}
-                    title="Edit stop"
+                    title={t("stops.edit")}
                     data-testid={`stop-edit-${stop.id}`}
                     className="w-8 h-8 rounded-full bg-vintago-surface-container hover:bg-vintago-border/60 flex items-center justify-center text-vintago-ink-soft transition-colors"
                   >
@@ -68,7 +70,7 @@ export default function StopsList({ onEdit, onFocus, compact = false }) {
                 )}
                 <button
                   onClick={() => dispatch({ type: "DELETE_STOP", id: stop.id })}
-                  title="Delete stop"
+                  title={t("stops.delete")}
                   data-testid={`stop-delete-${stop.id}`}
                   className="w-8 h-8 rounded-full bg-vintago-surface-container hover:bg-red-50 hover:text-red-600 flex items-center justify-center text-vintago-ink-soft transition-colors"
                 >

@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from "react";
 import { UploadCloud, ImagePlus } from "lucide-react";
 import { toast } from "sonner";
 import { useJourney } from "@/context/JourneyContext";
+import { useI18n } from "@/i18n/I18nContext";
 import { parsePhotosBatch } from "@/lib/exif";
 
 const ACCEPTED = ["image/jpeg", "image/jpg", "image/png"];
@@ -10,17 +11,17 @@ export default function UploadDropzone({ compact = false }) {
   const [isDragging, setIsDragging] = useState(false);
   const inputRef = useRef(null);
   const { state, dispatch } = useJourney();
+  const { t } = useI18n();
 
   const handleFiles = useCallback(
     async (fileList) => {
       const files = Array.from(fileList).filter((f) => ACCEPTED.includes(f.type));
       const rejected = Array.from(fileList).length - files.length;
       if (rejected > 0) {
-        toast.warning(`${rejected} file${rejected === 1 ? "" : "s"} skipped — only JPG and PNG are supported.`);
+        toast.warning(t("upload.toast_skipped", rejected));
       }
       if (files.length === 0) return;
 
-      // Filter duplicates by deterministic id
       dispatch({ type: "PROCESSING_START", total: files.length });
       try {
         const { results, errors } = await parsePhotosBatch(files, (current) => {
@@ -31,25 +32,25 @@ export default function UploadDropzone({ compact = false }) {
         const dupes = results.length - fresh.length;
         if (fresh.length > 0) {
           dispatch({ type: "ADD_PHOTOS", photos: fresh });
-          toast.success(`Imported ${fresh.length} photo${fresh.length === 1 ? "" : "s"}.`);
+          toast.success(t("upload.toast_imported", fresh.length));
         }
         if (dupes > 0) {
-          toast.info(`${dupes} duplicate${dupes === 1 ? "" : "s"} skipped.`);
+          toast.info(t("upload.toast_duplicates", dupes));
         }
         if (errors.length > 0) {
-          toast.error(`${errors.length} file${errors.length === 1 ? "" : "s"} couldn't be read.`);
+          toast.error(t("upload.toast_failed", errors.length));
         }
         if (fresh.length === 0 && dupes === 0 && errors.length === 0) {
-          toast.info("No new photos added.");
+          toast.info(t("upload.toast_no_new"));
         }
       } catch (e) {
-        toast.error("Something went wrong while processing photos.");
+        toast.error(t("upload.toast_error"));
         dispatch({ type: "SET_ERROR", error: e?.message || "Unknown error" });
       } finally {
         dispatch({ type: "PROCESSING_END" });
       }
     },
-    [dispatch, state.photos]
+    [dispatch, state.photos, t]
   );
 
   const onDrop = useCallback(
@@ -89,7 +90,7 @@ export default function UploadDropzone({ compact = false }) {
           data-testid="upload-button-compact"
         >
           <ImagePlus size={16} />
-          Add photos
+          {t("upload.add_more")}
         </button>
       </div>
     );
@@ -137,11 +138,10 @@ export default function UploadDropzone({ compact = false }) {
         className="text-2xl sm:text-3xl font-medium tracking-tight text-vintago-ink mb-3"
         style={{ fontFamily: "Outfit, sans-serif" }}
       >
-        Drop photos here to begin
+        {t("upload.drop_title")}
       </h2>
       <p className="text-vintago-ink-soft max-w-lg leading-relaxed mb-6">
-        Vintago reads EXIF metadata locally in your browser. Your photos never leave your device.
-        Supported formats: JPG, PNG.
+        {t("upload.drop_body")}
       </p>
       <div className="flex flex-wrap items-center gap-3 justify-center">
         <button
@@ -154,10 +154,10 @@ export default function UploadDropzone({ compact = false }) {
           data-testid="upload-button"
         >
           <ImagePlus size={18} />
-          Choose photos
+          {t("upload.choose")}
         </button>
         <span className="text-xs uppercase tracking-[0.18em] text-vintago-ink-soft">
-          or drag & drop
+          {t("upload.or_drag")}
         </span>
       </div>
     </div>

@@ -1,9 +1,9 @@
-export function formatDayKey(dayKey) {
-  if (!dayKey || dayKey === "unknown") return "Unknown date";
+export function formatDayKey(dayKey, locale, unknownLabel = "Unknown date") {
+  if (!dayKey || dayKey === "unknown") return unknownLabel;
   try {
     const [y, m, d] = dayKey.split("-").map(Number);
     const date = new Date(y, m - 1, d);
-    return date.toLocaleDateString(undefined, {
+    return date.toLocaleDateString(locale || undefined, {
       weekday: "long",
       year: "numeric",
       month: "long",
@@ -14,12 +14,12 @@ export function formatDayKey(dayKey) {
   }
 }
 
-export function formatShortDate(iso) {
+export function formatShortDate(iso, locale) {
   if (!iso) return "—";
   try {
     const d = new Date(iso);
     if (isNaN(d.getTime())) return "—";
-    return d.toLocaleDateString(undefined, {
+    return d.toLocaleDateString(locale || undefined, {
       year: "numeric",
       month: "short",
       day: "numeric",
@@ -29,12 +29,12 @@ export function formatShortDate(iso) {
   }
 }
 
-export function formatTime(iso) {
+export function formatTime(iso, locale) {
   if (!iso) return "";
   try {
     const d = new Date(iso);
     if (isNaN(d.getTime())) return "";
-    return d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+    return d.toLocaleTimeString(locale || undefined, { hour: "2-digit", minute: "2-digit" });
   } catch {
     return "";
   }

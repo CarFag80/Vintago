@@ -2,6 +2,7 @@ import "@/App.css";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { Toaster } from "sonner";
 import { JourneyProvider } from "@/context/JourneyContext";
+import { I18nProvider } from "@/i18n/I18nContext";
 import AppShell from "@/components/AppShell";
 import Home from "@/pages/Home";
 import Timeline from "@/pages/Timeline";
@@ -10,6 +11,7 @@ import Summary from "@/pages/Summary";
 
 function App() {
   return (
+    <I18nProvider>
     <JourneyProvider>
       <BrowserRouter>
         <AppShell>
@@ -33,6 +35,7 @@ function App() {
         />
       </BrowserRouter>
     </JourneyProvider>
+    </I18nProvider>
   );
 }
 

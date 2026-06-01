@@ -1,17 +1,18 @@
 import { useMemo, useState } from "react";
 import { ChevronDown, MapPin, Camera, AlertCircle, Trash2 } from "lucide-react";
 import { useJourney } from "@/context/JourneyContext";
+import { useI18n } from "@/i18n/I18nContext";
 import { formatDayKey, formatTime } from "@/lib/format";
 
-function StatusDot({ status }) {
+function StatusDot({ status, t }) {
   if (status === "confirmed") {
     return (
       <span
         className="inline-flex items-center gap-1 text-xs font-medium text-vintago-moss"
-        title="Confirmed via stop"
+        title={t("timeline.status_confirmed")}
       >
         <span className="w-2 h-2 rounded-full bg-vintago-moss" />
-        Confirmed
+        {t("timeline.status_confirmed")}
       </span>
     );
   }
@@ -19,14 +20,14 @@ function StatusDot({ status }) {
     return (
       <span className="inline-flex items-center gap-1 text-xs font-medium text-vintago-ink-soft">
         <span className="w-2 h-2 rounded-full bg-vintago-ink-soft/60" />
-        Location unknown
+        {t("timeline.status_unknown_location")}
       </span>
     );
   }
   return (
     <span className="inline-flex items-center gap-1 text-xs font-medium text-[#8c8985]">
       <span className="w-2 h-2 rounded-full bg-[#8c8985]" />
-      Needs confirmation
+      {t("timeline.status_needs_confirmation")}
     </span>
   );
 }
@@ -34,6 +35,7 @@ function StatusDot({ status }) {
 export default function TimelineDayCard({ dayKey, photos, defaultOpen = true }) {
   const [open, setOpen] = useState(defaultOpen);
   const { dispatch } = useJourney();
+  const { t, locale } = useI18n();
 
   const stats = useMemo(() => {
     let gps = 0;
@@ -64,16 +66,16 @@ export default function TimelineDayCard({ dayKey, photos, defaultOpen = true }) 
               className="text-lg sm:text-xl font-medium text-vintago-ink truncate"
               style={{ fontFamily: "Outfit, sans-serif", letterSpacing: "-0.01em" }}
             >
-              {formatDayKey(dayKey)}
+              {formatDayKey(dayKey, locale, t("timeline.unknown_date_label"))}
             </div>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-sm text-vintago-ink-soft">
-              <span>{photos.length} photo{photos.length === 1 ? "" : "s"}</span>
+              <span>{t("common.photo_count", photos.length)}</span>
               <span className="inline-flex items-center gap-1">
-                <MapPin size={12} className="text-vintago-moss" /> {stats.gps} with GPS
+                <MapPin size={12} className="text-vintago-moss" /> {t("timeline.with_gps", stats.gps)}
               </span>
               {stats.confirmed > 0 && (
                 <span className="inline-flex items-center gap-1 text-vintago-moss">
-                  <span className="w-1.5 h-1.5 rounded-full bg-vintago-moss" /> {stats.confirmed} confirmed
+                  <span className="w-1.5 h-1.5 rounded-full bg-vintago-moss" /> {t("timeline.confirmed", stats.confirmed)}
                 </span>
               )}
             </div>
@@ -91,8 +93,7 @@ export default function TimelineDayCard({ dayKey, photos, defaultOpen = true }) 
             <div className="flex items-start gap-3 bg-vintago-surface-container border border-vintago-border/60 rounded-2xl p-4 mb-5 text-sm text-vintago-ink-soft">
               <AlertCircle size={16} className="text-vintago-terracotta mt-0.5" />
               <p>
-                These photos don't have a valid EXIF date. They appear here so you can still
-                associate them with stops manually.
+                {t("timeline.unknown_date_note")}
               </p>
             </div>
           )}
@@ -114,7 +115,7 @@ export default function TimelineDayCard({ dayKey, photos, defaultOpen = true }) 
                 <button
                   onClick={() => dispatch({ type: "REMOVE_PHOTO", id: p.id })}
                   className="absolute top-2 right-2 w-8 h-8 rounded-full bg-black/55 text-white opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center backdrop-blur-sm"
-                  title="Remove photo"
+                  title={t("timeline.remove_photo")}
                   data-testid={`remove-photo-${p.id}`}
                 >
                   <Trash2 size={14} />
@@ -124,8 +125,8 @@ export default function TimelineDayCard({ dayKey, photos, defaultOpen = true }) 
                     {p.fileName}
                   </div>
                   <div className="mt-1 flex items-center justify-between gap-2">
-                    <span className="text-[11px] text-vintago-ink-soft">{formatTime(p.dateTaken)}</span>
-                    <StatusDot status={p.status} />
+                    <span className="text-[11px] text-vintago-ink-soft">{formatTime(p.dateTaken, locale)}</span>
+                    <StatusDot status={p.status} t={t} />
                   </div>
                 </div>
               </div>

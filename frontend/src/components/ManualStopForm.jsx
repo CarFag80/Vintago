@@ -3,11 +3,13 @@ import { MapPin, Save, X, Check } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useJourney } from "@/context/JourneyContext";
+import { useI18n } from "@/i18n/I18nContext";
 import { uid } from "@/lib/format";
 import { toast } from "sonner";
 
 export default function ManualStopForm({ pendingLatLng, onClose, editingStop = null }) {
   const { state, dispatch } = useJourney();
+  const { t } = useI18n();
   const [name, setName] = useState("");
   const [date, setDate] = useState("");
   const [lat, setLat] = useState("");
@@ -48,11 +50,11 @@ export default function ManualStopForm({ pendingLatLng, onClose, editingStop = n
     const parsedLat = parseFloat(lat);
     const parsedLng = parseFloat(lng);
     if (!trimmedName) {
-      toast.error("Please give this stop a name.");
+      toast.error(t("stop_form.err_name"));
       return;
     }
     if (!Number.isFinite(parsedLat) || !Number.isFinite(parsedLng)) {
-      toast.error("Latitude and longitude must be valid numbers.");
+      toast.error(t("stop_form.err_coords"));
       return;
     }
 
@@ -67,7 +69,7 @@ export default function ManualStopForm({ pendingLatLng, onClose, editingStop = n
         confirmed: true,
       };
       dispatch({ type: "UPDATE_STOP", stop: updated });
-      toast.success("Stop updated.");
+      toast.success(t("stop_form.toast_updated"));
     } else {
       const stop = {
         id: uid("stop"),
@@ -81,7 +83,7 @@ export default function ManualStopForm({ pendingLatLng, onClose, editingStop = n
         createdAt: new Date().toISOString(),
       };
       dispatch({ type: "ADD_STOP", stop });
-      toast.success(`Saved "${trimmedName}".`);
+      toast.success(t("stop_form.toast_saved", trimmedName));
     }
     onClose && onClose();
   };
@@ -95,13 +97,13 @@ export default function ManualStopForm({ pendingLatLng, onClose, editingStop = n
       <div className="flex items-center justify-between mb-5">
         <div>
           <div className="text-xs uppercase tracking-[0.18em] text-vintago-terracotta font-semibold">
-            {editingStop ? "Edit stop" : "New stop"}
+            {editingStop ? t("stop_form.edit_eyebrow") : t("stop_form.new_eyebrow")}
           </div>
           <h3
             className="text-xl font-medium text-vintago-ink mt-1"
             style={{ fontFamily: "Outfit, sans-serif" }}
           >
-            {editingStop ? "Update this place" : "Confirm a place you visited"}
+            {editingStop ? t("stop_form.edit_title") : t("stop_form.new_title")}
           </h3>
         </div>
         {onClose && (
@@ -110,7 +112,7 @@ export default function ManualStopForm({ pendingLatLng, onClose, editingStop = n
             onClick={onClose}
             className="w-9 h-9 rounded-full bg-vintago-surface-container hover:bg-vintago-border/60 flex items-center justify-center text-vintago-ink-soft transition-colors"
             data-testid="stop-form-close"
-            aria-label="Close"
+            aria-label={t("common.close")}
           >
             <X size={16} />
           </button>
@@ -120,21 +122,21 @@ export default function ManualStopForm({ pendingLatLng, onClose, editingStop = n
       <div className="space-y-4">
         <div>
           <Label htmlFor="stop-name" className="text-sm font-medium text-vintago-ink-soft mb-1.5 block">
-            Place name
+            {t("stop_form.name_label")}
           </Label>
           <Input
             id="stop-name"
             data-testid="stop-name-input"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. Hilltop café in Lisbon"
+            placeholder={t("stop_form.name_placeholder")}
             className="bg-vintago-surface-container border-transparent focus-visible:ring-vintago-terracotta rounded-xl px-4 py-3 h-auto"
           />
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
             <Label htmlFor="stop-date" className="text-sm font-medium text-vintago-ink-soft mb-1.5 block">
-              Date
+              {t("stop_form.date_label")}
             </Label>
             <Input
               id="stop-date"
@@ -147,7 +149,7 @@ export default function ManualStopForm({ pendingLatLng, onClose, editingStop = n
           </div>
           <div>
             <Label htmlFor="stop-lat" className="text-sm font-medium text-vintago-ink-soft mb-1.5 block">
-              Latitude
+              {t("stop_form.lat_label")}
             </Label>
             <Input
               id="stop-lat"
@@ -160,7 +162,7 @@ export default function ManualStopForm({ pendingLatLng, onClose, editingStop = n
           </div>
           <div>
             <Label htmlFor="stop-lng" className="text-sm font-medium text-vintago-ink-soft mb-1.5 block">
-              Longitude
+              {t("stop_form.lng_label")}
             </Label>
             <Input
               id="stop-lng"
@@ -176,7 +178,7 @@ export default function ManualStopForm({ pendingLatLng, onClose, editingStop = n
         {state.photos.length > 0 && (
           <div>
             <Label className="text-sm font-medium text-vintago-ink-soft mb-2 block">
-              Link photos ({selectedPhotoIds.length} selected)
+              {t("stop_form.link_photos", selectedPhotoIds.length)}
             </Label>
             <div className="bg-vintago-surface-container rounded-2xl p-3 max-h-56 overflow-y-auto">
               <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
@@ -208,7 +210,7 @@ export default function ManualStopForm({ pendingLatLng, onClose, editingStop = n
               </div>
               {photoCandidates.length > 60 && (
                 <p className="text-xs text-vintago-ink-soft mt-2">
-                  Showing first 60 photos. Filter further by date to narrow down.
+                  {t("stop_form.filter_note")}
                 </p>
               )}
             </div>
@@ -224,7 +226,7 @@ export default function ManualStopForm({ pendingLatLng, onClose, editingStop = n
             className="rounded-full border border-vintago-border bg-transparent hover:bg-vintago-surface-container px-5 py-2.5 font-medium text-vintago-ink-soft transition-colors"
             data-testid="stop-form-cancel"
           >
-            Cancel
+            {t("common.cancel")}
           </button>
         )}
         <button
@@ -233,7 +235,7 @@ export default function ManualStopForm({ pendingLatLng, onClose, editingStop = n
           className="inline-flex items-center gap-2 rounded-full bg-vintago-terracotta hover:bg-vintago-terracotta-light text-white px-6 py-2.5 font-medium shadow-sm hover:shadow-md transition-all hover:-translate-y-0.5"
         >
           {editingStop ? <Save size={16} /> : <MapPin size={16} />}
-          {editingStop ? "Save changes" : "Save stop"}
+          {editingStop ? t("stop_form.submit_edit") : t("stop_form.submit_new")}
         </button>
       </div>
     </form>

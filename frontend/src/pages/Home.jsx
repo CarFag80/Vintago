@@ -3,6 +3,7 @@ import { ArrowRight, Camera, MapPin, Sparkles, ShieldCheck } from "lucide-react"
 import UploadDropzone from "@/components/UploadDropzone";
 import PhotoProcessingState from "@/components/PhotoProcessingState";
 import { useJourney } from "@/context/JourneyContext";
+import { useI18n } from "@/i18n/I18nContext";
 
 const HERO_BG =
   "https://static.prod-images.emergentagent.com/jobs/8786fb92-8fb4-42dc-97cb-62338f6391d7/images/62d1b794ed1e3f4dcb0a21322096d97c0234bba5503fb7308fba99c9f6922e30.png";
@@ -28,6 +29,7 @@ function Feature({ icon: Icon, title, body }) {
 
 export default function Home() {
   const { state } = useJourney();
+  const { t } = useI18n();
   const hasData = state.photos.length > 0;
 
   return (
@@ -35,29 +37,23 @@ export default function Home() {
       {/* Hero */}
       <section className="relative overflow-hidden">
         <div className="absolute inset-0 -z-10">
-          <img
-            src={HERO_BG}
-            alt=""
-            className="w-full h-full object-cover opacity-[0.18]"
-          />
+          <img src={HERO_BG} alt="" className="w-full h-full object-cover opacity-[0.18]" />
           <div className="absolute inset-0 bg-gradient-to-b from-vintago-sand/40 via-vintago-sand/85 to-vintago-sand" />
         </div>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 sm:pt-20 pb-10 sm:pb-14">
           <div className="grid lg:grid-cols-12 gap-10 items-end">
             <div className="lg:col-span-7 vintago-fade-up">
               <span className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.22em] text-vintago-terracotta font-semibold bg-vintago-terracotta/10 rounded-full px-3 py-1.5">
-                <Sparkles size={12} /> Rebuild routes from memory
+                <Sparkles size={12} /> {t("home.eyebrow")}
               </span>
               <h1
                 className="text-4xl sm:text-5xl lg:text-6xl text-vintago-ink mt-5 font-medium tracking-tight"
                 style={{ fontFamily: "Outfit, sans-serif", letterSpacing: "-0.035em" }}
               >
-                Turn old photos into a journey you can revisit.
+                {t("home.title")}
               </h1>
               <p className="text-base sm:text-lg text-vintago-ink-soft mt-5 leading-relaxed max-w-2xl">
-                Vintago reads EXIF data from your photo library — dates, GPS, and camera — then
-                reconstructs your trip as a timeline and an interactive map. Everything happens
-                locally in your browser.
+                {t("home.lede")}
               </p>
               <div className="mt-7 flex flex-wrap items-center gap-3">
                 {hasData ? (
@@ -66,7 +62,7 @@ export default function Home() {
                     className="inline-flex items-center gap-2 rounded-full bg-vintago-terracotta hover:bg-vintago-terracotta-light text-white px-6 py-3 font-medium shadow-sm hover:shadow-md transition-all hover:-translate-y-0.5"
                     data-testid="continue-to-timeline"
                   >
-                    Continue to timeline <ArrowRight size={16} />
+                    {t("home.cta_continue")} <ArrowRight size={16} />
                   </Link>
                 ) : null}
                 <a
@@ -74,7 +70,7 @@ export default function Home() {
                   className="inline-flex items-center gap-2 rounded-full border border-vintago-border bg-transparent hover:bg-vintago-surface-container px-6 py-3 font-medium text-vintago-ink-soft transition-colors"
                   data-testid="scroll-to-upload"
                 >
-                  How it works
+                  {t("home.cta_how")}
                 </a>
               </div>
             </div>
@@ -83,7 +79,7 @@ export default function Home() {
                 <div className="absolute -inset-6 bg-vintago-terracotta/10 rounded-[3rem] blur-2xl" />
                 <img
                   src={EMPTY_ILLUSTRATION}
-                  alt="Vintage camera resting on a topographical map"
+                  alt={t("home.hero_alt")}
                   className="relative w-full h-auto rounded-[2.5rem] shadow-xl border border-vintago-border/60"
                 />
               </div>
@@ -101,18 +97,18 @@ export default function Home() {
           <aside className="lg:col-span-4 space-y-4 vintago-stagger">
             <Feature
               icon={Camera}
-              title="EXIF in the browser"
-              body="Dates, GPS, and camera model are extracted locally with exifr — nothing is uploaded."
+              title={t("home.feature_exif_title")}
+              body={t("home.feature_exif_body")}
             />
             <Feature
               icon={MapPin}
-              title="Pin missing locations"
-              body="Drop manual stops to fill the gaps when photos don't carry GPS coordinates."
+              title={t("home.feature_pin_title")}
+              body={t("home.feature_pin_body")}
             />
             <Feature
               icon={ShieldCheck}
-              title="Private by default"
-              body="Your journey is stored in localStorage and can be exported as a single JSON file."
+              title={t("home.feature_private_title")}
+              body={t("home.feature_private_body")}
             />
           </aside>
         </div>
@@ -122,16 +118,13 @@ export default function Home() {
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-16">
         <div className="grid sm:grid-cols-3 gap-4">
           {[
-            { step: "01", title: "Drop photos", body: "JPG and PNG work best. Bring as many as you want." },
-            { step: "02", title: "Review the timeline", body: "Photos are grouped by the date they were taken." },
-            { step: "03", title: "Map your stops", body: "Click the map to confirm where each chapter happened." },
+            { step: "01", title: t("home.step1_title"), body: t("home.step1_body") },
+            { step: "02", title: t("home.step2_title"), body: t("home.step2_body") },
+            { step: "03", title: t("home.step3_title"), body: t("home.step3_body") },
           ].map((s) => (
-            <div
-              key={s.step}
-              className="bg-vintago-surface rounded-3xl p-6 border border-vintago-border/60"
-            >
+            <div key={s.step} className="bg-vintago-surface rounded-3xl p-6 border border-vintago-border/60">
               <div className="text-xs uppercase tracking-[0.18em] text-vintago-terracotta font-semibold">
-                Step {s.step}
+                {t("home.step_label")} {s.step}
               </div>
               <h4
                 className="text-xl font-medium text-vintago-ink mt-2"

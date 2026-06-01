@@ -1,20 +1,25 @@
 import { NavLink, Link, useLocation } from "react-router-dom";
-import { Compass, Map as MapIcon, ImageIcon, BarChart3, Menu, X } from "lucide-react";
+import { Compass, Map as MapIcon, ImageIcon, BarChart3, Menu, X, Languages } from "lucide-react";
 import { useState } from "react";
 import { useJourney } from "@/context/JourneyContext";
+import { useI18n } from "@/i18n/I18nContext";
 
-const links = [
-  { to: "/", label: "Upload", icon: ImageIcon, end: true, testId: "nav-upload" },
-  { to: "/timeline", label: "Timeline", icon: Compass, testId: "nav-timeline" },
-  { to: "/map", label: "Map", icon: MapIcon, testId: "nav-map" },
-  { to: "/summary", label: "Summary", icon: BarChart3, testId: "nav-summary" },
+const buildLinks = (t) => [
+  { to: "/", label: t("nav.upload"), icon: ImageIcon, end: true, testId: "nav-upload" },
+  { to: "/timeline", label: t("nav.timeline"), icon: Compass, testId: "nav-timeline" },
+  { to: "/map", label: t("nav.map"), icon: MapIcon, testId: "nav-map" },
+  { to: "/summary", label: t("nav.summary"), icon: BarChart3, testId: "nav-summary" },
 ];
+
+const LOCALE_LABEL = { en: "EN", it: "IT" };
 
 export default function TopNav() {
   const [open, setOpen] = useState(false);
   const location = useLocation();
   const { state } = useJourney();
+  const { t, locale, setLocale, locales } = useI18n();
   const photoCount = state.photos.length;
+  const links = buildLinks(t);
 
   return (
     <header
@@ -34,7 +39,7 @@ export default function TopNav() {
               Vintago
             </div>
             <div className="text-[11px] uppercase tracking-[0.18em] text-vintago-ink-soft">
-              Route from memories
+              {t("common.brand_tagline")}
             </div>
           </div>
         </Link>
@@ -60,21 +65,44 @@ export default function TopNav() {
           ))}
         </nav>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2">
           {photoCount > 0 && (
             <div
               className="hidden sm:flex items-center gap-2 text-xs font-medium text-vintago-ink-soft bg-vintago-surface px-3 py-1.5 rounded-full border border-vintago-border/60"
               data-testid="photo-counter"
             >
               <span className="w-1.5 h-1.5 rounded-full bg-vintago-moss" />
-              {photoCount} photo{photoCount === 1 ? "" : "s"}
+              {t("common.photo_count", photoCount)}
             </div>
           )}
+          <div
+            className="hidden sm:flex items-center gap-1 bg-vintago-surface border border-vintago-border/60 rounded-full p-1"
+            role="group"
+            aria-label={t("common.language")}
+            data-testid="locale-switcher"
+          >
+            <Languages size={14} className="text-vintago-ink-soft ml-2" />
+            {locales.map((l) => (
+              <button
+                key={l}
+                onClick={() => setLocale(l)}
+                data-testid={`locale-${l}`}
+                aria-pressed={locale === l}
+                className={`px-2.5 py-1 rounded-full text-xs font-semibold tracking-wide transition-colors ${
+                  locale === l
+                    ? "bg-vintago-ink text-white"
+                    : "text-vintago-ink-soft hover:text-vintago-ink"
+                }`}
+              >
+                {LOCALE_LABEL[l] || l.toUpperCase()}
+              </button>
+            ))}
+          </div>
           <button
             className="md:hidden w-10 h-10 rounded-full bg-vintago-surface border border-vintago-border/60 flex items-center justify-center text-vintago-ink"
             onClick={() => setOpen((v) => !v)}
             data-testid="mobile-menu-toggle"
-            aria-label="Toggle navigation"
+            aria-label={t("nav.toggle_nav")}
           >
             {open ? <X size={18} /> : <Menu size={18} />}
           </button>
@@ -104,6 +132,24 @@ export default function TopNav() {
                 </NavLink>
               );
             })}
+            <div className="flex items-center gap-1 mt-2 sm:hidden border-t border-vintago-border/40 pt-3">
+              <Languages size={14} className="text-vintago-ink-soft ml-2 mr-1" />
+              {locales.map((l) => (
+                <button
+                  key={l}
+                  onClick={() => setLocale(l)}
+                  data-testid={`locale-${l}-mobile`}
+                  aria-pressed={locale === l}
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors ${
+                    locale === l
+                      ? "bg-vintago-ink text-white"
+                      : "text-vintago-ink-soft bg-vintago-surface"
+                  }`}
+                >
+                  {LOCALE_LABEL[l] || l.toUpperCase()}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       )}

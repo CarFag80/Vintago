@@ -1,4 +1,5 @@
 import { Calendar, MapPin, Camera, Compass } from "lucide-react";
+import { useI18n } from "@/i18n/I18nContext";
 
 function StatCard({ icon: Icon, label, value, accent }) {
   return (
@@ -25,15 +26,16 @@ function StatCard({ icon: Icon, label, value, accent }) {
 }
 
 export default function SummaryStats({ days, stops, photos, withGps }) {
+  const { t } = useI18n();
   return (
     <div
       className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
       data-testid="summary-stats"
     >
-      <StatCard icon={Calendar} label="Days" value={days} accent="#B95C3E" />
-      <StatCard icon={MapPin} label="Stops" value={stops} accent="#5E7A5C" />
-      <StatCard icon={Camera} label="Photos" value={photos} accent="#8A3D24" />
-      <StatCard icon={Compass} label="With GPS" value={withGps} accent="#3B523A" />
+      <StatCard icon={Calendar} label={t("summary.stats_days")} value={days} accent="#B95C3E" />
+      <StatCard icon={MapPin} label={t("summary.stats_stops")} value={stops} accent="#5E7A5C" />
+      <StatCard icon={Camera} label={t("summary.stats_photos")} value={photos} accent="#8A3D24" />
+      <StatCard icon={Compass} label={t("summary.stats_with_gps")} value={withGps} accent="#3B523A" />
     </div>
   );
 }

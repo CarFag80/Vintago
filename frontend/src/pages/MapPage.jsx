@@ -5,9 +5,11 @@ import JourneyMap from "@/components/JourneyMap";
 import ManualStopForm from "@/components/ManualStopForm";
 import StopsList from "@/components/StopsList";
 import { useJourney } from "@/context/JourneyContext";
+import { useI18n } from "@/i18n/I18nContext";
 
 export default function MapPage() {
   const { state } = useJourney();
+  const { t } = useI18n();
   const [pendingLatLng, setPendingLatLng] = useState(null);
   const [editingStop, setEditingStop] = useState(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -36,9 +38,9 @@ export default function MapPage() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12" data-testid="map-page">
         <EmptyState
           icon={MapPin}
-          title="No places to plot yet"
-          description="Upload photos first or jump straight to the timeline to start building stops."
-          actionLabel="Upload photos"
+          title={t("map.empty_title")}
+          description={t("map.empty_body")}
+          actionLabel={t("map.empty_cta")}
           actionTo="/"
           testId="map-empty"
         />
@@ -51,17 +53,16 @@ export default function MapPage() {
       <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
         <div>
           <div className="text-xs uppercase tracking-[0.22em] text-vintago-terracotta font-semibold">
-            Plot the route
+            {t("map.eyebrow")}
           </div>
           <h1
             className="text-3xl sm:text-4xl font-medium tracking-tight text-vintago-ink mt-2"
             style={{ fontFamily: "Outfit, sans-serif", letterSpacing: "-0.03em" }}
           >
-            Map
+            {t("map.title")}
           </h1>
           <p className="text-vintago-ink-soft mt-2 max-w-xl leading-relaxed text-sm sm:text-base">
-            Photos with GPS appear as pins. Click anywhere on the map to drop a manual stop and
-            link the photos that belong to that place.
+            {t("map.subtitle")}
           </p>
         </div>
         <button
@@ -70,7 +71,7 @@ export default function MapPage() {
           data-testid="toggle-stops-drawer"
         >
           <Plus size={16} />
-          {drawerOpen ? "Hide stops" : "Stops"}
+          {drawerOpen ? t("map.hide_stops") : t("map.toggle_stops")}
         </button>
       </div>
 
@@ -80,15 +81,15 @@ export default function MapPage() {
           <div className="absolute top-4 left-4 right-4 lg:right-auto flex flex-wrap gap-2 z-[400] pointer-events-none">
             <span className="pointer-events-auto inline-flex items-center gap-2 text-xs font-medium bg-vintago-sand/95 backdrop-blur rounded-full px-3 py-1.5 border border-vintago-border/60 shadow-sm">
               <span className="vintago-marker-pin confirmed" style={{ width: 12, height: 12, borderWidth: 2 }} />
-              Confirmed
+              {t("map.legend_confirmed")}
             </span>
             <span className="pointer-events-auto inline-flex items-center gap-2 text-xs font-medium bg-vintago-sand/95 backdrop-blur rounded-full px-3 py-1.5 border border-vintago-border/60 shadow-sm">
               <span className="vintago-marker-pin unconfirmed" style={{ width: 12, height: 12, borderWidth: 2 }} />
-              Needs confirmation
+              {t("map.legend_unconfirmed")}
             </span>
             <span className="pointer-events-auto inline-flex items-center gap-2 text-xs font-medium bg-vintago-sand/95 backdrop-blur rounded-full px-3 py-1.5 border border-vintago-border/60 shadow-sm">
               <span className="vintago-marker-pin stop" style={{ width: 12, height: 12, borderWidth: 2 }} />
-              Manual stop
+              {t("map.legend_stop")}
             </span>
           </div>
         </div>
@@ -107,11 +108,10 @@ export default function MapPage() {
             <div className="space-y-4">
               <div className="bg-vintago-surface rounded-3xl border border-vintago-border/60 p-5">
                 <div className="text-xs uppercase tracking-[0.18em] text-vintago-terracotta font-semibold">
-                  Tip
+                  {t("map.tip_label")}
                 </div>
                 <p className="text-sm text-vintago-ink-soft mt-2 leading-relaxed">
-                  Click anywhere on the map to drop a new stop. You can link photos from that day so
-                  they turn green and become confirmed.
+                  {t("map.tip_body")}
                 </p>
               </div>
               <StopsList onEdit={handleEdit} />

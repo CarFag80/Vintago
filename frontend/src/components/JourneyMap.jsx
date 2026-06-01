@@ -11,6 +11,7 @@ import {
 import L from "leaflet";
 import { MapPin } from "lucide-react";
 import { useJourney } from "@/context/JourneyContext";
+import { useI18n } from "@/i18n/I18nContext";
 import { formatShortDate, formatCoords } from "@/lib/format";
 
 function buildIcon(kind) {
@@ -54,6 +55,7 @@ function FitToBounds({ points }) {
 
 export default function JourneyMap({ onMapClick, drawRoute = false, selectedStopId = null, height = "calc(100vh - 160px)" }) {
   const { state } = useJourney();
+  const { t, locale } = useI18n();
   const mapRef = useRef(null);
 
   const photosWithGps = useMemo(() => state.photos.filter((p) => p.gps), [state.photos]);
@@ -149,7 +151,7 @@ export default function JourneyMap({ onMapClick, drawRoute = false, selectedStop
             <Popup>
               <div className="p-3 w-[240px]">
                 <div className="text-xs uppercase tracking-[0.18em] text-vintago-terracotta font-semibold mb-1">
-                  Stop · {s.source === "manual" ? "Manual" : "EXIF"}
+                  {t("map.popup_stop")} · {s.source === "manual" ? t("map.popup_manual") : t("map.popup_exif")}
                 </div>
                 <div
                   className="text-base font-medium text-vintago-ink"
@@ -158,10 +160,10 @@ export default function JourneyMap({ onMapClick, drawRoute = false, selectedStop
                   {s.name}
                 </div>
                 <div className="text-xs text-vintago-ink-soft mt-1">
-                  {formatShortDate(s.date)} · {formatCoords(s.lat, s.lng)}
+                  {formatShortDate(s.date, locale)} · {formatCoords(s.lat, s.lng)}
                 </div>
                 <div className="text-xs text-vintago-ink-soft mt-2 flex items-center gap-1">
-                  <MapPin size={12} /> {s.photoIds?.length || 0} linked photo{(s.photoIds?.length || 0) === 1 ? "" : "s"}
+                  <MapPin size={12} /> {t("map.popup_linked_photos", s.photoIds?.length || 0)}
                 </div>
               </div>
             </Popup>

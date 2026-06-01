@@ -1,8 +1,10 @@
 import { Loader2 } from "lucide-react";
 import { useJourney } from "@/context/JourneyContext";
+import { useI18n } from "@/i18n/I18nContext";
 
 export default function PhotoProcessingState() {
   const { state } = useJourney();
+  const { t } = useI18n();
   if (!state.isProcessing) return null;
   const { current, total } = state.processingProgress;
   const pct = total > 0 ? Math.round((current / total) * 100) : 0;
@@ -13,7 +15,7 @@ export default function PhotoProcessingState() {
     >
       <Loader2 size={18} className="animate-spin text-vintago-terracotta-light" />
       <div className="flex-1">
-        <div className="text-sm font-medium">Reading EXIF metadata…</div>
+        <div className="text-sm font-medium">{t("upload.processing")}</div>
         <div className="mt-1 h-1.5 bg-white/15 rounded-full overflow-hidden">
           <div
             className="h-full bg-vintago-terracotta-light transition-all"

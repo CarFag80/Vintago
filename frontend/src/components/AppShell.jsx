@@ -1,6 +1,8 @@
 import TopNav from "@/components/TopNav";
+import { useI18n } from "@/i18n/I18nContext";
 
 export default function AppShell({ children }) {
+  const { t } = useI18n();
   return (
     <div className="min-h-screen bg-vintago-sand text-vintago-ink flex flex-col">
       <TopNav />
@@ -12,7 +14,7 @@ export default function AppShell({ children }) {
           <span className="font-medium" style={{ fontFamily: "Outfit, sans-serif" }}>
             Vintago
           </span>
-          <span>Rebuild your route from memories. Stored privately in your browser.</span>
+          <span>{t("footer.tagline")}</span>
         </div>
       </footer>
     </div>

@@ -2,74 +2,66 @@
 @tailwind components;
 @tailwind utilities;
 
+@import url("https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=DM+Sans:wght@400;500;600;700&display=swap");
+@import url("https://unpkg.com/leaflet@1.9.4/dist/leaflet.css");
+
 body {
     margin: 0;
-    font-family:
-        -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Oxygen",
-        "Ubuntu", "Cantarell", "Fira Sans", "Droid Sans", "Helvetica Neue",
-        sans-serif;
+    font-family: "DM Sans", system-ui, -apple-system, BlinkMacSystemFont,
+        "Segoe UI", sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    background-color: #fcfaf8;
+    color: #2d2926;
 }
 
-code {
-    font-family:
-        source-code-pro, Menlo, Monaco, Consolas, "Courier New", monospace;
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+    font-family: "Outfit", system-ui, sans-serif;
+    letter-spacing: -0.02em;
 }
 
 @layer base {
     :root {
-        --background: 0 0% 100%;
-        --foreground: 0 0% 3.9%;
-        --card: 0 0% 100%;
-        --card-foreground: 0 0% 3.9%;
-        --popover: 0 0% 100%;
-        --popover-foreground: 0 0% 3.9%;
-        --primary: 0 0% 9%;
-        --primary-foreground: 0 0% 98%;
-        --secondary: 0 0% 96.1%;
-        --secondary-foreground: 0 0% 9%;
-        --muted: 0 0% 96.1%;
-        --muted-foreground: 0 0% 45.1%;
-        --accent: 0 0% 96.1%;
-        --accent-foreground: 0 0% 9%;
-        --destructive: 0 84.2% 60.2%;
-        --destructive-foreground: 0 0% 98%;
-        --border: 0 0% 89.8%;
-        --input: 0 0% 89.8%;
-        --ring: 0 0% 3.9%;
-        --chart-1: 12 76% 61%;
-        --chart-2: 173 58% 39%;
-        --chart-3: 197 37% 24%;
-        --chart-4: 43 74% 66%;
-        --chart-5: 27 87% 67%;
-        --radius: 0.5rem;
-    }
-    .dark {
-        --background: 0 0% 3.9%;
-        --foreground: 0 0% 98%;
-        --card: 0 0% 3.9%;
-        --card-foreground: 0 0% 98%;
-        --popover: 0 0% 3.9%;
-        --popover-foreground: 0 0% 98%;
-        --primary: 0 0% 98%;
-        --primary-foreground: 0 0% 9%;
-        --secondary: 0 0% 14.9%;
-        --secondary-foreground: 0 0% 98%;
-        --muted: 0 0% 14.9%;
-        --muted-foreground: 0 0% 63.9%;
-        --accent: 0 0% 14.9%;
-        --accent-foreground: 0 0% 98%;
-        --destructive: 0 62.8% 30.6%;
-        --destructive-foreground: 0 0% 98%;
-        --border: 0 0% 14.9%;
-        --input: 0 0% 14.9%;
-        --ring: 0 0% 83.1%;
-        --chart-1: 220 70% 50%;
-        --chart-2: 160 60% 45%;
-        --chart-3: 30 80% 55%;
-        --chart-4: 280 65% 60%;
-        --chart-5: 340 75% 55%;
+        --background: 32 33% 98%;
+        --foreground: 24 8% 16%;
+        --card: 34 25% 94%;
+        --card-foreground: 24 8% 16%;
+        --popover: 32 33% 98%;
+        --popover-foreground: 24 8% 16%;
+        --primary: 16 49% 49%;
+        --primary-foreground: 0 0% 100%;
+        --secondary: 117 14% 42%;
+        --secondary-foreground: 0 0% 100%;
+        --muted: 34 19% 89%;
+        --muted-foreground: 24 6% 39%;
+        --accent: 34 19% 89%;
+        --accent-foreground: 16 49% 49%;
+        --destructive: 0 75% 42%;
+        --destructive-foreground: 0 0% 100%;
+        --border: 30 13% 80%;
+        --input: 30 13% 80%;
+        --ring: 16 49% 49%;
+        --radius: 1rem;
+
+        --surface: 36 27% 94%;
+        --surface-container: 34 17% 89%;
+        --vintago-terracotta: #b95c3e;
+        --vintago-terracotta-light: #d8795a;
+        --vintago-terracotta-dark: #8a3d24;
+        --vintago-moss: #5e7a5c;
+        --vintago-moss-light: #839e81;
+        --vintago-moss-dark: #3b523a;
+        --vintago-sand: #fcfaf8;
+        --vintago-surface: #f5f1eb;
+        --vintago-surface-container: #eae5de;
+        --vintago-border: #d1ccc5;
+        --vintago-ink: #2d2926;
+        --vintago-ink-soft: #4a4542;
     }
 }
 
@@ -82,11 +74,130 @@ code {
     }
 }
 
+/* Custom utility classes */
+.text-vintago-ink {
+    color: var(--vintago-ink);
+}
+.text-vintago-ink-soft {
+    color: var(--vintago-ink-soft);
+}
+.bg-vintago-sand {
+    background-color: var(--vintago-sand);
+}
+.bg-vintago-surface {
+    background-color: var(--vintago-surface);
+}
+.bg-vintago-surface-container {
+    background-color: var(--vintago-surface-container);
+}
+.border-vintago-border {
+    border-color: var(--vintago-border);
+}
+.bg-vintago-terracotta {
+    background-color: var(--vintago-terracotta);
+}
+.bg-vintago-terracotta-light {
+    background-color: var(--vintago-terracotta-light);
+}
+.bg-vintago-moss {
+    background-color: var(--vintago-moss);
+}
+.text-vintago-terracotta {
+    color: var(--vintago-terracotta);
+}
+.text-vintago-moss {
+    color: var(--vintago-moss);
+}
+.ring-vintago-terracotta {
+    --tw-ring-color: var(--vintago-terracotta);
+}
+.border-vintago-terracotta {
+    border-color: var(--vintago-terracotta);
+}
+
+/* Leaflet popup override to align with M3 surface cards */
+.leaflet-popup-content-wrapper {
+    background: var(--vintago-surface) !important;
+    color: var(--vintago-ink) !important;
+    border-radius: 1rem !important;
+    box-shadow: 0 20px 40px -10px rgba(45, 41, 38, 0.25) !important;
+    padding: 0 !important;
+    border: 1px solid var(--vintago-border) !important;
+}
+.leaflet-popup-content {
+    margin: 0 !important;
+    padding: 0 !important;
+    width: auto !important;
+    font-family: "DM Sans", sans-serif !important;
+}
+.leaflet-popup-tip {
+    background: var(--vintago-surface) !important;
+    border: 1px solid var(--vintago-border) !important;
+}
+.leaflet-container {
+    font-family: "DM Sans", sans-serif !important;
+    background: #e8e2d8;
+}
+
+/* Custom map markers */
+.vintago-marker {
+    background: transparent;
+    border: none;
+}
+.vintago-marker-pin {
+    width: 28px;
+    height: 28px;
+    border-radius: 50% 50% 50% 0;
+    transform: rotate(-45deg);
+    border: 3px solid #fff;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.2s ease;
+}
+.vintago-marker-pin.confirmed {
+    background-color: var(--vintago-moss);
+}
+.vintago-marker-pin.unconfirmed {
+    background-color: #8c8985;
+}
+.vintago-marker-pin.stop {
+    background-color: var(--vintago-terracotta);
+}
+.vintago-marker-pin:hover {
+    transform: rotate(-45deg) scale(1.1);
+}
+
+/* Scrollbar polish */
+::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+}
+::-webkit-scrollbar-track {
+    background: var(--vintago-surface);
+}
+::-webkit-scrollbar-thumb {
+    background: var(--vintago-border);
+    border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+    background: var(--vintago-ink-soft);
+}
+
+/* Focus ring */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+    outline: 2px solid var(--vintago-terracotta);
+    outline-offset: 2px;
+}
+
 @layer base {
     [data-debug-wrapper="true"] {
         display: contents !important;
     }
-
     [data-debug-wrapper="true"] > * {
         margin-left: inherit;
         margin-right: inherit;

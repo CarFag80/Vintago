@@ -1,0 +1,186 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  MapContainer,
+  TileLayer,
+  Marker,
+  Popup,
+  Polyline,
+  useMapEvents,
+  useMap,
+} from "react-leaflet";
+import L from "leaflet";
+import { MapPin } from "lucide-react";
+import { useJourney } from "@/context/JourneyContext";
+import { formatShortDate, formatCoords } from "@/lib/format";
+
+function buildIcon(kind) {
+  return L.divIcon({
+    className: "vintago-marker",
+    html: `<div class="vintago-marker-pin ${kind}"></div>`,
+    iconSize: [28, 28],
+    iconAnchor: [14, 28],
+    popupAnchor: [0, -26],
+  });
+}
+
+const ICONS = {
+  confirmed: buildIcon("confirmed"),
+  unconfirmed: buildIcon("unconfirmed"),
+  stop: buildIcon("stop"),
+};
+
+function MapClickHandler({ onClick }) {
+  useMapEvents({
+    click(e) {
+      onClick && onClick(e.latlng);
+    },
+  });
+  return null;
+}
+
+function FitToBounds({ points }) {
+  const map = useMap();
+  useEffect(() => {
+    if (!points || points.length === 0) return;
+    if (points.length === 1) {
+      map.flyTo([points[0].lat, points[0].lng], 8, { duration: 0.6 });
+      return;
+    }
+    const bounds = L.latLngBounds(points.map((p) => [p.lat, p.lng]));
+    map.flyToBounds(bounds, { padding: [60, 60], duration: 0.6, maxZoom: 13 });
+  }, [points, map]);
+  return null;
+}
+
+export default function JourneyMap({ onMapClick, drawRoute = false, selectedStopId = null, height = "calc(100vh - 160px)" }) {
+  const { state } = useJourney();
+  const mapRef = useRef(null);
+
+  const photosWithGps = useMemo(() => state.photos.filter((p) => p.gps), [state.photos]);
+  const stops = state.stops;
+
+  const routePoints = useMemo(() => {
+    if (!drawRoute) return [];
+    const sorted = [...stops]
+      .filter((s) => s.lat != null && s.lng != null)
+      .sort((a, b) => {
+        const da = a.date ? new Date(a.date).getTime() : 0;
+        const db = b.date ? new Date(b.date).getTime() : 0;
+        return da - db;
+      });
+    return sorted.map((s) => [s.lat, s.lng]);
+  }, [stops, drawRoute]);
+
+  const allPoints = useMemo(() => {
+    const pts = [];
+    photosWithGps.forEach((p) => pts.push({ lat: p.gps.lat, lng: p.gps.lng }));
+    stops.forEach((s) => pts.push({ lat: s.lat, lng: s.lng }));
+    return pts;
+  }, [photosWithGps, stops]);
+
+  const initialCenter = allPoints.length > 0 ? [allPoints[0].lat, allPoints[0].lng] : [20, 0];
+  const initialZoom = allPoints.length > 0 ? 4 : 2;
+
+  return (
+    <div
+      className="relative w-full rounded-3xl overflow-hidden border border-vintago-border/60 shadow-sm"
+      style={{ height }}
+      data-testid="map-container"
+    >
+      <MapContainer
+        center={initialCenter}
+        zoom={initialZoom}
+        scrollWheelZoom
+        className="w-full h-full"
+        whenCreated={(m) => (mapRef.current = m)}
+      >
+        <TileLayer
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+        />
+        <FitToBounds points={allPoints} />
+        {onMapClick && <MapClickHandler onClick={onMapClick} />}
+
+        {photosWithGps.map((p) => (
+          <Marker
+            key={p.id}
+            position={[p.gps.lat, p.gps.lng]}
+            icon={p.status === "confirmed" ? ICONS.confirmed : ICONS.unconfirmed}
+          >
+            <Popup>
+              <div className="p-3 w-[220px]">
+                <div className="aspect-video w-full overflow-hidden rounded-xl mb-3 bg-vintago-surface-container">
+                  <img src={p.previewUrl} alt={p.fileName} className="w-full h-full object-cover" />
+                </div>
+                <div className="text-sm font-medium text-vintago-ink truncate" title={p.fileName}>
+                  {p.fileName}
+                </div>
+                <div className="text-xs text-vintago-ink-soft mt-1">
+                  {formatShortDate(p.dateTaken)}
+                </div>
+                <div className="text-[11px] text-vintago-ink-soft font-mono mt-1">
+                  {formatCoords(p.gps.lat, p.gps.lng)}
+                </div>
+                <div
+                  className={`mt-2 inline-flex items-center gap-1 text-[11px] font-medium rounded-full px-2 py-0.5 ${
+                    p.status === "confirmed"
+                      ? "bg-vintago-moss/15 text-vintago-moss"
+                      : "bg-vintago-surface-container text-vintago-ink-soft"
+                  }`}
+                >
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      p.status === "confirmed" ? "bg-vintago-moss" : "bg-[#8c8985]"
+                    }`}
+                  />
+                  {p.status === "confirmed" ? "Confirmed" : "Needs confirmation"}
+                </div>
+              </div>
+            </Popup>
+          </Marker>
+        ))}
+
+        {stops.map((s) => (
+          <Marker
+            key={s.id}
+            position={[s.lat, s.lng]}
+            icon={ICONS.stop}
+          >
+            <Popup>
+              <div className="p-3 w-[240px]">
+                <div className="text-xs uppercase tracking-[0.18em] text-vintago-terracotta font-semibold mb-1">
+                  Stop · {s.source === "manual" ? "Manual" : "EXIF"}
+                </div>
+                <div
+                  className="text-base font-medium text-vintago-ink"
+                  style={{ fontFamily: "Outfit, sans-serif" }}
+                >
+                  {s.name}
+                </div>
+                <div className="text-xs text-vintago-ink-soft mt-1">
+                  {formatShortDate(s.date)} · {formatCoords(s.lat, s.lng)}
+                </div>
+                <div className="text-xs text-vintago-ink-soft mt-2 flex items-center gap-1">
+                  <MapPin size={12} /> {s.photoIds?.length || 0} linked photo{(s.photoIds?.length || 0) === 1 ? "" : "s"}
+                </div>
+              </div>
+            </Popup>
+          </Marker>
+        ))}
+
+        {drawRoute && routePoints.length >= 2 && (
+          <Polyline
+            positions={routePoints}
+            pathOptions={{
+              color: "#B95C3E",
+              weight: 4,
+              opacity: 0.85,
+              dashArray: "6 10",
+              lineCap: "round",
+            }}
+          />
+        )}
+      </MapContainer>
+    </div>
+  );
+}

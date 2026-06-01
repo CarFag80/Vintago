@@ -1,0 +1,97 @@
+import { useMemo } from "react";
+import { BarChart3 } from "lucide-react";
+import EmptyState from "@/components/EmptyState";
+import SummaryStats from "@/components/SummaryStats";
+import JourneyMap from "@/components/JourneyMap";
+import StopsList from "@/components/StopsList";
+import ExportActions from "@/components/ExportActions";
+import { useJourney } from "@/context/JourneyContext";
+import { formatShortDate } from "@/lib/format";
+
+export default function Summary() {
+  const { state } = useJourney();
+
+  const stats = useMemo(() => {
+    const dayKeys = new Set(
+      state.photos.map((p) => p.dayKey).filter((k) => k && k !== "unknown")
+    );
+    const withGps = state.photos.filter((p) => p.gps).length;
+    return {
+      days: dayKeys.size,
+      stops: state.stops.length,
+      photos: state.photos.length,
+      withGps,
+    };
+  }, [state.photos, state.stops]);
+
+  const dateRange = useMemo(() => {
+    const dates = state.photos
+      .map((p) => p.dateTaken)
+      .filter(Boolean)
+      .map((d) => new Date(d).getTime())
+      .filter((t) => !isNaN(t));
+    if (dates.length === 0) return null;
+    return {
+      start: new Date(Math.min(...dates)).toISOString(),
+      end: new Date(Math.max(...dates)).toISOString(),
+    };
+  }, [state.photos]);
+
+  if (state.photos.length === 0 && state.stops.length === 0) {
+    return (
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12" data-testid="summary-page">
+        <EmptyState
+          icon={BarChart3}
+          title="No journey to summarize yet"
+          description="Add photos and build a few stops to see your trip come together here."
+          actionLabel="Upload photos"
+          actionTo="/"
+          testId="summary-empty"
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-8" data-testid="summary-page">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <div className="text-xs uppercase tracking-[0.22em] text-vintago-terracotta font-semibold">
+            Journey summary
+          </div>
+          <h1
+            className="text-3xl sm:text-4xl font-medium tracking-tight text-vintago-ink mt-2"
+            style={{ fontFamily: "Outfit, sans-serif", letterSpacing: "-0.03em" }}
+          >
+            Your trip at a glance
+          </h1>
+          {dateRange && (
+            <p className="text-vintago-ink-soft mt-2 leading-relaxed">
+              {formatShortDate(dateRange.start)} — {formatShortDate(dateRange.end)}
+            </p>
+          )}
+        </div>
+        <ExportActions />
+      </div>
+
+      <SummaryStats {...stats} />
+
+      <div className="grid lg:grid-cols-12 gap-5">
+        <div className="lg:col-span-8">
+          <div className="bg-vintago-surface rounded-3xl border border-vintago-border/60 p-3 sm:p-4">
+            <JourneyMap drawRoute height="520px" />
+          </div>
+        </div>
+        <div className="lg:col-span-4">
+          <h2
+            className="text-xl font-medium text-vintago-ink mb-3"
+            style={{ fontFamily: "Outfit, sans-serif", letterSpacing: "-0.02em" }}
+          >
+            Stops in order
+          </h2>
+          <StopsList compact />
+        </div>
+      </div>
+    </div>
+  );
+}

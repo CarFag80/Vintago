@@ -1,0 +1,114 @@
+import { useState } from "react";
+import { Download, Trash2 } from "lucide-react";
+import { useJourney } from "@/context/JourneyContext";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { toast } from "sonner";
+
+export default function ExportActions() {
+  const { state, clearAll } = useJourney();
+  const [busy, setBusy] = useState(false);
+
+  const handleExport = () => {
+    try {
+      setBusy(true);
+      // Strip large dataURL previews from export to keep file lean
+      const exportData = {
+        photos: state.photos.map(({ previewUrl, ...rest }) => rest),
+        stops: state.stops,
+        createdAt: state.createdAt,
+        updatedAt: state.updatedAt,
+        exportedAt: new Date().toISOString(),
+        version: "vintago_journey_v1",
+      };
+      const blob = new Blob([JSON.stringify(exportData, null, 2)], {
+        type: "application/json",
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      const stamp = new Date().toISOString().slice(0, 10);
+      a.href = url;
+      a.download = `journey-${stamp}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      toast.success("Journey exported as JSON.");
+    } catch (e) {
+      toast.error("Couldn't export the journey.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-wrap items-center gap-3" data-testid="export-actions">
+      <button
+        onClick={handleExport}
+        disabled={busy || state.photos.length === 0}
+        data-testid="export-json-button"
+        className="inline-flex items-center gap-2 rounded-full bg-vintago-moss hover:bg-[#839E81] disabled:opacity-50 disabled:cursor-not-allowed text-white px-6 py-2.5 font-medium shadow-sm hover:shadow-md transition-all hover:-translate-y-0.5"
+      >
+        <Download size={16} />
+        Export journey
+      </button>
+
+      <AlertDialog>
+        <AlertDialogTrigger asChild>
+          <button
+            data-testid="clear-all-button"
+            disabled={state.photos.length === 0 && state.stops.length === 0}
+            className="inline-flex items-center gap-2 rounded-full bg-transparent border border-vintago-border hover:bg-vintago-surface-container disabled:opacity-50 disabled:cursor-not-allowed text-vintago-ink-soft px-6 py-2.5 font-medium transition-colors"
+          >
+            <Trash2 size={16} />
+            Clear all
+          </button>
+        </AlertDialogTrigger>
+        <AlertDialogContent
+          className="bg-vintago-sand border border-vintago-border rounded-3xl"
+          data-testid="clear-confirm-dialog"
+        >
+          <AlertDialogHeader>
+            <AlertDialogTitle
+              className="text-vintago-ink"
+              style={{ fontFamily: "Outfit, sans-serif", letterSpacing: "-0.02em" }}
+            >
+              Clear everything?
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-vintago-ink-soft leading-relaxed">
+              This permanently removes all photos and stops from your browser. Make sure you've
+              exported the JSON first if you'd like to keep a copy.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel
+              className="rounded-full border-vintago-border bg-transparent hover:bg-vintago-surface-container text-vintago-ink-soft"
+              data-testid="clear-cancel"
+            >
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                clearAll();
+                toast.success("Journey cleared.");
+              }}
+              data-testid="clear-confirm"
+              className="rounded-full bg-red-600 hover:bg-red-700 text-white"
+            >
+              Yes, clear it
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}

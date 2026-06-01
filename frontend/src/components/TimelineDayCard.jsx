@@ -1,0 +1,138 @@
+import { useMemo, useState } from "react";
+import { ChevronDown, MapPin, Camera, AlertCircle, Trash2 } from "lucide-react";
+import { useJourney } from "@/context/JourneyContext";
+import { formatDayKey, formatTime } from "@/lib/format";
+
+function StatusDot({ status }) {
+  if (status === "confirmed") {
+    return (
+      <span
+        className="inline-flex items-center gap-1 text-xs font-medium text-vintago-moss"
+        title="Confirmed via stop"
+      >
+        <span className="w-2 h-2 rounded-full bg-vintago-moss" />
+        Confirmed
+      </span>
+    );
+  }
+  if (status === "unknown_location") {
+    return (
+      <span className="inline-flex items-center gap-1 text-xs font-medium text-vintago-ink-soft">
+        <span className="w-2 h-2 rounded-full bg-vintago-ink-soft/60" />
+        Location unknown
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1 text-xs font-medium text-[#8c8985]">
+      <span className="w-2 h-2 rounded-full bg-[#8c8985]" />
+      Needs confirmation
+    </span>
+  );
+}
+
+export default function TimelineDayCard({ dayKey, photos, defaultOpen = true }) {
+  const [open, setOpen] = useState(defaultOpen);
+  const { dispatch } = useJourney();
+
+  const stats = useMemo(() => {
+    let gps = 0;
+    let confirmed = 0;
+    photos.forEach((p) => {
+      if (p.gps) gps += 1;
+      if (p.status === "confirmed") confirmed += 1;
+    });
+    return { gps, confirmed };
+  }, [photos]);
+
+  return (
+    <div
+      className="bg-vintago-surface rounded-3xl border border-vintago-border/60 shadow-sm overflow-hidden transition-shadow hover:shadow-md"
+      data-testid="timeline-day-card"
+    >
+      <button
+        className="w-full flex items-center justify-between gap-4 p-5 sm:p-6 text-left"
+        onClick={() => setOpen((v) => !v)}
+        data-testid={`day-toggle-${dayKey}`}
+      >
+        <div className="flex items-center gap-4 min-w-0">
+          <div className="w-12 h-12 rounded-2xl bg-vintago-terracotta/10 text-vintago-terracotta flex items-center justify-center shrink-0">
+            <Camera size={20} />
+          </div>
+          <div className="min-w-0">
+            <div
+              className="text-lg sm:text-xl font-medium text-vintago-ink truncate"
+              style={{ fontFamily: "Outfit, sans-serif", letterSpacing: "-0.01em" }}
+            >
+              {formatDayKey(dayKey)}
+            </div>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-sm text-vintago-ink-soft">
+              <span>{photos.length} photo{photos.length === 1 ? "" : "s"}</span>
+              <span className="inline-flex items-center gap-1">
+                <MapPin size={12} className="text-vintago-moss" /> {stats.gps} with GPS
+              </span>
+              {stats.confirmed > 0 && (
+                <span className="inline-flex items-center gap-1 text-vintago-moss">
+                  <span className="w-1.5 h-1.5 rounded-full bg-vintago-moss" /> {stats.confirmed} confirmed
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+        <ChevronDown
+          size={20}
+          className={`text-vintago-ink-soft shrink-0 transition-transform ${open ? "rotate-180" : ""}`}
+        />
+      </button>
+
+      {open && (
+        <div className="px-5 sm:px-6 pb-6">
+          {dayKey === "unknown" && (
+            <div className="flex items-start gap-3 bg-vintago-surface-container border border-vintago-border/60 rounded-2xl p-4 mb-5 text-sm text-vintago-ink-soft">
+              <AlertCircle size={16} className="text-vintago-terracotta mt-0.5" />
+              <p>
+                These photos don't have a valid EXIF date. They appear here so you can still
+                associate them with stops manually.
+              </p>
+            </div>
+          )}
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
+            {photos.map((p) => (
+              <div
+                key={p.id}
+                className="group relative bg-vintago-surface-container rounded-2xl overflow-hidden border border-vintago-border/40"
+                data-testid="timeline-photo-thumb"
+              >
+                <div className="aspect-square w-full overflow-hidden bg-vintago-surface-container">
+                  <img
+                    src={p.previewUrl}
+                    alt={p.fileName}
+                    loading="lazy"
+                    className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
+                  />
+                </div>
+                <button
+                  onClick={() => dispatch({ type: "REMOVE_PHOTO", id: p.id })}
+                  className="absolute top-2 right-2 w-8 h-8 rounded-full bg-black/55 text-white opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center backdrop-blur-sm"
+                  title="Remove photo"
+                  data-testid={`remove-photo-${p.id}`}
+                >
+                  <Trash2 size={14} />
+                </button>
+                <div className="p-2.5">
+                  <div className="text-[11px] text-vintago-ink-soft truncate" title={p.fileName}>
+                    {p.fileName}
+                  </div>
+                  <div className="mt-1 flex items-center justify-between gap-2">
+                    <span className="text-[11px] text-vintago-ink-soft">{formatTime(p.dateTaken)}</span>
+                    <StatusDot status={p.status} />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

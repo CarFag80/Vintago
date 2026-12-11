@@ -12,15 +12,17 @@ import L from "leaflet";
 import { MapPin } from "lucide-react";
 import { useJourney } from "@/context/JourneyContext";
 import { useI18n } from "@/i18n/I18nContext";
-import { formatShortDate, formatCoords } from "@/lib/format";
+import { formatShortDate, formatCoords, uid } from "@/lib/format";
+import { stopFromPhoto } from "@/lib/journeyReducer";
+import { toast } from "sonner";
 
 function buildIcon(kind) {
   return L.divIcon({
     className: "vintago-marker",
-    html: `<div class="vintago-marker-pin ${kind}"></div>`,
-    iconSize: [28, 28],
-    iconAnchor: [14, 28],
-    popupAnchor: [0, -26],
+    html: `<div class="vintago-marker-touch"><div class="vintago-marker-pin ${kind}"></div></div>`,
+    iconSize: [44, 44],
+    iconAnchor: [22, 40],
+    popupAnchor: [0, -38],
   });
 }
 
@@ -54,7 +56,7 @@ function FitToBounds({ points }) {
 }
 
 export default function JourneyMap({ onMapClick, drawRoute = false, selectedStopId = null, height = "calc(100vh - 160px)" }) {
-  const { state } = useJourney();
+  const { state, dispatch } = useJourney();
   const { t, locale } = useI18n();
   const mapRef = useRef(null);
 
@@ -135,8 +137,28 @@ export default function JourneyMap({ onMapClick, drawRoute = false, selectedStop
                       p.status === "confirmed" ? "bg-vintago-moss" : "bg-[#8c8985]"
                     }`}
                   />
-                  {p.status === "confirmed" ? "Confirmed" : "Needs confirmation"}
+                  {p.status === "confirmed" ? t("timeline.status_confirmed") : t("timeline.status_needs_confirmation")}
                 </div>
+                {!(p.linkedStopIds || []).length && (
+                  <button
+                    type="button"
+                    data-testid={`popup-confirm-stop-${p.id}`}
+                    onClick={() => {
+                      dispatch({
+                        type: "ADD_STOP",
+                        stop: stopFromPhoto(
+                          p,
+                          t("confirm_stop.default_name", formatShortDate(p.dateTaken, locale)),
+                          uid
+                        ),
+                      });
+                      toast.success(t("confirm_stop.toast"));
+                    }}
+                    className="mt-3 flex min-h-[44px] w-full items-center justify-center rounded-full bg-vintago-moss px-4 py-2.5 text-sm font-medium text-white"
+                  >
+                    {t("confirm_stop.popup_button")}
+                  </button>
+                )}
               </div>
             </Popup>
           </Marker>

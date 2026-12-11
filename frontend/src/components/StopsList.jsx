@@ -53,7 +53,7 @@ export default function StopsList({ onEdit, onFocus, compact = false }) {
                     onClick={() => onFocus(stop)}
                     title={t("stops.focus")}
                     data-testid={`stop-focus-${stop.id}`}
-                    className="w-8 h-8 rounded-full bg-vintago-surface-container hover:bg-vintago-border/60 flex items-center justify-center text-vintago-ink-soft transition-colors"
+                    className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-vintago-surface-container hover:bg-vintago-border/60 flex items-center justify-center text-vintago-ink-soft transition-colors"
                   >
                     <MapPin size={14} />
                   </button>
@@ -63,7 +63,7 @@ export default function StopsList({ onEdit, onFocus, compact = false }) {
                     onClick={() => onEdit(stop)}
                     title={t("stops.edit")}
                     data-testid={`stop-edit-${stop.id}`}
-                    className="w-8 h-8 rounded-full bg-vintago-surface-container hover:bg-vintago-border/60 flex items-center justify-center text-vintago-ink-soft transition-colors"
+                    className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-vintago-surface-container hover:bg-vintago-border/60 flex items-center justify-center text-vintago-ink-soft transition-colors"
                   >
                     <Pencil size={14} />
                   </button>
@@ -72,7 +72,7 @@ export default function StopsList({ onEdit, onFocus, compact = false }) {
                   onClick={() => dispatch({ type: "DELETE_STOP", id: stop.id })}
                   title={t("stops.delete")}
                   data-testid={`stop-delete-${stop.id}`}
-                  className="w-8 h-8 rounded-full bg-vintago-surface-container hover:bg-red-50 hover:text-red-600 flex items-center justify-center text-vintago-ink-soft transition-colors"
+                  className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-vintago-surface-container hover:bg-red-50 hover:text-red-600 flex items-center justify-center text-vintago-ink-soft transition-colors"
                 >
                   <Trash2 size={14} />
                 </button>

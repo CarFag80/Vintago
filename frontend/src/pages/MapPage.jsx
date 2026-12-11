@@ -4,6 +4,7 @@ import EmptyState from "@/components/EmptyState";
 import JourneyMap from "@/components/JourneyMap";
 import ManualStopForm from "@/components/ManualStopForm";
 import StopsList from "@/components/StopsList";
+import ConfirmStopsList from "@/components/ConfirmStopsList";
 import { useJourney } from "@/context/JourneyContext";
 import { useI18n } from "@/i18n/I18nContext";
 
@@ -67,7 +68,7 @@ export default function MapPage() {
         </div>
         <button
           onClick={() => setDrawerOpen((v) => !v)}
-          className="lg:hidden inline-flex items-center gap-2 rounded-full bg-vintago-terracotta hover:bg-vintago-terracotta-light text-white px-5 py-2.5 text-sm font-medium shadow-sm"
+          className="lg:hidden inline-flex min-h-[44px] items-center gap-2 rounded-full bg-vintago-terracotta hover:bg-vintago-terracotta-light text-white px-5 py-2.5 text-sm font-medium shadow-sm"
           data-testid="toggle-stops-drawer"
         >
           <Plus size={16} />
@@ -92,10 +93,11 @@ export default function MapPage() {
               {t("map.legend_stop")}
             </span>
           </div>
+          <ConfirmStopsList />
         </div>
 
         <aside
-          className={`lg:col-span-4 ${drawerOpen ? "block" : "hidden lg:block"}`}
+          className="lg:col-span-4 block"
           data-testid="stops-panel"
         >
           {formOpen ? (

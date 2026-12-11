@@ -3,6 +3,13 @@ import { ChevronDown, MapPin, Camera, AlertCircle, Trash2 } from "lucide-react";
 import { useJourney } from "@/context/JourneyContext";
 import { useI18n } from "@/i18n/I18nContext";
 import { formatDayKey, formatTime } from "@/lib/format";
+import PhotoDiagnosis from "@/components/PhotoDiagnosis";
+import PlaceAssigner from "@/components/PlaceAssigner";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader,
+  AlertDialogTitle, AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 
 function StatusDot({ status, t }) {
   if (status === "confirmed") {
@@ -88,7 +95,7 @@ export default function TimelineDayCard({ dayKey, photos, defaultOpen = true }) 
       </button>
 
       {open && (
-        <div className="px-5 sm:px-6 pb-6">
+        <div className="px-4 sm:px-6 pb-6">
           {dayKey === "unknown" && (
             <div className="flex items-start gap-3 bg-vintago-surface-container border border-vintago-border/60 rounded-2xl p-4 mb-5 text-sm text-vintago-ink-soft">
               <AlertCircle size={16} className="text-vintago-terracotta mt-0.5" />
@@ -97,14 +104,14 @@ export default function TimelineDayCard({ dayKey, photos, defaultOpen = true }) 
               </p>
             </div>
           )}
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
+          <div className="grid grid-cols-1 min-[560px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
             {photos.map((p) => (
               <div
                 key={p.id}
                 className="group relative bg-vintago-surface-container rounded-2xl overflow-hidden border border-vintago-border/40"
                 data-testid="timeline-photo-thumb"
               >
-                <div className="aspect-square w-full overflow-hidden bg-vintago-surface-container">
+                <div className="aspect-[4/3] w-full overflow-hidden bg-vintago-surface-container">
                   <img
                     src={p.previewUrl}
                     alt={p.fileName}
@@ -112,22 +119,56 @@ export default function TimelineDayCard({ dayKey, photos, defaultOpen = true }) 
                     className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
                   />
                 </div>
-                <button
-                  onClick={() => dispatch({ type: "REMOVE_PHOTO", id: p.id })}
-                  className="absolute top-2 right-2 w-8 h-8 rounded-full bg-black/55 text-white opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center backdrop-blur-sm"
-                  title={t("timeline.remove_photo")}
-                  data-testid={`remove-photo-${p.id}`}
-                >
-                  <Trash2 size={14} />
-                </button>
-                <div className="p-2.5">
-                  <div className="text-[11px] text-vintago-ink-soft truncate" title={p.fileName}>
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <button
+                      type="button"
+                      className="absolute top-2 right-2 w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-white text-red-600 shadow-md flex items-center justify-center"
+                      title={t("photos_admin.delete_one")}
+                      aria-label={t("photos_admin.delete_one")}
+                      data-testid={`remove-photo-${p.id}`}
+                    >
+                      <Trash2 size={18} />
+                    </button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent className="bg-vintago-sand border border-vintago-border rounded-3xl">
+                    <AlertDialogHeader>
+                      <AlertDialogTitle className="text-vintago-ink break-words">
+                        {t("photos_admin.delete_one_title", p.fileName)}
+                      </AlertDialogTitle>
+                      <AlertDialogDescription className="text-vintago-ink-soft leading-relaxed">
+                        {t("photos_admin.delete_one_body")}
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel className="min-h-[44px] rounded-full border-vintago-border bg-transparent text-vintago-ink-soft">
+                        {t("common.cancel")}
+                      </AlertDialogCancel>
+                      <AlertDialogAction
+                        data-testid={`remove-photo-confirm-${p.id}`}
+                        className="min-h-[44px] rounded-full bg-red-600 hover:bg-red-700 text-white"
+                        onClick={() => dispatch({ type: "REMOVE_PHOTO", id: p.id })}
+                      >
+                        {t("photos_admin.confirm_delete")}
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+                <div className="p-3">
+                  <div className="text-sm text-vintago-ink break-words" title={p.fileName}>
                     {p.fileName}
                   </div>
-                  <div className="mt-1 flex items-center justify-between gap-2">
-                    <span className="text-[11px] text-vintago-ink-soft">{formatTime(p.dateTaken, locale)}</span>
+                  <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs text-vintago-ink-soft">
+                      {formatTime(p.dateTaken, locale)}
+                      {p.cameraModel ? ` · ${p.cameraModel}` : ""}
+                    </span>
                     <StatusDot status={p.status} t={t} />
                   </div>
+                  <PhotoDiagnosis photo={p} />
+                  {!p.gps && !(p.linkedStopIds || []).length && (
+                    <PlaceAssigner photo={p} dayPhotos={photos} />
+                  )}
                 </div>
               </div>
             ))}

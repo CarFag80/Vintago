@@ -1,20 +1,36 @@
 import { useEffect, useMemo, useState } from "react";
-import { MapPin, Save, X, Check } from "lucide-react";
+import { MapPin, Save, X, Check, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useJourney } from "@/context/JourneyContext";
 import { useI18n } from "@/i18n/I18nContext";
 import { uid } from "@/lib/format";
 import { toast } from "sonner";
+import { searchPlaces } from "@/lib/placeSearch";
 
 export default function ManualStopForm({ pendingLatLng, onClose, editingStop = null }) {
   const { state, dispatch } = useJourney();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [name, setName] = useState("");
   const [date, setDate] = useState("");
   const [lat, setLat] = useState("");
   const [lng, setLng] = useState("");
   const [selectedPhotoIds, setSelectedPhotoIds] = useState([]);
+  const [placeQuery, setPlaceQuery] = useState("");
+  const [placeResults, setPlaceResults] = useState([]);
+  const [placeStatus, setPlaceStatus] = useState("idle");
+
+  const runPlaceSearch = async () => {
+    setPlaceStatus("searching");
+    try {
+      const found = await searchPlaces(placeQuery, locale);
+      setPlaceResults(found);
+      setPlaceStatus(found.length ? "idle" : "empty");
+    } catch {
+      setPlaceResults([]);
+      setPlaceStatus("error");
+    }
+  };
 
   useEffect(() => {
     if (editingStop) {
@@ -110,7 +126,7 @@ export default function ManualStopForm({ pendingLatLng, onClose, editingStop = n
           <button
             type="button"
             onClick={onClose}
-            className="w-9 h-9 rounded-full bg-vintago-surface-container hover:bg-vintago-border/60 flex items-center justify-center text-vintago-ink-soft transition-colors"
+            className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-vintago-surface-container hover:bg-vintago-border/60 flex items-center justify-center text-vintago-ink-soft transition-colors"
             data-testid="stop-form-close"
             aria-label={t("common.close")}
           >
@@ -120,6 +136,61 @@ export default function ManualStopForm({ pendingLatLng, onClose, editingStop = n
       </div>
 
       <div className="space-y-4">
+        <div>
+          <Label htmlFor="stop-place-search" className="text-sm font-medium text-vintago-ink-soft mb-1.5 block">
+            {t("assign.search_label")}
+          </Label>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Input
+              id="stop-place-search"
+              data-testid="stop-place-search-input"
+              value={placeQuery}
+              onChange={(e) => setPlaceQuery(e.target.value)}
+              placeholder={t("assign.search_placeholder")}
+              className="min-h-[44px] flex-1 bg-vintago-surface-container border-transparent focus-visible:ring-vintago-terracotta rounded-xl px-4 py-3 h-auto text-base"
+            />
+            <button
+              type="button"
+              onClick={runPlaceSearch}
+              disabled={placeStatus === "searching" || placeQuery.trim().length < 2}
+              data-testid="stop-place-search-button"
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-vintago-ink px-5 py-2.5 text-sm font-medium text-white disabled:opacity-50"
+            >
+              <Search size={16} />
+              {placeStatus === "searching" ? t("assign.searching") : t("assign.search_button")}
+            </button>
+          </div>
+          <p className="mt-2 text-xs leading-relaxed text-vintago-ink-soft">{t("assign.privacy")}</p>
+          {placeStatus === "empty" && (
+            <p className="mt-2 text-sm text-vintago-ink-soft">{t("assign.no_results")}</p>
+          )}
+          {placeStatus === "error" && (
+            <p className="mt-2 text-sm text-red-700">{t("assign.search_error")}</p>
+          )}
+          {placeResults.length > 0 && (
+            <div className="mt-3 space-y-2">
+              {placeResults.map((r, i) => (
+                <button
+                  key={`${r.lat}-${r.lng}-${i}`}
+                  type="button"
+                  onClick={() => {
+                    setName(r.name);
+                    setLat(String(r.lat));
+                    setLng(String(r.lng));
+                    setPlaceResults([]);
+                  }}
+                  className="flex min-h-[44px] w-full items-center gap-2 rounded-xl bg-vintago-surface-container px-3 py-2 text-left text-sm text-vintago-ink hover:bg-vintago-border/40"
+                >
+                  <MapPin size={16} className="shrink-0 text-vintago-terracotta" />
+                  <span>
+                    <span className="font-medium">{r.name}</span>
+                    {r.detail ? <span className="text-vintago-ink-soft"> · {r.detail}</span> : null}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
         <div>
           <Label htmlFor="stop-name" className="text-sm font-medium text-vintago-ink-soft mb-1.5 block">
             {t("stop_form.name_label")}
@@ -223,7 +294,7 @@ export default function ManualStopForm({ pendingLatLng, onClose, editingStop = n
           <button
             type="button"
             onClick={onClose}
-            className="rounded-full border border-vintago-border bg-transparent hover:bg-vintago-surface-container px-5 py-2.5 font-medium text-vintago-ink-soft transition-colors"
+            className="min-h-[44px] rounded-full border border-vintago-border bg-transparent hover:bg-vintago-surface-container px-5 py-2.5 font-medium text-vintago-ink-soft transition-colors"
             data-testid="stop-form-cancel"
           >
             {t("common.cancel")}
@@ -232,7 +303,7 @@ export default function ManualStopForm({ pendingLatLng, onClose, editingStop = n
         <button
           type="submit"
           data-testid="stop-form-submit"
-          className="inline-flex items-center gap-2 rounded-full bg-vintago-terracotta hover:bg-vintago-terracotta-light text-white px-6 py-2.5 font-medium shadow-sm hover:shadow-md transition-all hover:-translate-y-0.5"
+          className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-vintago-terracotta hover:bg-vintago-terracotta-light text-white px-6 py-2.5 font-medium shadow-sm hover:shadow-md transition-all"
         >
           {editingStop ? <Save size={16} /> : <MapPin size={16} />}
           {editingStop ? t("stop_form.submit_edit") : t("stop_form.submit_new")}

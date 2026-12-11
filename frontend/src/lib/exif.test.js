@@ -39,3 +39,32 @@ test("valid CreateDate is used when DateTimeOriginal is invalid", async () => {
   expect(p.dateTaken).toBe("2026-08-15T10:30:00.000Z");
   expect(p.dayKey).not.toBe("unknown");
 });
+
+test("EXIF without GPS is diagnosed as a copy without location", async () => {
+  global.__exifMock = {
+    DateTimeOriginal: new Date("2026-12-08T18:11:50Z"),
+    Make: "Xiaomi",
+    Model: "M2012K11AG",
+  };
+  const p = await parsePhotoFile(makeFile());
+  expect(p.gps).toBeNull();
+  expect(p.exifStatus).toBe("no_gps");
+  expect(p.cameraModel).toBe("Xiaomi M2012K11AG");
+  expect(p.fileSize).toBe(3);
+  expect(p.status).toBe("unknown_location");
+});
+
+test("file without EXIF is diagnosed separately", async () => {
+  global.__exifMock = undefined;
+  const p = await parsePhotoFile(makeFile());
+  expect(p.gps).toBeNull();
+  expect(p.exifStatus).toBe("no_exif");
+  expect(p.dateTaken).toBeNull();
+});
+
+test("zero GPS coordinates are not treated as a real position", async () => {
+  global.__exifMock = { latitude: 0, longitude: 0, Make: "Xiaomi" };
+  const p = await parsePhotoFile(makeFile());
+  expect(p.gps).toBeNull();
+  expect(p.exifStatus).toBe("no_gps");
+});

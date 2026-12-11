@@ -54,6 +54,16 @@ export default function Timeline() {
         {state.photos.length > 0 && <UploadDropzone compact />}
       </div>
 
+      {state.photos.some((p) => !p.gps) && (
+        <div className="mb-5 rounded-3xl border border-amber-200 bg-amber-50 p-4 sm:p-5 text-sm leading-relaxed text-amber-900">
+          <div className="font-medium">{t("diagnosis.aggregate_title")}</div>
+          <p className="mt-1">
+            {t("diagnosis.aggregate_body", state.photos.filter((p) => !p.gps).length)}
+          </p>
+          <p className="mt-2">{t("permissions.note_short")}</p>
+        </div>
+      )}
+
       {state.photos.length === 0 ? (
         <EmptyState
           icon={Compass}

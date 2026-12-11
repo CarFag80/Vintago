@@ -1,0 +1,86 @@
+import {
+  initialJourneyState,
+  journeyReducer,
+  mergePhoto,
+  stopFromPhoto,
+} from "./journeyReducer";
+
+const photo = (overrides = {}) => ({
+  id: "p1",
+  fileName: "IMG_1.jpg",
+  gps: { lat: 42.19, lng: 12.71 },
+  dateTaken: "2026-12-08T17:11:50.000Z",
+  dayKey: "2026-12-08",
+  status: "needs_confirmation",
+  linkedStopIds: [],
+  exifStatus: "gps",
+  ...overrides,
+});
+
+test("confirming a GPS photo creates a stop and marks it confirmed", () => {
+  const state = { ...initialJourneyState, hydrated: true, photos: [photo()] };
+  const stop = stopFromPhoto(state.photos[0], "Tappa del 8 dic 2026", (p) => `${p}_1`);
+  const next = journeyReducer(state, { type: "ADD_STOP", stop });
+  expect(next.stops).toHaveLength(1);
+  expect(next.stops[0]).toMatchObject({ source: "exif", confirmed: true, lat: 42.19 });
+  expect(next.photos[0].status).toBe("confirmed");
+  expect(next.photos[0].linkedStopIds).toEqual(["stop_1"]);
+  // Persisted shape survives a JSON round-trip (localStorage reload).
+  const reloaded = JSON.parse(JSON.stringify({ photos: next.photos, stops: next.stops }));
+  expect(reloaded.photos[0].status).toBe("confirmed");
+  expect(reloaded.stops[0].photoIds).toEqual(["p1"]);
+});
+
+test("deleting all photos keeps manual stops, unlinked", () => {
+  const stop = { id: "s1", name: "Coltodino", photoIds: ["p1"], source: "manual" };
+  const state = {
+    ...initialJourneyState,
+    hydrated: true,
+    photos: [photo({ status: "confirmed", linkedStopIds: ["s1"] })],
+    stops: [stop],
+  };
+  const next = journeyReducer(state, { type: "REMOVE_ALL_PHOTOS" });
+  expect(next.photos).toEqual([]);
+  expect(next.stops).toEqual([{ ...stop, photoIds: [] }]);
+});
+
+test("deleting one photo unlinks it from stops without deleting them", () => {
+  const stop = { id: "s1", name: "Chiesa", photoIds: ["p1", "p2"], source: "manual" };
+  const state = {
+    ...initialJourneyState,
+    hydrated: true,
+    photos: [photo(), photo({ id: "p2" })],
+    stops: [stop],
+  };
+  const next = journeyReducer(state, { type: "REMOVE_PHOTO", id: "p1" });
+  expect(next.photos.map((p) => p.id)).toEqual(["p2"]);
+  expect(next.stops[0].photoIds).toEqual(["p2"]);
+});
+
+test("re-import updates diagnosis/GPS and preserves stop links", () => {
+  const existing = photo({
+    gps: null,
+    exifStatus: "no_gps",
+    status: "confirmed",
+    linkedStopIds: ["s1"],
+  });
+  const incoming = photo({ exifStatus: "gps" });
+  const merged = mergePhoto(existing, incoming);
+  expect(merged.gps).toEqual({ lat: 42.19, lng: 12.71 });
+  expect(merged.exifStatus).toBe("gps");
+  expect(merged.linkedStopIds).toEqual(["s1"]);
+  expect(merged.status).toBe("confirmed");
+
+  // A later copy without GPS must not erase known GPS.
+  const mergedBack = mergePhoto(merged, photo({ gps: null, exifStatus: "no_gps" }));
+  expect(mergedBack.gps).toEqual({ lat: 42.19, lng: 12.71 });
+  expect(mergedBack.status).toBe("confirmed");
+});
+
+test("upsert replaces instead of duplicating", () => {
+  const state = { ...initialJourneyState, hydrated: true, photos: [photo({ gps: null })] };
+  const next = journeyReducer(state, { type: "UPSERT_PHOTOS", photos: [photo()] });
+  expect(next.photos).toHaveLength(1);
+  expect(next.photos[0].gps).toEqual({ lat: 42.19, lng: 12.71 });
+  expect(next.photos[0].status).toBe("needs_confirmation");
+});

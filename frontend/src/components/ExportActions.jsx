@@ -44,9 +44,9 @@ export default function ExportActions() {
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      toast.success("Journey exported as JSON.");
+      toast.success(t("export.toast_exported"));
     } catch (e) {
-      toast.error("Couldn't export the journey.");
+      toast.error(t("export.toast_export_err"));
     } finally {
       setBusy(false);
     }
@@ -58,7 +58,7 @@ export default function ExportActions() {
         onClick={handleExport}
         disabled={busy || state.photos.length === 0}
         data-testid="export-json-button"
-        className="inline-flex items-center gap-2 rounded-full bg-vintago-moss hover:bg-[#839E81] disabled:opacity-50 disabled:cursor-not-allowed text-white px-6 py-2.5 font-medium shadow-sm hover:shadow-md transition-all hover:-translate-y-0.5"
+        className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-vintago-moss hover:bg-[#839E81] disabled:opacity-50 disabled:cursor-not-allowed text-white px-6 py-2.5 font-medium shadow-sm hover:shadow-md transition-all hover:-translate-y-0.5"
       >
         <Download size={16} />
         {t("export.export")}
@@ -69,7 +69,7 @@ export default function ExportActions() {
           <button
             data-testid="clear-all-button"
             disabled={state.photos.length === 0 && state.stops.length === 0}
-            className="inline-flex items-center gap-2 rounded-full bg-transparent border border-vintago-border hover:bg-vintago-surface-container disabled:opacity-50 disabled:cursor-not-allowed text-vintago-ink-soft px-6 py-2.5 font-medium transition-colors"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-transparent border border-vintago-border hover:bg-vintago-surface-container disabled:opacity-50 disabled:cursor-not-allowed text-vintago-ink-soft px-6 py-2.5 font-medium transition-colors"
           >
             <Trash2 size={16} />
             {t("export.clear")}
@@ -92,7 +92,7 @@ export default function ExportActions() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel
-              className="rounded-full border-vintago-border bg-transparent hover:bg-vintago-surface-container text-vintago-ink-soft"
+              className="min-h-[44px] rounded-full border-vintago-border bg-transparent hover:bg-vintago-surface-container text-vintago-ink-soft"
               data-testid="clear-cancel"
             >
               {t("common.cancel")}
@@ -103,7 +103,7 @@ export default function ExportActions() {
                 toast.success(t("export.toast_cleared"));
               }}
               data-testid="clear-confirm"
-              className="rounded-full bg-red-600 hover:bg-red-700 text-white"
+              className="min-h-[44px] rounded-full bg-red-600 hover:bg-red-700 text-white"
             >
               {t("export.confirm_yes")}
             </AlertDialogAction>

@@ -224,3 +224,31 @@ textarea:focus-visible {
         border-bottom-color: inherit;
     }
 }
+
+/* Mobile layout and touch targets */
+html {
+    scroll-padding-top: 96px;
+    -webkit-text-size-adjust: 100%;
+}
+body {
+    overflow-x: hidden;
+}
+.vintago-marker-touch {
+    width: 44px;
+    height: 44px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding-top: 4px;
+}
+@media (max-width: 640px) {
+    .leaflet-popup-content {
+        max-width: calc(100vw - 48px);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .vintago-fade-up,
+    .vintago-stagger > * {
+        animation: none;
+    }
+}

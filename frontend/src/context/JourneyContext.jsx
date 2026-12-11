@@ -1,5 +1,7 @@
-import { createContext, useContext, useEffect, useReducer, useMemo, useCallback } from "react";
+import { createContext, useContext, useEffect, useReducer, useMemo, useCallback, useRef } from "react";
+import { toast } from "sonner";
 import { loadJourney, saveJourney, clearJourney } from "@/lib/storage";
+import { useI18n } from "@/i18n/I18nContext";
 
 const STORAGE_KEY = "vintago_journey_v1";
 
@@ -132,6 +134,8 @@ const JourneyContext = createContext(null);
 
 export function JourneyProvider({ children }) {
   const [state, dispatch] = useReducer(reducer, initialState);
+  const { t } = useI18n();
+  const saveFailedRef = useRef(false);
 
   // Hydrate from localStorage on mount
   useEffect(() => {
@@ -139,16 +143,23 @@ export function JourneyProvider({ children }) {
     dispatch({ type: "HYDRATE", payload: data });
   }, []);
 
-  // Persist on changes (after hydration)
+  // Persist on changes (after hydration). Warn once per failure streak
+  // (e.g. localStorage quota full) instead of failing silently.
   useEffect(() => {
     if (!state.hydrated) return;
-    saveJourney(STORAGE_KEY, {
+    const saved = saveJourney(STORAGE_KEY, {
       photos: state.photos,
       stops: state.stops,
       createdAt: state.createdAt,
       updatedAt: state.updatedAt,
     });
-  }, [state.photos, state.stops, state.createdAt, state.updatedAt, state.hydrated]);
+    if (!saved && !saveFailedRef.current) {
+      saveFailedRef.current = true;
+      toast.error(t("storage.toast_quota"));
+    } else if (saved) {
+      saveFailedRef.current = false;
+    }
+  }, [state.photos, state.stops, state.createdAt, state.updatedAt, state.hydrated, t]);
 
   const clearAll = useCallback(() => {
     clearJourney(STORAGE_KEY);

@@ -24,6 +24,10 @@ export const translations = {
     footer: {
       tagline: "Rebuild your route from memories. Stored privately in your browser.",
     },
+    storage: {
+      toast_quota:
+        "Couldn't save in this browser (storage full). Export your journey as JSON to avoid losing it.",
+    },
     home: {
       eyebrow: "Rebuild routes from memory",
       title: "Turn old photos into a journey you can revisit.",
@@ -181,6 +185,10 @@ export const translations = {
     footer: {
       tagline:
         "Ricostruisci il tuo itinerario dai ricordi. Tutto resta nel tuo browser.",
+    },
+    storage: {
+      toast_quota:
+        "Salvataggio nel browser non riuscito (spazio pieno). Esporta il viaggio in JSON per non perderlo.",
     },
     home: {
       eyebrow: "Itinerari dai ricordi",

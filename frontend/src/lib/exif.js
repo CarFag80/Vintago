@@ -19,6 +19,66 @@ function fileToDataURL(file) {
   });
 }
 
+const PREVIEW_MAX_SIDE = 800;
+const PREVIEW_JPEG_QUALITY = 0.8;
+
+// Decode the photo honouring EXIF orientation when the browser supports it.
+async function decodeImage(file) {
+  if (typeof createImageBitmap === "function") {
+    try {
+      return await createImageBitmap(file, { imageOrientation: "from-image" });
+    } catch {
+      try {
+        return await createImageBitmap(file);
+      } catch {
+        // fall through to the <img> path
+      }
+    }
+  }
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    await new Promise((resolve, reject) => {
+      img.onload = resolve;
+      img.onerror = reject;
+      img.src = url;
+    });
+    return img;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+// Downscaled JPEG preview: full-resolution dataURLs exhaust the
+// localStorage quota after a handful of real photos.
+async function createPreviewDataURL(file) {
+  try {
+    const image = await decodeImage(file);
+    const width = image.naturalWidth || image.width;
+    const height = image.naturalHeight || image.height;
+    if (!width || !height) throw new Error("Undecodable image");
+    const scale = Math.min(1, PREVIEW_MAX_SIDE / Math.max(width, height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(width * scale));
+    canvas.height = Math.max(1, Math.round(height * scale));
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+    if (typeof image.close === "function") image.close();
+    return canvas.toDataURL("image/jpeg", PREVIEW_JPEG_QUALITY);
+  } catch {
+    return fileToDataURL(file);
+  }
+}
+
+// Invalid EXIF dates must land in "unknown date", never throw.
+function toIsoDate(raw) {
+  if (!raw) return null;
+  const d = raw instanceof Date ? raw : new Date(raw);
+  return isNaN(d.getTime()) ? null : d.toISOString();
+}
+
 function buildDayKey(dateTaken) {
   if (!dateTaken) return "unknown";
   try {
@@ -54,14 +114,10 @@ export async function parsePhotoFile(file) {
     exif = null;
   }
 
-  const dateTakenRaw =
-    exif?.DateTimeOriginal || exif?.CreateDate || exif?.ModifyDate || null;
   const dateTaken =
-    dateTakenRaw instanceof Date
-      ? dateTakenRaw.toISOString()
-      : dateTakenRaw
-      ? new Date(dateTakenRaw).toISOString()
-      : null;
+    [exif?.DateTimeOriginal, exif?.CreateDate, exif?.ModifyDate]
+      .map(toIsoDate)
+      .find(Boolean) || null;
 
   const lat = safeNumber(exif?.latitude);
   const lng = safeNumber(exif?.longitude);
@@ -70,7 +126,7 @@ export async function parsePhotoFile(file) {
   const cameraModel =
     [exif?.Make, exif?.Model].filter(Boolean).join(" ").trim() || null;
 
-  const previewUrl = await fileToDataURL(file);
+  const previewUrl = await createPreviewDataURL(file);
 
   return {
     id,

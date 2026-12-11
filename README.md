@@ -47,14 +47,9 @@ browser con ONNX Runtime Web: mostra similarità e margine sulla seconda
 proposta, ma non assegna mai una tappa da solo. Con **«Associa questa
 tappa»** l'utente conferma il luogo per il gruppo di foto.
 
-Per collaudare il riconoscimento anche quando il GPS è presente, in
-**Dettagli foto** c'è **«Verifica luogo con DINO (test)»**: ignora le
-coordinate note, chiede località e raggio, e associando il risultato
-conserva il GPS originale.
-
 In una prova sul telefono con le foto interna/esterna dell'abbazia di
-Farfa, ignorando il GPS e confrontando 8 luoghi entro 30 km, Farfa è
-risultata prima con similarità 0,74 e margine +0,57 sulla seconda.
+Farfa, confrontando 8 luoghi entro 30 km, Farfa è risultata prima con
+similarità 0,74 e margine +0,57 sulla seconda.
 Non è una garanzia generale: la qualità dipende da candidati e immagini
 di riferimento disponibili, e luoghi poco fotografati o senza riferimenti
 aperti possono non essere riconosciuti.

@@ -192,7 +192,6 @@ export default function TimelineDayCard({ dayKey, photos, defaultOpen = true }) 
                     <div className="space-y-1 break-words pb-1 text-sm text-vintago-ink-soft">
                       <p>{p.fileName}</p>
                       {p.cameraModel && <p>{p.cameraModel}</p>}
-                      {p.gps && <DinoPanel photo={p} allPhotos={state.photos} />}
                     </div>
                   </details>
                 </div>

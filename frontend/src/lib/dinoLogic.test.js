@@ -41,8 +41,8 @@ test("search centre is rounded to about 1 km", () => {
   });
 });
 
-test("context centre ignores the selected photo GPS", () => {
-  const selected = photo("a", "2026-12-08T17:11:00.000Z", { lat: 42.1967, lng: 12.7143 });
+test("context centre comes from nearby GPS photos, not the selected no-GPS photo", () => {
+  const selected = photo("a", "2026-12-08T17:11:00.000Z");
   expect(contextSearchCenter(selected, [selected], [])).toBeNull();
   const nearby = photo("b", "2026-12-08T17:12:00.000Z", { lat: 42.1967, lng: 12.7143 });
   expect(contextSearchCenter(selected, [selected, nearby], [])).toEqual({ lat: 42.2, lng: 12.71 });

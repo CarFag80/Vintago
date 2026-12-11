@@ -2,6 +2,7 @@ import { MapPin, Pencil, Trash2, Camera } from "lucide-react";
 import { useJourney } from "@/context/JourneyContext";
 import { useI18n } from "@/i18n/I18nContext";
 import { formatShortDate, formatCoords } from "@/lib/format";
+import PhotoPreview from "@/components/PhotoPreview";
 
 export default function StopsList({ onEdit, onFocus, compact = false }) {
   const { state, dispatch } = useJourney();
@@ -86,12 +87,9 @@ export default function StopsList({ onEdit, onFocus, compact = false }) {
                     const ph = state.photos.find((p) => p.id === pid);
                     if (!ph) return null;
                     return (
-                      <img
-                        key={pid}
-                        src={ph.previewUrl}
-                        alt={ph.fileName}
-                        className="w-7 h-7 rounded-full object-cover border-2 border-vintago-surface"
-                      />
+                      <span key={pid} className="block h-7 w-7 overflow-hidden rounded-full border-2 border-vintago-surface">
+                        <PhotoPreview photo={ph} />
+                      </span>
                     );
                   })}
                 </div>

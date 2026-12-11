@@ -4,6 +4,8 @@ Vintago è una web app che ricostruisce un viaggio a partire dalle tue foto:
 legge i dati EXIF (data, posizione GPS, fotocamera), raggruppa le foto per
 giorno in una timeline e le mostra su una mappa, dove puoi confermare le
 tappe o aggiungerne a mano. Alla fine puoi esportare il viaggio in JSON.
+Per le foto senza GPS può anche proporre luoghi candidati con un
+riconoscimento visivo locale (DINOv2 Small), sempre da confermare a mano.
 
 ## Avvio in locale
 
@@ -31,6 +33,38 @@ mostra una diagnosi (copia senza GPS, nessun EXIF o errore di lettura,
 con nome, peso e dimensioni del file ricevuto) e ricaricarla dagli
 originali aggiorna diagnosi e posizione senza perdere le tappe collegate.
 
+## Riconoscimento del luogo con DINO (prototipo)
+
+Nella Timeline, una foto senza GPS mostra **«Prova a riconoscere il
+luogo»**; le foto scattate entro ±15 minuti vengono confrontate insieme.
+La zona dei candidati deriva dal contesto vicino del viaggio oppure da
+una località approssimativa cercata per nome, con raggio 5, 15 o 30 km.
+Solo toccando **«Scarica e prova»** Vintago scarica una volta il modello
+DINOv2 Small quantizzato (circa 24,45 MB, poi in cache del browser) e
+fino a quattro immagini di riferimento per candidato da Wikidata,
+Wikimedia Commons e OpenStreetMap/Overpass. Il confronto gira nel
+browser con ONNX Runtime Web: mostra similarità e margine sulla seconda
+proposta, ma non assegna mai una tappa da solo. Con **«Associa questa
+tappa»** l'utente conferma il luogo per il gruppo di foto.
+
+Per collaudare il riconoscimento anche quando il GPS è presente, in
+**Dettagli foto** c'è **«Verifica luogo con DINO (test)»**: ignora le
+coordinate note, chiede località e raggio, e associando il risultato
+conserva il GPS originale.
+
+In una prova sul telefono con le foto interna/esterna dell'abbazia di
+Farfa, ignorando il GPS e confrontando 8 luoghi entro 30 km, Farfa è
+risultata prima con similarità 0,74 e margine +0,57 sulla seconda.
+Non è una garanzia generale: la qualità dipende da candidati e immagini
+di riferimento disponibili, e luoghi poco fotografati o senza riferimenti
+aperti possono non essere riconosciuti.
+
+Crediti: DINOv2 Small è distribuito con licenza Apache 2.0; i dati dei
+luoghi vengono da Wikidata e dai contributori OpenStreetMap (ODbL), le
+immagini di riferimento da Wikimedia Commons secondo le rispettive
+licenze.
+
+
 ## Privacy
 
 Le foto non vengono caricate da nessuna parte: la lettura EXIF avviene
@@ -38,16 +72,26 @@ interamente nel browser e il viaggio viene salvato solo nella memoria locale
 del browser (`localStorage`), con anteprime ridimensionate. Cancellando i
 dati del browser si cancella anche il viaggio salvato: usa l'esportazione
 JSON per conservarne una copia. La mappa usa le tile di OpenStreetMap, quindi
-per visualizzarla serve una connessione. L'unica altra chiamata esterna è la
-ricerca del luogo per nome (Photon / OpenStreetMap), attiva solo quando la
-usi: viene inviato soltanto il nome che digiti, mai le foto né le loro
-coordinate. Non c'è nessun tracciamento analytics.
+per visualizzarla serve una connessione. La ricerca del luogo per nome
+(Photon / OpenStreetMap) invia soltanto il nome che digiti. Il
+riconoscimento DINO, solo se lo avvii, scarica modello e immagini di
+riferimento e invia ai servizi dei candidati la località cercata oppure
+una zona approssimativa arrotondata a circa 1 km: le foto non vengono
+mai inviate e vengono analizzate nel browser. Non c'è nessun
+tracciamento analytics.
 
 ## Limiti noti
 
 - Formati supportati: **JPEG, PNG, HEIC/HEIF e WebP** (validati per firma
-  del file, non solo per estensione). L'anteprima di alcuni HEIC può non
-  essere generata da tutti i browser; i dati EXIF vengono comunque letti.
+  del file, non solo per estensione). Se il browser non sa decodificare
+  un formato, Vintago mostra un segnaposto con nome e formato invece di
+  un'anteprima bianca; i dati EXIF vengono comunque letti, ma DINO ha
+  bisogno di un'anteprima leggibile (per esempio JPEG o PNG).
+- Il primo uso di DINO richiede connessione e circa 25 MB di download
+  del modello, più le immagini di riferimento; tempi e cache dipendono
+  da telefono e browser. Overpass può non rispondere: in quel caso
+  Vintago usa gli altri candidati disponibili o segnala l'errore e resta
+  l'assegnazione manuale per nome.
 - Su telefono Android un normale browser può ricevere le foto già senza
   GPS (vedi sopra): è un limite del sistema, non dell'app.
 - Come ripiego avanzato si può caricare uno ZIP con le foto originali,

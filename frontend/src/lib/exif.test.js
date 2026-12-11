@@ -68,3 +68,11 @@ test("zero GPS coordinates are not treated as a real position", async () => {
   expect(p.gps).toBeNull();
   expect(p.exifStatus).toBe("no_gps");
 });
+
+test("undecodable preview is explicit instead of a blank image", async () => {
+  global.__exifMock = { Make: "Xiaomi", Model: "M2012K11AG" };
+  const p = await parsePhotoFile(new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], "photo.jpg", { type: "image/jpeg", lastModified: 1780000000000 }));
+  expect(p.previewStatus).toBe("unavailable");
+  expect(p.previewUrl).toBeNull();
+  expect(p.fileKind).toBe("jpeg");
+});

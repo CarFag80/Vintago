@@ -15,6 +15,7 @@ import { useI18n } from "@/i18n/I18nContext";
 import { formatShortDate, formatCoords, uid } from "@/lib/format";
 import { stopFromPhoto } from "@/lib/journeyReducer";
 import { toast } from "sonner";
+import PhotoPreview from "@/components/PhotoPreview";
 
 function buildIcon(kind) {
   return L.divIcon({
@@ -114,7 +115,7 @@ export default function JourneyMap({ onMapClick, drawRoute = false, selectedStop
             <Popup>
               <div className="p-3 w-[220px]">
                 <div className="aspect-video w-full overflow-hidden rounded-xl mb-3 bg-vintago-surface-container">
-                  <img src={p.previewUrl} alt={p.fileName} className="w-full h-full object-cover" />
+                  <PhotoPreview photo={p} />
                 </div>
                 <div className="text-sm font-medium text-vintago-ink truncate" title={p.fileName}>
                   {p.fileName}

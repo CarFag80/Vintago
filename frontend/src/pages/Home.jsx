@@ -45,7 +45,7 @@ export default function Home() {
               >
                 {t("home.title")}
               </h1>
-              <p className="text-base sm:text-lg text-vintago-ink-soft mt-5 leading-relaxed max-w-2xl">
+              <p className="mt-5 hidden max-w-2xl text-base leading-relaxed text-vintago-ink-soft sm:block sm:text-lg">
                 {t("home.lede")}
               </p>
               <div className="mt-7 flex flex-wrap items-center gap-3">
@@ -77,7 +77,7 @@ export default function Home() {
           <div className="lg:col-span-8">
             <UploadDropzone />
           </div>
-          <aside className="lg:col-span-4 space-y-4 vintago-stagger">
+          <aside className="hidden space-y-4 vintago-stagger lg:col-span-4 lg:block">
             <Feature
               icon={Camera}
               title={t("home.feature_exif_title")}
@@ -98,7 +98,7 @@ export default function Home() {
       </section>
 
       {/* What's next */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-16">
+      <section className="mx-auto mt-16 hidden max-w-7xl px-4 sm:block sm:px-6 lg:px-8">
         <div className="grid sm:grid-cols-3 gap-4">
           {[
             { step: "01", title: t("home.step1_title"), body: t("home.step1_body") },

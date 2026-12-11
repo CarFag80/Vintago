@@ -5,6 +5,16 @@ legge i dati EXIF (data, posizione GPS, fotocamera), raggruppa le foto per
 giorno in una timeline e le mostra su una mappa, dove puoi confermare le
 tappe o aggiungerne a mano. Alla fine puoi esportare il viaggio in JSON.
 
+## Versione online
+
+Vintago è pubblicato gratuitamente con GitHub Pages:
+<https://carfag80.github.io/Vintago/>
+
+Le foto restano nel browser di chi usa l'app e non vengono caricate sul
+sito. Su telefono Android un normale browser può comunque ricevere le foto
+già senza GPS per le protezioni di privacy del sistema: in quel caso carica
+gli originali da computer oppure assegna il luogo cercandolo per nome.
+
 ## Avvio in locale
 
 Serve Node.js (con npm). Dalla cartella `frontend/`:

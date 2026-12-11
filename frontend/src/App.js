@@ -13,7 +13,7 @@ function App() {
   return (
     <I18nProvider>
     <JourneyProvider>
-      <BrowserRouter>
+      <BrowserRouter basename={process.env.PUBLIC_URL || undefined}>
         <AppShell>
           <Routes>
             <Route path="/" element={<Home />} />

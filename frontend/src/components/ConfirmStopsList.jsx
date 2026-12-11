@@ -4,6 +4,7 @@ import { useJourney } from "@/context/JourneyContext";
 import { useI18n } from "@/i18n/I18nContext";
 import { formatCoords, formatShortDate, formatTime, uid } from "@/lib/format";
 import { stopFromPhoto } from "@/lib/journeyReducer";
+import PhotoPreview from "@/components/PhotoPreview";
 
 // Photos whose GPS pin is still grey, with a one-tap confirmation that
 // does not depend on precisely tapping the pin on the map.
@@ -40,11 +41,9 @@ export default function ConfirmStopsList() {
             className="flex flex-col gap-3 rounded-2xl bg-vintago-surface-container p-3 sm:flex-row sm:items-center"
             data-testid={`pending-photo-${photo.id}`}
           >
-            <img
-              src={photo.previewUrl}
-              alt={photo.fileName}
-              className="h-16 w-16 shrink-0 rounded-xl object-cover"
-            />
+            <span className="block h-16 w-16 shrink-0 overflow-hidden rounded-xl">
+              <PhotoPreview photo={photo} />
+            </span>
             <div className="min-w-0 flex-1">
               <div className="truncate text-sm font-medium text-vintago-ink" title={photo.fileName}>
                 {photo.fileName}

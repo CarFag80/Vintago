@@ -38,21 +38,28 @@ export default function PhotoDiagnosis({ photo }) {
 
   return (
     <div
-      className="mt-3 rounded-2xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-900 leading-relaxed"
+      className="mt-3 rounded-2xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"
       data-testid={`photo-diagnosis-${photo.id}`}
     >
       <div className="flex items-start gap-2 font-medium">
         <AlertCircle size={16} className="mt-0.5 shrink-0" />
         <span>{title}</span>
       </div>
-      <p className="mt-1">{readNote}</p>
-      {size ? (
-        <p className="mt-1 break-words">{t("diagnosis.received", photo.fileName, size, dims)}</p>
-      ) : (
-        <p className="mt-1">{t("diagnosis.no_size")}</p>
-      )}
-      <p className="mt-1">{t("diagnosis.compare")}</p>
-      <p className="mt-2">{t("permissions.note_detailed")}</p>
+      <details>
+        <summary className="flex min-h-[44px] cursor-pointer items-center text-sm font-medium">
+          {t("common.why")}
+        </summary>
+        <div className="space-y-1 pb-2 leading-relaxed">
+          <p>{readNote}</p>
+          {size ? (
+            <p className="break-words">{t("diagnosis.received", photo.fileName, size, dims)}</p>
+          ) : (
+            <p>{t("diagnosis.no_size")}</p>
+          )}
+          <p>{t("diagnosis.compare")}</p>
+          <p>{t("permissions.note_detailed")}</p>
+        </div>
+      </details>
     </div>
   );
 }

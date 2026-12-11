@@ -7,6 +7,7 @@ import { useI18n } from "@/i18n/I18nContext";
 import { uid } from "@/lib/format";
 import { toast } from "sonner";
 import { searchPlaces } from "@/lib/placeSearch";
+import PhotoPreview from "@/components/PhotoPreview";
 
 export default function ManualStopForm({ pendingLatLng, onClose, editingStop = null }) {
   const { state, dispatch } = useJourney();
@@ -267,7 +268,7 @@ export default function ManualStopForm({ pendingLatLng, onClose, editingStop = n
                           : "border-transparent hover:border-vintago-border"
                       }`}
                     >
-                      <img src={p.previewUrl} alt={p.fileName} className="w-full h-full object-cover" />
+                      <PhotoPreview photo={p} />
                       {selected && (
                         <span className="absolute inset-0 bg-vintago-terracotta/30 flex items-center justify-center">
                           <span className="w-6 h-6 rounded-full bg-vintago-terracotta text-white flex items-center justify-center">

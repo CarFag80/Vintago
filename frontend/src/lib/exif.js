@@ -1,4 +1,5 @@
 import exifr from "exifr";
+import { readFileKind } from "./photoFiles";
 
 function deterministicId(file) {
   const seed = `${file.name}-${file.size}-${file.lastModified}`;
@@ -10,51 +11,46 @@ function deterministicId(file) {
   return `photo_${Math.abs(hash).toString(36)}_${file.size.toString(36)}`;
 }
 
-function fileToDataURL(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
-}
-
-const PREVIEW_MAX_SIDE = 800;
-const PREVIEW_JPEG_QUALITY = 0.8;
-
 // Decode the photo honouring EXIF orientation when the browser supports it.
+// The object URL must stay alive until after the canvas draw: revoking it
+// as soon as <img> loads can produce a blank preview on Android WebViews.
 async function decodeImage(file) {
   if (typeof createImageBitmap === "function") {
     try {
-      return await createImageBitmap(file, { imageOrientation: "from-image" });
+      return { image: await createImageBitmap(file, { imageOrientation: "from-image" }), cleanup: null };
     } catch {
       try {
-        return await createImageBitmap(file);
+        return { image: await createImageBitmap(file), cleanup: null };
       } catch {
         // fall through to the <img> path
       }
     }
   }
-  let url;
+  const url = URL.createObjectURL(file);
+  const img = new Image();
   try {
-    url = URL.createObjectURL(file);
-    const img = new Image();
     await new Promise((resolve, reject) => {
       img.onload = resolve;
       img.onerror = reject;
       img.src = url;
     });
-    return img;
-  } finally {
-    if (url) URL.revokeObjectURL(url);
+  } catch (error) {
+    URL.revokeObjectURL(url);
+    throw error;
   }
+  return { image: img, cleanup: () => URL.revokeObjectURL(url) };
 }
 
 // Downscaled JPEG preview: full-resolution dataURLs exhaust the
-// localStorage quota after a handful of real photos.
+// localStorage quota after a handful of real photos. If this browser
+// cannot decode the format (some HEIC/AVIF files), report that state
+// explicitly instead of saving the original or a blank image.
 async function createPreviewDataURL(file) {
+  let cleanup = null;
   try {
-    const image = await decodeImage(file);
+    const decoded = await decodeImage(file);
+    cleanup = decoded.cleanup;
+    const image = decoded.image;
     const width = image.naturalWidth || image.width;
     const height = image.naturalHeight || image.height;
     if (!width || !height) throw new Error("Undecodable image");
@@ -63,17 +59,28 @@ async function createPreviewDataURL(file) {
     canvas.width = Math.max(1, Math.round(width * scale));
     canvas.height = Math.max(1, Math.round(height * scale));
     const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Canvas unavailable");
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
     if (typeof image.close === "function") image.close();
+    const previewUrl = canvas.toDataURL("image/jpeg", PREVIEW_JPEG_QUALITY);
+    if (!previewUrl || previewUrl.length < 32) throw new Error("Empty preview");
     return {
-      previewUrl: canvas.toDataURL("image/jpeg", PREVIEW_JPEG_QUALITY),
+      previewUrl,
+      previewStatus: "ready",
       imageWidth: width,
       imageHeight: height,
     };
   } catch {
-    return { previewUrl: await fileToDataURL(file), imageWidth: null, imageHeight: null };
+    return {
+      previewUrl: null,
+      previewStatus: "unavailable",
+      imageWidth: null,
+      imageHeight: null,
+    };
+  } finally {
+    cleanup?.();
   }
 }
 
@@ -146,7 +153,8 @@ export async function parsePhotoFile(file) {
         ? "no_gps"
         : "no_exif";
 
-  const { previewUrl, imageWidth, imageHeight } = await createPreviewDataURL(file);
+  const [{ previewUrl, previewStatus, imageWidth, imageHeight }, fileKind] =
+    await Promise.all([createPreviewDataURL(file), readFileKind(file)]);
 
   return {
     id,
@@ -155,6 +163,8 @@ export async function parsePhotoFile(file) {
     imageWidth,
     imageHeight,
     previewUrl,
+    previewStatus,
+    fileKind,
     dateTaken,
     dayKey: buildDayKey(dateTaken),
     gps,

@@ -5,6 +5,8 @@ import { useI18n } from "@/i18n/I18nContext";
 import { formatDayKey, formatTime } from "@/lib/format";
 import PhotoDiagnosis from "@/components/PhotoDiagnosis";
 import PlaceAssigner from "@/components/PlaceAssigner";
+import DinoPanel from "@/components/DinoPanel";
+import PhotoPreview from "@/components/PhotoPreview";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader,
@@ -41,7 +43,7 @@ function StatusDot({ status, t }) {
 
 export default function TimelineDayCard({ dayKey, photos, defaultOpen = true }) {
   const [open, setOpen] = useState(defaultOpen);
-  const { dispatch } = useJourney();
+  const { state, dispatch } = useJourney();
   const { t, locale } = useI18n();
 
   const stats = useMemo(() => {
@@ -112,11 +114,9 @@ export default function TimelineDayCard({ dayKey, photos, defaultOpen = true }) 
                 data-testid="timeline-photo-thumb"
               >
                 <div className="aspect-[4/3] w-full overflow-hidden bg-vintago-surface-container">
-                  <img
-                    src={p.previewUrl}
-                    alt={p.fileName}
-                    loading="lazy"
-                    className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
+                  <PhotoPreview
+                    photo={p}
+                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
                   />
                 </div>
                 <AlertDialog>
@@ -155,20 +155,46 @@ export default function TimelineDayCard({ dayKey, photos, defaultOpen = true }) 
                   </AlertDialogContent>
                 </AlertDialog>
                 <div className="p-3">
-                  <div className="text-sm text-vintago-ink break-words" title={p.fileName}>
-                    {p.fileName}
-                  </div>
-                  <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs text-vintago-ink-soft">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-medium text-vintago-ink">
                       {formatTime(p.dateTaken, locale)}
-                      {p.cameraModel ? ` · ${p.cameraModel}` : ""}
                     </span>
+                    <span
+                      className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${
+                        p.gps
+                          ? "bg-vintago-moss/15 text-vintago-moss"
+                          : "bg-amber-100 text-amber-900"
+                      }`}
+                    >
+                      {p.gps ? t("photo.gps_found") : t("photo.no_gps")}
+                    </span>
+                    {(p.linkedStopIds || []).length > 0 && (
+                      <span className="inline-flex rounded-full bg-vintago-moss/15 px-2.5 py-1 text-xs font-medium text-vintago-moss">
+                        {state.stops.find((stop) => (p.linkedStopIds || []).includes(stop.id))?.name ||
+                          t("timeline.status_confirmed")}
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-1">
                     <StatusDot status={p.status} t={t} />
                   </div>
-                  <PhotoDiagnosis photo={p} />
+                  {!p.gps && <PhotoDiagnosis photo={p} />}
                   {!p.gps && !(p.linkedStopIds || []).length && (
-                    <PlaceAssigner photo={p} dayPhotos={photos} />
+                    <>
+                      <DinoPanel photo={p} allPhotos={state.photos} />
+                      <PlaceAssigner photo={p} dayPhotos={photos} />
+                    </>
                   )}
+                  <details className="mt-1">
+                    <summary className="flex min-h-[44px] cursor-pointer items-center text-sm font-medium text-vintago-ink-soft">
+                      {t("photo.details")}
+                    </summary>
+                    <div className="space-y-1 break-words pb-1 text-sm text-vintago-ink-soft">
+                      <p>{p.fileName}</p>
+                      {p.cameraModel && <p>{p.cameraModel}</p>}
+                      {p.gps && <DinoPanel photo={p} allPhotos={state.photos} />}
+                    </div>
+                  </details>
                 </div>
               </div>
             ))}

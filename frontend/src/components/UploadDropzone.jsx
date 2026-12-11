@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useId, useState } from "react";
 import { UploadCloud, ImagePlus, FolderOpen, Archive } from "lucide-react";
 import { toast } from "sonner";
 import { useJourney } from "@/context/JourneyContext";
@@ -9,9 +9,10 @@ import DeletePhotosButton from "@/components/DeletePhotosButton";
 
 export default function UploadDropzone({ compact = false }) {
   const [isDragging, setIsDragging] = useState(false);
-  const originalsRef = useRef(null);
-  const galleryRef = useRef(null);
-  const zipRef = useRef(null);
+  const uid = useId().replace(/:/g, "");
+  const originalsId = `upload-originals-${uid}`;
+  const galleryId = `upload-gallery-${uid}`;
+  const zipId = `upload-zip-${uid}`;
   const { state, dispatch } = useJourney();
   const { t } = useI18n();
 
@@ -84,64 +85,81 @@ export default function UploadDropzone({ compact = false }) {
   );
 
   const onPick = (e) => {
-    if (e.target.files?.length) {
-      handleFiles(e.target.files);
-      e.target.value = "";
-    }
+    const files = e.target.files;
+    if (files?.length) handleFiles(files);
+    e.target.value = "";
   };
 
+  // Native labels activate the inputs without a JavaScript click. This
+  // matters in Android WebViews, where a hidden input opened from script
+  // with a mixed MIME/extension accept list may do nothing at all.
   const inputs = (
     <>
-      {/* Generic document picker: forces Android Files/SAF instead of
-          the photo picker that removes GPS location. */}
       <input
-        ref={originalsRef}
+        id={originalsId}
         type="file"
         accept="*/*"
         multiple
-        className="hidden"
+        className="absolute h-px w-px overflow-hidden opacity-0"
+        onClick={(e) => { e.currentTarget.value = ""; }}
         onChange={onPick}
         data-testid="upload-input-originals"
       />
       <input
-        ref={galleryRef}
+        id={galleryId}
         type="file"
-        accept="image/jpeg,image/png,image/heic,image/heif,image/webp"
+        accept="image/*"
         multiple
-        className="hidden"
+        className="absolute h-px w-px overflow-hidden opacity-0"
+        onClick={(e) => { e.currentTarget.value = ""; }}
         onChange={onPick}
         data-testid="upload-input-gallery"
       />
       <input
-        ref={zipRef}
+        id={zipId}
         type="file"
         accept=".zip,application/zip"
-        className="hidden"
+        className="absolute h-px w-px overflow-hidden opacity-0"
+        onClick={(e) => { e.currentTarget.value = ""; }}
         onChange={onPick}
         data-testid="upload-input-zip"
       />
     </>
   );
 
+  const originalsLabel = (className, testId) => (
+    <label htmlFor={originalsId} className={className} data-testid={testId}>
+      <FolderOpen size={18} className="pointer-events-none" />
+      <span className="pointer-events-none">{t("upload.originals")}</span>
+    </label>
+  );
+  const galleryLabel = (className, testId) => (
+    <label htmlFor={galleryId} className={className} data-testid={testId}>
+      <ImagePlus size={18} className="pointer-events-none" />
+      <span className="pointer-events-none">{t("upload.gallery")}</span>
+    </label>
+  );
+
   if (compact) {
     return (
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="relative flex flex-wrap items-center gap-3">
         {inputs}
-        <button
-          onClick={() => originalsRef.current?.click()}
-          className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-vintago-terracotta hover:bg-vintago-terracotta-light transition-colors text-white px-5 py-2.5 text-sm font-medium shadow-sm hover:shadow-md"
-          data-testid="upload-button-compact"
-        >
-          <FolderOpen size={16} />
-          {t("upload.add_originals")}
-        </button>
+        {originalsLabel(
+          "inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full bg-vintago-terracotta px-5 py-2.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-vintago-terracotta-light",
+          "upload-button-compact"
+        )}
+        {galleryLabel(
+          "inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border border-vintago-border bg-white px-5 py-2.5 text-sm font-medium text-vintago-ink-soft transition-colors hover:bg-vintago-surface-container",
+          "upload-button-compact-gallery"
+        )}
         <DeletePhotosButton />
       </div>
     );
   }
 
   return (
-    <div>
+    <div className="relative">
+      {inputs}
       {state.photos.length > 0 && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-vintago-border/60 bg-vintago-surface px-4 py-3">
           <span className="text-sm font-medium text-vintago-ink">
@@ -164,83 +182,68 @@ export default function UploadDropzone({ compact = false }) {
           setIsDragging(false);
         }}
         onDrop={onDrop}
-        onClick={() => originalsRef.current?.click()}
         data-testid="upload-dropzone"
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && originalsRef.current?.click()}
-        className={`group cursor-pointer border-2 border-dashed rounded-[2rem] p-6 sm:p-16 text-center transition-all flex flex-col items-center justify-center min-h-[320px] sm:min-h-[360px] ${
+        className={`border-2 border-dashed rounded-[2rem] p-5 sm:p-12 text-center transition-all flex flex-col items-center justify-center ${
           isDragging
             ? "border-vintago-terracotta bg-vintago-terracotta/5"
-            : "border-vintago-border bg-vintago-surface hover:border-vintago-terracotta/50 hover:bg-vintago-terracotta/[0.03]"
+            : "border-vintago-border bg-vintago-surface"
         }`}
       >
-        {inputs}
-        <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-3xl bg-vintago-terracotta/10 text-vintago-terracotta flex items-center justify-center mb-5 sm:mb-6 group-hover:scale-105 transition-transform">
-          <UploadCloud size={34} strokeWidth={1.75} />
+        <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-3xl bg-vintago-terracotta/10 text-vintago-terracotta">
+          <UploadCloud size={30} strokeWidth={1.75} />
         </div>
         <h2
-          className="text-2xl sm:text-3xl font-medium tracking-tight text-vintago-ink mb-3"
+          className="mb-4 text-2xl font-medium tracking-tight text-vintago-ink sm:text-3xl"
           style={{ fontFamily: "Outfit, sans-serif" }}
         >
           {t("upload.drop_title")}
         </h2>
-        <p className="text-vintago-ink-soft max-w-lg leading-relaxed mb-6">
-          {t("upload.drop_body")}
-        </p>
-        <div className="flex w-full flex-col items-stretch gap-3 sm:w-auto sm:flex-row sm:items-center sm:justify-center">
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              originalsRef.current?.click();
-            }}
-            className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full bg-vintago-terracotta hover:bg-vintago-terracotta-light text-white px-6 py-3 font-medium shadow-sm hover:shadow-md transition-all"
-            data-testid="upload-button-originals"
-          >
-            <FolderOpen size={18} />
-            {t("upload.originals")}
-          </button>
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              galleryRef.current?.click();
-            }}
-            className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full border border-vintago-border bg-white px-6 py-3 font-medium text-vintago-ink-soft hover:bg-vintago-surface-container transition-colors"
-            data-testid="upload-button-gallery"
-          >
-            <ImagePlus size={18} />
-            {t("upload.gallery")}
-          </button>
+        <div className="grid w-full max-w-xl gap-3 sm:grid-cols-2">
+          <div>
+            {originalsLabel(
+              "flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-vintago-terracotta px-5 py-3 font-medium text-white shadow-sm transition-colors hover:bg-vintago-terracotta-light",
+              "upload-button-originals"
+            )}
+            <p className="mt-1.5 text-xs text-vintago-ink-soft">{t("upload.originals_hint")}</p>
+          </div>
+          <div>
+            {galleryLabel(
+              "flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-vintago-border bg-white px-5 py-3 font-medium text-vintago-ink-soft transition-colors hover:bg-vintago-surface-container",
+              "upload-button-gallery"
+            )}
+            <p className="mt-1.5 text-xs text-vintago-ink-soft">{t("upload.gallery_hint")}</p>
+          </div>
         </div>
-        <p className="mt-3 text-xs text-vintago-ink-soft">{t("upload.gallery_warning")}</p>
-        <p className="mt-1 hidden text-xs uppercase tracking-[0.18em] text-vintago-ink-soft sm:block">
+        <p className="mt-3 hidden text-xs uppercase tracking-[0.18em] text-vintago-ink-soft sm:block">
           {t("upload.or_drag")}
         </p>
       </div>
 
-      <p className="mt-4 rounded-2xl bg-vintago-surface border border-vintago-border/60 p-4 text-sm leading-relaxed text-vintago-ink-soft">
-        <span className="font-medium text-vintago-ink">{t("permissions.steps")}</span>
-        <br />
-        {t("permissions.note_short")}
-      </p>
+      <details className="mt-3 rounded-2xl border border-vintago-border/60 bg-vintago-surface px-4 py-2">
+        <summary className="flex min-h-[44px] cursor-pointer items-center text-sm font-medium text-vintago-ink-soft">
+          {t("common.details")}
+        </summary>
+        <div className="space-y-2 pb-3 text-sm leading-relaxed text-vintago-ink-soft">
+          <p>{t("upload.drop_body")}</p>
+          <p className="font-medium text-vintago-ink">{t("permissions.steps")}</p>
+          <p>{t("permissions.note_short")}</p>
+        </div>
+      </details>
 
-      <details className="mt-3 rounded-2xl border border-vintago-border/60 bg-vintago-surface p-4">
+      <details className="mt-3 rounded-2xl border border-vintago-border/60 bg-vintago-surface px-4 py-2">
         <summary className="flex min-h-[44px] cursor-pointer items-center gap-2 text-sm font-medium text-vintago-ink-soft">
           <Archive size={16} />
           {t("upload.zip_advanced")}
         </summary>
-        <p className="mt-2 text-sm leading-relaxed text-vintago-ink-soft">{t("upload.zip_body")}</p>
-        <button
-          type="button"
-          onClick={() => zipRef.current?.click()}
+        <p className="mt-1 text-sm leading-relaxed text-vintago-ink-soft">{t("upload.zip_body")}</p>
+        <label
+          htmlFor={zipId}
           data-testid="upload-button-zip"
-          className="mt-3 inline-flex min-h-[44px] items-center gap-2 rounded-full border border-vintago-border bg-white px-5 py-2.5 text-sm font-medium text-vintago-ink-soft hover:bg-vintago-surface-container"
+          className="mb-3 mt-3 inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border border-vintago-border bg-white px-5 py-2.5 text-sm font-medium text-vintago-ink-soft hover:bg-vintago-surface-container"
         >
-          <Archive size={16} />
-          ZIP
-        </button>
+          <Archive size={16} className="pointer-events-none" />
+          <span className="pointer-events-none">ZIP</span>
+        </label>
       </details>
     </div>
   );

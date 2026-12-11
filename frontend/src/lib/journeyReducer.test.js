@@ -84,3 +84,47 @@ test("upsert replaces instead of duplicating", () => {
   expect(next.photos[0].gps).toEqual({ lat: 42.19, lng: 12.71 });
   expect(next.photos[0].status).toBe("needs_confirmation");
 });
+
+test("associating a DINO stop links the group and preserves photo GPS", () => {
+  const state = {
+    ...initialJourneyState,
+    hydrated: true,
+    photos: [photo(), photo({ id: "p2", gps: null, exifStatus: "no_gps", status: "unknown_location" })],
+  };
+  const next = journeyReducer(state, {
+    type: "ASSOCIATE_STOP",
+    photoIds: ["p1", "p2"],
+    stop: {
+      id: "stop_dino",
+      name: "abbazia di Farfa",
+      lat: 42.222,
+      lng: 12.719,
+      photoIds: ["p1", "p2"],
+      source: "dino",
+      sourceRef: "Q123",
+      confirmed: true,
+    },
+  });
+  expect(next.stops).toHaveLength(1);
+  expect(next.photos[0].gps).toEqual({ lat: 42.19, lng: 12.71 });
+  expect(next.photos.map((item) => item.status)).toEqual(["confirmed", "confirmed"]);
+  expect(next.photos.map((item) => item.linkedStopIds)).toEqual([["stop_dino"], ["stop_dino"]]);
+
+  const reused = journeyReducer(next, {
+    type: "ASSOCIATE_STOP",
+    photoIds: ["p2"],
+    stop: {
+      id: "stop_new",
+      name: "abbazia di Farfa",
+      lat: 42.222,
+      lng: 12.719,
+      photoIds: ["p2"],
+      source: "dino",
+      sourceRef: "Q123",
+      confirmed: true,
+    },
+  });
+  expect(reused.stops).toHaveLength(1);
+  expect(reused.stops[0].id).toBe("stop_dino");
+  expect(reused.stops[0].photoIds).toEqual(["p1", "p2"]);
+});

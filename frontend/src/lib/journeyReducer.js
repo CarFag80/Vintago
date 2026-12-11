@@ -18,9 +18,13 @@ export function mergePhoto(existing, incoming) {
   if (!existing) return incoming;
   const gps = incoming.gps || existing.gps || null;
   const linkedStopIds = existing.linkedStopIds || [];
+  const keepPreview =
+    incoming.previewStatus === "unavailable" && existing.previewUrl;
   return {
     ...existing,
     ...incoming,
+    previewUrl: keepPreview ? existing.previewUrl : incoming.previewUrl,
+    previewStatus: keepPreview ? existing.previewStatus : incoming.previewStatus,
     gps,
     exifStatus: gps ? "gps" : incoming.exifStatus || existing.exifStatus,
     linkedStopIds,
@@ -89,6 +93,46 @@ export function journeyReducer(state, action) {
       // Manual stops stay, simply unlinked from the deleted photos.
       const stops = state.stops.map((s) => ({ ...s, photoIds: [] }));
       return { ...state, photos: [], stops, updatedAt: new Date().toISOString() };
+    }
+    case "ASSOCIATE_STOP": {
+      // Recognition/manual association reuses an existing stop for the
+      // same place instead of creating duplicates. The photo GPS is
+      // deliberately preserved: associating a named stop is not a
+      // request to overwrite the position read from the file.
+      const incoming = action.stop;
+      const photoIds = Array.from(new Set(action.photoIds || incoming.photoIds || []));
+      const existing = state.stops.find(
+        (stop) =>
+          (incoming.sourceRef && stop.sourceRef === incoming.sourceRef) ||
+          (stop.name?.trim().toLowerCase() === incoming.name?.trim().toLowerCase() &&
+            Math.abs((stop.lat || 0) - incoming.lat) < 0.002 &&
+            Math.abs((stop.lng || 0) - incoming.lng) < 0.002)
+      );
+      const stop = existing
+        ? {
+            ...existing,
+            name: incoming.name,
+            lat: incoming.lat,
+            lng: incoming.lng,
+            source: incoming.source || existing.source,
+            sourceRef: incoming.sourceRef || existing.sourceRef,
+            confirmed: true,
+            photoIds: Array.from(new Set([...(existing.photoIds || []), ...photoIds])),
+          }
+        : { ...incoming, photoIds, confirmed: true };
+      const stops = existing
+        ? state.stops.map((item) => (item.id === existing.id ? stop : item))
+        : [...state.stops, stop];
+      const photos = state.photos.map((photo) =>
+        photoIds.includes(photo.id)
+          ? {
+              ...photo,
+              status: "confirmed",
+              linkedStopIds: Array.from(new Set([...(photo.linkedStopIds || []), stop.id])),
+            }
+          : photo
+      );
+      return { ...state, stops, photos, updatedAt: new Date().toISOString() };
     }
     case "ADD_STOP": {
       const stop = action.stop;

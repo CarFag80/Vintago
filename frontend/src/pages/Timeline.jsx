@@ -47,7 +47,7 @@ export default function Timeline() {
           >
             {t("timeline.title")}
           </h1>
-          <p className="text-vintago-ink-soft mt-2 max-w-xl leading-relaxed">
+          <p className="mt-2 hidden max-w-xl leading-relaxed text-vintago-ink-soft sm:block">
             {t("timeline.subtitle")}
           </p>
         </div>
@@ -57,10 +57,13 @@ export default function Timeline() {
       {state.photos.some((p) => !p.gps) && (
         <div className="mb-5 rounded-3xl border border-amber-200 bg-amber-50 p-4 sm:p-5 text-sm leading-relaxed text-amber-900">
           <div className="font-medium">{t("diagnosis.aggregate_title")}</div>
-          <p className="mt-1">
-            {t("diagnosis.aggregate_body", state.photos.filter((p) => !p.gps).length)}
-          </p>
-          <p className="mt-2">{t("permissions.note_short")}</p>
+          <details>
+            <summary className="flex min-h-[44px] cursor-pointer items-center font-medium">
+              {t("common.why")}
+            </summary>
+            <p>{t("diagnosis.aggregate_body", state.photos.filter((p) => !p.gps).length)}</p>
+            <p className="mt-2">{t("permissions.note_short")}</p>
+          </details>
         </div>
       )}
 

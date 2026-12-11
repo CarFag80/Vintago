@@ -23,15 +23,14 @@ function formatMb(bytes) {
 export default function DinoPanel({ photo, allPhotos = [] }) {
   const { state, dispatch } = useJourney();
   const { t, locale } = useI18n();
-  const testMode = Boolean(photo.gps);
   const group = useMemo(() => groupPhotosAround(photo, allPhotos), [photo, allPhotos]);
   const usableGroup = useMemo(
     () => group.filter((item) => item.previewUrl && item.previewStatus !== "unavailable"),
     [group]
   );
   const contextCenter = useMemo(
-    () => (testMode ? null : contextSearchCenter(photo, group, state.stops)),
-    [testMode, photo, group, state.stops]
+    () => contextSearchCenter(photo, group, state.stops),
+    [photo, group, state.stops]
   );
 
   const [open, setOpen] = useState(false);
@@ -47,7 +46,6 @@ export default function DinoPanel({ photo, allPhotos = [] }) {
   const [results, setResults] = useState([]);
   const [comparedCount, setComparedCount] = useState(0);
   const [selectedId, setSelectedId] = useState(null);
-  const [pendingAssociateId, setPendingAssociateId] = useState(null);
   const [associatedName, setAssociatedName] = useState(null);
   const abortRef = useRef(null);
   const startedRef = useRef(null);
@@ -92,7 +90,6 @@ export default function DinoPanel({ photo, allPhotos = [] }) {
     setError(null);
     setResults([]);
     setSelectedId(null);
-    setPendingAssociateId(null);
     setAssociatedName(null);
     setProgress({ phase: "starting" });
     try {
@@ -184,7 +181,6 @@ export default function DinoPanel({ photo, allPhotos = [] }) {
       },
     });
     setAssociatedName(candidate.name);
-    setPendingAssociateId(null);
     toast.success(t("dino.toast_associated", candidate.name));
   };
 
@@ -235,14 +231,10 @@ export default function DinoPanel({ photo, allPhotos = [] }) {
         type="button"
         onClick={() => setOpen(true)}
         data-testid={`dino-open-${photo.id}`}
-        className={
-          testMode
-            ? "mt-2 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full border border-vintago-border bg-white px-4 py-2.5 text-sm font-medium text-vintago-ink-soft"
-            : "mt-3 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-vintago-moss px-5 py-2.5 text-sm font-medium text-white"
-        }
+        className="mt-3 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-vintago-moss px-5 py-2.5 text-sm font-medium text-white"
       >
         <ScanSearch size={16} />
-        {testMode ? t("dino.test_button") : t("dino.button")}
+        {t("dino.button")}
       </button>
     );
   }
@@ -255,7 +247,7 @@ export default function DinoPanel({ photo, allPhotos = [] }) {
       <div className="flex items-start justify-between gap-2">
         <div>
           <div className="text-sm font-semibold text-vintago-ink">
-            {testMode ? t("dino.test_title") : t("dino.title")}
+            {t("dino.title")}
           </div>
           <div className="mt-0.5 text-xs text-vintago-ink-soft">
             {t("dino.group", group.length)}
@@ -273,12 +265,6 @@ export default function DinoPanel({ photo, allPhotos = [] }) {
           <X size={18} />
         </button>
       </div>
-
-      {testMode && (
-        <span className="mt-2 inline-flex rounded-full bg-amber-100 px-2.5 py-1 text-xs font-medium text-amber-900">
-          {t("dino.test_ignored")}
-        </span>
-      )}
 
       <p className="mt-2 text-sm text-vintago-ink-soft">{t("dino.download_note")}</p>
       <details>
@@ -485,40 +471,13 @@ export default function DinoPanel({ photo, allPhotos = [] }) {
                       {t("nav.map")}
                     </Link>
                   </p>
-                ) : pendingAssociateId === candidateId ? (
-                  <div className="mt-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
-                    <p>{t("dino.test_confirm", candidate.name)}</p>
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          associate(candidate);
-                        }}
-                        className="min-h-[44px] rounded-full bg-vintago-moss px-5 py-2.5 font-medium text-white"
-                      >
-                        {t("dino.associate_confirm")}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          setPendingAssociateId(null);
-                        }}
-                        className="min-h-[44px] rounded-full border border-vintago-border bg-white px-5 py-2.5 font-medium text-vintago-ink-soft"
-                      >
-                        {t("common.cancel")}
-                      </button>
-                    </div>
-                  </div>
                 ) : (
                   <button
                     type="button"
                     onClick={(event) => {
                       event.stopPropagation();
                       setSelectedId(candidateId);
-                      if (testMode) setPendingAssociateId(candidateId);
-                      else associate(candidate);
+                      associate(candidate);
                     }}
                     data-testid={`dino-associate-${candidateId}`}
                     className="mt-2 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-vintago-moss px-5 py-3 font-medium text-white"

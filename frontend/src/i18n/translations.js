@@ -234,10 +234,7 @@ export const translations = {
     },
     dino: {
       button: "Try to recognise the place",
-      test_button: "Check place with DINO (test)",
       title: "Recognise the place (DINO prototype)",
-      test_title: "Check place with DINO (test)",
-      test_ignored: "Test: GPS ignored",
       group: (n) => `${n} photo${n === 1 ? "" : "s"} within ±15 minutes`,
       download_note: "One-time download: model about 25 MB. Photos stay on this device.",
       privacy:
@@ -273,8 +270,6 @@ export const translations = {
       margin: (value) => `+${value} over the second`,
       weak_reference: "Only one reference image was available, so this estimate is weaker.",
       associate: "Associate this stop",
-      associate_confirm: "Yes, associate",
-      test_confirm: (name) => `This photo already has GPS, which will be kept. Associate “${name}” with this photo group anyway?`,
       associated: (name) => `Stop associated: ${name}`,
       toast_associated: (name) => `Stop “${name}” associated.`,
       credits: "Credits and sources",
@@ -526,10 +521,7 @@ export const translations = {
     },
     dino: {
       button: "Prova a riconoscere il luogo",
-      test_button: "Verifica luogo con DINO (test)",
       title: "Riconosci il luogo (prototipo DINO)",
-      test_title: "Verifica luogo con DINO (test)",
-      test_ignored: "Test: GPS ignorato",
       group: (n) => `${n} foto entro ±15 minuti`,
       download_note: "Download una tantum: modello circa 25 MB. Le foto restano sul dispositivo.",
       privacy:
@@ -565,8 +557,6 @@ export const translations = {
       margin: (value) => `+${value} sulla seconda`,
       weak_reference: "C'era una sola immagine di riferimento, quindi la stima è più debole.",
       associate: "Associa questa tappa",
-      associate_confirm: "Sì, associa",
-      test_confirm: (name) => `La foto ha già il GPS, che verrà conservato. Associare comunque «${name}» a questo gruppo di foto?`,
       associated: (name) => `Tappa associata: ${name}`,
       toast_associated: (name) => `Tappa «${name}» associata.`,
       credits: "Crediti e fonti",

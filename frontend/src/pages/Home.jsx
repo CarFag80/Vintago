@@ -5,10 +5,6 @@ import PhotoProcessingState from "@/components/PhotoProcessingState";
 import { useJourney } from "@/context/JourneyContext";
 import { useI18n } from "@/i18n/I18nContext";
 
-const HERO_BG =
-  "https://static.prod-images.emergentagent.com/jobs/8786fb92-8fb4-42dc-97cb-62338f6391d7/images/62d1b794ed1e3f4dcb0a21322096d97c0234bba5503fb7308fba99c9f6922e30.png";
-const EMPTY_ILLUSTRATION =
-  "https://static.prod-images.emergentagent.com/jobs/8786fb92-8fb4-42dc-97cb-62338f6391d7/images/b9594c15a98b9bf962e0818bc345a1dd0a253e40d239369ca4576ff79036950a.png";
 
 function Feature({ icon: Icon, title, body }) {
   return (
@@ -36,18 +32,15 @@ export default function Home() {
     <div data-testid="home-page" className="pb-20">
       {/* Hero */}
       <section className="relative overflow-hidden">
-        <div className="absolute inset-0 -z-10">
-          <img src={HERO_BG} alt="" className="w-full h-full object-cover opacity-[0.18]" />
-          <div className="absolute inset-0 bg-gradient-to-b from-vintago-sand/40 via-vintago-sand/85 to-vintago-sand" />
-        </div>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 sm:pt-20 pb-10 sm:pb-14">
+        <div className="absolute inset-0 -z-10 bg-gradient-to-b from-vintago-terracotta/10 via-vintago-sand to-vintago-sand" />
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 sm:pt-20 pb-8 sm:pb-14">
           <div className="grid lg:grid-cols-12 gap-10 items-end">
             <div className="lg:col-span-7 vintago-fade-up">
               <span className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.22em] text-vintago-terracotta font-semibold bg-vintago-terracotta/10 rounded-full px-3 py-1.5">
                 <Sparkles size={12} /> {t("home.eyebrow")}
               </span>
               <h1
-                className="text-4xl sm:text-5xl lg:text-6xl text-vintago-ink mt-5 font-medium tracking-tight"
+                className="text-3xl sm:text-5xl lg:text-6xl text-vintago-ink mt-5 font-medium tracking-tight"
                 style={{ fontFamily: "Outfit, sans-serif", letterSpacing: "-0.035em" }}
               >
                 {t("home.title")}
@@ -59,7 +52,7 @@ export default function Home() {
                 {hasData ? (
                   <Link
                     to="/timeline"
-                    className="inline-flex items-center gap-2 rounded-full bg-vintago-terracotta hover:bg-vintago-terracotta-light text-white px-6 py-3 font-medium shadow-sm hover:shadow-md transition-all hover:-translate-y-0.5"
+                    className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-vintago-terracotta hover:bg-vintago-terracotta-light text-white px-6 py-3 font-medium shadow-sm hover:shadow-md transition-all"
                     data-testid="continue-to-timeline"
                   >
                     {t("home.cta_continue")} <ArrowRight size={16} />
@@ -67,21 +60,11 @@ export default function Home() {
                 ) : null}
                 <a
                   href="#upload"
-                  className="inline-flex items-center gap-2 rounded-full border border-vintago-border bg-transparent hover:bg-vintago-surface-container px-6 py-3 font-medium text-vintago-ink-soft transition-colors"
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-vintago-border bg-transparent hover:bg-vintago-surface-container px-6 py-3 font-medium text-vintago-ink-soft transition-colors"
                   data-testid="scroll-to-upload"
                 >
                   {t("home.cta_how")}
                 </a>
-              </div>
-            </div>
-            <div className="lg:col-span-5 hidden lg:block">
-              <div className="relative">
-                <div className="absolute -inset-6 bg-vintago-terracotta/10 rounded-[3rem] blur-2xl" />
-                <img
-                  src={EMPTY_ILLUSTRATION}
-                  alt={t("home.hero_alt")}
-                  className="relative w-full h-auto rounded-[2.5rem] shadow-xl border border-vintago-border/60"
-                />
               </div>
             </div>
           </div>

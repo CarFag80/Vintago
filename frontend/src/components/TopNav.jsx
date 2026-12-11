@@ -52,7 +52,7 @@ export default function TopNav() {
               end={l.end}
               data-testid={l.testId}
               className={({ isActive }) =>
-                `flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium transition-all ${
+                `flex min-h-[44px] items-center gap-2 px-4 py-2 rounded-full text-sm font-medium transition-all ${
                   isActive
                     ? "bg-vintago-terracotta text-white shadow-sm"
                     : "text-vintago-ink-soft hover:text-vintago-ink hover:bg-vintago-surface-container"
@@ -88,7 +88,7 @@ export default function TopNav() {
                 onClick={() => setLocale(l)}
                 data-testid={`locale-${l}`}
                 aria-pressed={locale === l}
-                className={`px-2.5 py-1 rounded-full text-xs font-semibold tracking-wide transition-colors ${
+                className={`min-h-[44px] px-3 py-1 rounded-full text-xs font-semibold tracking-wide transition-colors ${
                   locale === l
                     ? "bg-vintago-ink text-white"
                     : "text-vintago-ink-soft hover:text-vintago-ink"
@@ -99,7 +99,7 @@ export default function TopNav() {
             ))}
           </div>
           <button
-            className="md:hidden w-10 h-10 rounded-full bg-vintago-surface border border-vintago-border/60 flex items-center justify-center text-vintago-ink"
+            className="md:hidden w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-vintago-surface border border-vintago-border/60 flex items-center justify-center text-vintago-ink"
             onClick={() => setOpen((v) => !v)}
             data-testid="mobile-menu-toggle"
             aria-label={t("nav.toggle_nav")}
@@ -121,7 +121,7 @@ export default function TopNav() {
                   end={l.end}
                   onClick={() => setOpen(false)}
                   data-testid={`${l.testId}-mobile`}
-                  className={`flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-medium ${
+                  className={`flex min-h-[44px] items-center gap-3 px-4 py-3 rounded-2xl text-sm font-medium ${
                     isActive
                       ? "bg-vintago-terracotta text-white"
                       : "text-vintago-ink hover:bg-vintago-surface"
@@ -140,7 +140,7 @@ export default function TopNav() {
                   onClick={() => setLocale(l)}
                   data-testid={`locale-${l}-mobile`}
                   aria-pressed={locale === l}
-                  className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors ${
+                  className={`min-h-[44px] px-3 py-1.5 rounded-full text-xs font-semibold transition-colors ${
                     locale === l
                       ? "bg-vintago-ink text-white"
                       : "text-vintago-ink-soft bg-vintago-surface"

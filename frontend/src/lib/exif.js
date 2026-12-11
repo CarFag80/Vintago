@@ -35,8 +35,9 @@ async function decodeImage(file) {
       }
     }
   }
-  const url = URL.createObjectURL(file);
+  let url;
   try {
+    url = URL.createObjectURL(file);
     const img = new Image();
     await new Promise((resolve, reject) => {
       img.onload = resolve;
@@ -45,7 +46,7 @@ async function decodeImage(file) {
     });
     return img;
   } finally {
-    URL.revokeObjectURL(url);
+    if (url) URL.revokeObjectURL(url);
   }
 }
 
@@ -66,9 +67,13 @@ async function createPreviewDataURL(file) {
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
     if (typeof image.close === "function") image.close();
-    return canvas.toDataURL("image/jpeg", PREVIEW_JPEG_QUALITY);
+    return {
+      previewUrl: canvas.toDataURL("image/jpeg", PREVIEW_JPEG_QUALITY),
+      imageWidth: width,
+      imageHeight: height,
+    };
   } catch {
-    return fileToDataURL(file);
+    return { previewUrl: await fileToDataURL(file), imageWidth: null, imageHeight: null };
   }
 }
 
@@ -102,16 +107,19 @@ function safeNumber(v) {
 export async function parsePhotoFile(file) {
   const id = deterministicId(file);
   let exif = null;
+  let exifError = false;
   try {
     exif = await exifr.parse(file, {
       tiff: true,
       ifd0: true,
       exif: true,
       gps: true,
+      xmp: true,
       pick: ["DateTimeOriginal", "CreateDate", "ModifyDate", "Make", "Model", "latitude", "longitude"],
     });
   } catch (e) {
     exif = null;
+    exifError = true;
   }
 
   const dateTaken =
@@ -121,21 +129,37 @@ export async function parsePhotoFile(file) {
 
   const lat = safeNumber(exif?.latitude);
   const lng = safeNumber(exif?.longitude);
-  const gps = lat != null && lng != null ? { lat, lng } : null;
+  const gps = lat != null && lng != null && !(lat === 0 && lng === 0) ? { lat, lng } : null;
 
   const cameraModel =
     [exif?.Make, exif?.Model].filter(Boolean).join(" ").trim() || null;
 
-  const previewUrl = await createPreviewDataURL(file);
+  // Diagnosis shown when position is missing: distinguish a copy whose
+  // GPS was removed (other EXIF survived) from a file with no EXIF at
+  // all and from a read error.
+  const hasExif = Boolean(exif && Object.keys(exif).length > 0);
+  const exifStatus = gps
+    ? "gps"
+    : exifError
+      ? "error"
+      : hasExif
+        ? "no_gps"
+        : "no_exif";
+
+  const { previewUrl, imageWidth, imageHeight } = await createPreviewDataURL(file);
 
   return {
     id,
     fileName: file.name,
+    fileSize: file.size,
+    imageWidth,
+    imageHeight,
     previewUrl,
     dateTaken,
     dayKey: buildDayKey(dateTaken),
     gps,
     cameraModel,
+    exifStatus,
     status: gps ? "needs_confirmation" : "unknown_location",
     linkedStopIds: [],
   };

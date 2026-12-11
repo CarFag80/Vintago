@@ -9,11 +9,15 @@ export function loadJourney(key) {
   }
 }
 
+// Returns false when persistence fails (typically localStorage quota),
+// so the caller can warn the user instead of losing data silently.
 export function saveJourney(key, data) {
   try {
     localStorage.setItem(key, JSON.stringify(data));
+    return true;
   } catch (e) {
     console.warn("Failed to persist journey to localStorage", e);
+    return false;
   }
 }
 

@@ -170,3 +170,53 @@ test("searchPlaces merges sources so a village is not lost among streets", async
   expect(results[0]).toMatchObject({ name: "Passo Corese", kind: "locality" });
   expect(results[0].detail).toContain("Fara in Sabina");
 });
+
+test.each([
+  ["Roma", "Roma", "Lazio, Italia"],
+  ["Rome", "Roma", "Lazio, Italia"],
+  ["Milano", "Milano", "Lombardia, Italia"],
+  ["Milan", "Milano", "Lombardia, Italia"],
+  ["Firenze", "Firenze", "Toscana, Italia"],
+  ["Florence", "Firenze", "Toscana, Italia"],
+  ["Venezia", "Venezia", "Veneto, Italia"],
+  ["Venice", "Venezia", "Veneto, Italia"],
+  ["Londra", "Londra", "Inghilterra, Regno Unito"],
+  ["London", "Londra", "Inghilterra, Regno Unito"],
+  ["Parigi", "Parigi", "Francia"],
+  ["Paris", "Parigi", "Francia"],
+  ["Dubai", "Dubai", "Emirati Arabi Uniti"],
+])("city alias query %s ranks %s first for an Italian user", (query, expected, detail) => {
+  const results = rankPlaceResults(
+    [
+      { name: query, detail: "Texas, Stati Uniti d'America", locality: query, lat: 34, lng: -85, kind: "locality" },
+      { name: expected, detail, locality: expected, lat: 41.9, lng: 12.5, kind: "locality" },
+      { name: `Via ${query}`, detail: "Altrove, Italia", locality: "Altrove", lat: 42, lng: 13, kind: "street" },
+    ],
+    query,
+    "it"
+  );
+  expect(results[0]).toMatchObject({ name: expected, kind: "locality" });
+});
+
+test("searchPlaces asks equivalent Roma/Rome forms and merges duplicates", async () => {
+  const calls = [];
+  const fetchImpl = async (url) => {
+    calls.push(decodeURIComponent(url));
+    if (url.includes("photon")) {
+      return { ok: true, json: async () => ({ features: [
+        { geometry: { coordinates: [12.4964, 41.9028] }, properties: { name: "Roma", type: "city", country: "Italia" } },
+        { geometry: { coordinates: [-85.164, 34.257] }, properties: { name: "Rome", type: "city", country: "United States" } },
+      ] }) };
+    }
+    return { ok: true, json: async () => [
+      { lat: "41.9028", lon: "12.4964", name: "Roma", class: "boundary", type: "administrative",
+        address: { city: "Roma", state: "Lazio", country: "Italia" } },
+    ] };
+  };
+  const results = await searchPlaces("Roma", "it", fetchImpl);
+  expect(calls.some((url) => url.includes("q=Roma"))).toBe(true);
+  expect(calls.some((url) => url.includes("q=rome"))).toBe(true);
+  expect(results[0]).toMatchObject({ name: "Roma", kind: "locality" });
+  expect(results[0].detail).toContain("Lazio");
+  expect(results.filter((result) => result.name === "Roma")).toHaveLength(1);
+});

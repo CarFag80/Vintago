@@ -217,3 +217,18 @@ describe("recognition results only when complete", () => {
     expect(panel).toMatch(/catch \(runError\) \{\s+setResults\(\[\]\);\s+setNearbyProposals\(\[\]\);/);
   });
 });
+
+describe("recognition radius step", () => {
+  test("radius options are an aligned grid with centre wording and 5 km default", () => {
+    const fs = require("fs");
+    const path = require("path");
+    const panel = fs.readFileSync(path.join(__dirname, "../components/DinoPanel.jsx"), "utf8");
+    expect(panel).toContain('grid grid-cols-2 gap-2 sm:grid-cols-4');
+    expect(panel).toContain('t("dino.radius_from_center", selectedArea.name)');
+    expect(panel).toContain('t("dino.radius_explain", radiusKm, selectedArea.name)');
+    expect(panel).toContain("setRadiusKm(5)");
+    const translations = fs.readFileSync(path.join(__dirname, "../i18n/translations.js"), "utf8");
+    expect(translations).toContain("Quanto lontano dal centro di ${name}?");
+    expect(translations).toContain("entro ${radius} km dal centro di ${name}");
+  });
+});

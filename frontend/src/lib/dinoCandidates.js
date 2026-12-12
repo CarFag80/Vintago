@@ -46,7 +46,7 @@ export const WIKIDATA_TYPES_BY_KIND = {
   church: ["Q16970", "Q2977", "Q108325", "Q160742", "Q44613", "Q163687", "Q161750"],
   museum: ["Q33506"],
   historic: ["Q23413", "Q839954", "Q4989906", "Q16560", "Q12280", "Q39715"],
-  cultural: ["Q570116", "Q41176", "Q27686", "Q11303", "Q831669"],
+  cultural: ["Q570116", "Q27686", "Q11303", "Q831669"],
   beach: ["Q40080"],
   bay: ["Q39594"],
   lake: ["Q23397"],
@@ -166,14 +166,19 @@ export function buildWikidataQuery({
   locale,
   placeType,
   notableOnly = false,
+  kind = null,
+  minSitelinks = 0,
+  limit = null,
+  includeLabels = true,
 } = {}) {
   // Fall back through widely used label languages so a place documented
   // only in a non-Latin script is not dropped as a bare Q-id.
   const lang = locale === "it"
     ? "it,en,mul,fr,de,es,pt,ar,zh,ja,ko,ru,hi"
     : "en,it,mul,fr,de,es,pt,ar,zh,ja,ko,ru,hi";
-  const types = wikidataKindsForHint(placeType)
-    .flatMap((kind) => WIKIDATA_TYPES_BY_KIND[kind] || [])
+  const kinds = kind ? [kind] : wikidataKindsForHint(placeType);
+  const types = kinds
+    .flatMap((item) => WIKIDATA_TYPES_BY_KIND[item] || [])
     .map((qid) => `wd:${qid}`)
     .join(" ");
   // Local searches keep named places without any photo (beaches above
@@ -181,9 +186,11 @@ export function buildWikidataQuery({
   // restricted to notable, documented places and says so to the user.
   const documentationFilter = notableOnly
     ? "FILTER(BOUND(?image) || BOUND(?commons))\n  FILTER(?sitelinks >= 8)"
-    : "";
+    : minSitelinks > 0
+      ? `FILTER(?sitelinks >= ${minSitelinks})`
+      : "";
   return `
-SELECT DISTINCT ?place ?placeLabel ?coord ?image ?commons ?sitelinks ?type WHERE {
+SELECT DISTINCT ?place ${includeLabels ? "?placeLabel " : ""}?coord ?image ?commons ?sitelinks ?type WHERE {
   SERVICE wikibase:around {
     ?place wdt:P625 ?coord.
     bd:serviceParam wikibase:center "Point(${center.lng} ${center.lat})"^^geo:wktLiteral.
@@ -195,22 +202,22 @@ SELECT DISTINCT ?place ?placeLabel ?coord ?image ?commons ?sitelinks ?type WHERE
   OPTIONAL { ?place wdt:P373 ?commons. }
   ?place wikibase:sitelinks ?sitelinks.
   ${documentationFilter}
-  SERVICE wikibase:label { bd:serviceParam wikibase:language "${lang}". }
+  ${includeLabels ? `SERVICE wikibase:label { bd:serviceParam wikibase:language "${lang}". }` : ""}
 }
 ORDER BY DESC(?sitelinks)
-LIMIT ${notableOnly ? 60 : 120}`;
+LIMIT ${limit || (notableOnly ? 60 : 120)}`;
 }
 
-export function parseWikidataCandidates(payload, center) {
+export function parseWikidataCandidates(payload, center, kindOverride = null) {
   const bindings = payload?.results?.bindings || [];
   const byId = new Map();
   bindings.forEach((row) => {
     const id = row.place?.value?.split("/").pop();
     const coords = parseWikidataPoint(row.coord?.value);
-    const name = row.placeLabel?.value;
-    if (!id || !coords || !name || /^Q\d+$/.test(name)) return;
+    const name = row.placeLabel?.value || id;
+    if (!id || !coords) return;
     const typeQid = row.type?.value?.split("/").pop();
-    const kind = KIND_BY_WIKIDATA_TYPE[typeQid] || null;
+    const kind = KIND_BY_WIKIDATA_TYPE[typeQid] || kindOverride || null;
     const existing = byId.get(id) || {
       id,
       sourceRef: id,
@@ -241,16 +248,93 @@ export function parseWikidataCandidates(payload, center) {
   return Array.from(byId.values()).map(annotateCandidate);
 }
 
+async function fetchWikidataLabels(candidates, locale, signal) {
+  const missing = candidates.filter((candidate) => /^Q\d+$/.test(candidate.name || ""));
+  if (!missing.length) return candidates;
+  const languages = locale === "it" ? "it|en|mul" : "en|it|mul";
+  for (let index = 0; index < missing.length; index += 50) {
+    const batch = missing.slice(index, index + 50);
+    const params = new URLSearchParams({
+      action: "wbgetentities",
+      ids: batch.map((candidate) => candidate.sourceRef).join("|"),
+      props: "labels|aliases",
+      languages,
+      format: "json",
+      origin: "*",
+    });
+    try {
+      const response = await fetchWithTimeout(`${WIKIDATA_API}?${params}`, { signal });
+      if (!response.ok) continue;
+      const payload = await response.json();
+      batch.forEach((candidate) => {
+        const entity = payload.entities?.[candidate.sourceRef] || {};
+        const labels = entity.labels || {};
+        const label =
+          labels[locale]?.value || labels.it?.value || labels.en?.value || labels.mul?.value;
+        if (label) candidate.name = label;
+        candidate.aliasNames = Object.values(entity.aliases || {})
+          .flat()
+          .map((alias) => alias.value)
+          .filter(Boolean);
+      });
+    } catch (error) {
+      if (error.name === "AbortError") throw error;
+    }
+  }
+  return candidates.filter((candidate) => !/^Q\d+$/.test(candidate.name || ""));
+}
+
 async function fetchWikidataCandidates(center, radiusKm, locale, signal, options = {}) {
-  const query = buildWikidataQuery({ center, radiusKm, locale, ...options });
-  const url = `${WIKIDATA_SPARQL}?${new URLSearchParams({ query, format: "json" })}`;
-  const response = await fetchWithTimeout(
-    url,
-    { headers: { Accept: "application/sparql-results+json" }, signal },
-    30000
-  );
-  if (!response.ok) throw new Error(`Wikidata ${response.status}`);
-  return parseWikidataCandidates(await response.json(), center);
+  // One SPARQL query over every type timed out around dense cities
+  // (Rome, 30 km: no candidates at all, even though the Altare della
+  // Patria is ~1.4 km from the centre). Split by kind, run the small
+  // queries in parallel, skip the slow label service and fetch labels
+  // in batches afterwards. A modest sitelinks floor on wide radii
+  // keeps famous central places ahead of thousands of minor ones.
+  const kinds = wikidataKindsForHint(options.placeType);
+  const minSitelinks = options.notableOnly ? 8 : radiusKm >= 15 ? 3 : 0;
+  const settled = [];
+  // Seven at a time: fourteen simultaneous SPARQL requests can be
+  // rate-limited (HTTP 403/429), which would recreate the Rome failure.
+  for (let index = 0; index < kinds.length; index += 7) {
+    settled.push(...await Promise.allSettled(
+      kinds.slice(index, index + 7).map(async (kind) => {
+      const query = buildWikidataQuery({
+        center,
+        radiusKm,
+        locale,
+        kind,
+        notableOnly: options.notableOnly,
+        minSitelinks,
+        limit: 120,
+        includeLabels: false,
+      });
+      const url = `${WIKIDATA_SPARQL}?${new URLSearchParams({ query, format: "json" })}`;
+      const response = await fetchWithTimeout(
+        url,
+        { headers: { Accept: "application/sparql-results+json" }, signal },
+        35000
+      );
+      if (!response.ok) throw new Error(`Wikidata ${response.status}`);
+        return parseWikidataCandidates(await response.json(), center, kind);
+      })
+    ));
+  }
+  if (signal?.aborted) throw abortError();
+  const groups = settled
+    .filter((result) => result.status === "fulfilled")
+    .map((result) => result.value);
+  if (!groups.length) {
+    const failed = settled.find((result) => result.status === "rejected");
+    throw failed?.reason || new Error("Wikidata unavailable");
+  }
+  const merged = mergeCandidates(groups, {
+    limit: 80,
+    nearbyLimit: 40,
+    placeType: options.placeType,
+    strictType: options.strictType,
+  });
+  return fetchWikidataLabels(merged, locale, signal);
 }
 
 // OpenStreetMap tag selectors per kind. Named features only: an unnamed
@@ -397,7 +481,7 @@ async function fetchOverpassCandidates(center, radiusKm, signal, options = {}) {
           body: new URLSearchParams({ data: query }),
           signal,
         },
-        30000
+        15000
       );
       if (!response.ok) throw new Error(`Overpass ${response.status}`);
       return parseOverpassCandidates(await response.json(), center);
@@ -416,6 +500,17 @@ function normalizedName(name) {
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
+}
+
+const CANDIDATE_ALIAS_GROUPS = [
+  ["altare della patria", "vittoriano", "monumento nazionale a vittorio emanuele ii", "monumento a vittorio emanuele ii"],
+  ["burj al arab", "burj al-arab"],
+  ["torre eiffel", "eiffel tower", "tour eiffel"],
+];
+function candidateAliasKey(name) {
+  const normalized = normalizedName(name);
+  const group = CANDIDATE_ALIAS_GROUPS.find((aliases) => aliases.includes(normalized));
+  return group ? group[0] : normalized;
 }
 
 function candidateRank(candidate, placeType) {
@@ -443,7 +538,7 @@ export function mergeCandidates(groups, limitOrOptions = 12) {
   const options =
     typeof limitOrOptions === "number" ? { limit: limitOrOptions } : limitOrOptions || {};
   const {
-    limit = 12,
+    limit = 36,
     nearbyLimit = 8,
     placeType = null,
     includeNearbyProposals = true,
@@ -455,7 +550,7 @@ export function mergeCandidates(groups, limitOrOptions = 12) {
       (item) =>
         item.sourceRef === candidate.sourceRef ||
         (normalizedName(item.name) &&
-          normalizedName(item.name) === normalizedName(candidate.name) &&
+          candidateAliasKey(item.name) === candidateAliasKey(candidate.name) &&
           haversineKm(item, candidate) < 0.35)
     );
     if (!existing) {
@@ -471,6 +566,11 @@ export function mergeCandidates(groups, limitOrOptions = 12) {
     existing.commonsCategory = existing.commonsCategory || candidate.commonsCategory;
     existing.sitelinks = Math.max(existing.sitelinks || 0, candidate.sitelinks || 0);
     existing.sources = Array.from(new Set([...existing.sources, ...candidate.sources]));
+    existing.aliasNames = Array.from(new Set([
+      ...(existing.aliasNames || []),
+      ...(candidate.aliasNames || []),
+      candidate.name,
+    ].filter((name) => name && name !== existing.name)));
     // Prefer the more specific kind (an OSM natural=beach over a generic
     // Wikidata attraction) so type hints and no-reference rules apply.
     const specificity = (kind) =>
@@ -648,10 +748,10 @@ async function fetchGeosearchReferences(candidate, signal) {
 export async function enrichCandidateReferences(candidates, signal, onProgress, options = {}) {
   const { keepWithoutReferences = false, maxEnrich = Infinity } = options;
   let done = 0;
-  const enriched = [];
-  for (const candidate of candidates) {
+  const enriched = new Array(candidates.length);
+  const enrichOne = async (candidate, index) => {
     let references = [...candidate.references];
-    if (done < maxEnrich && candidate.matchBasis !== "generic_fallback") {
+    if (index < maxEnrich && candidate.matchBasis !== "generic_fallback") {
       try {
         if (candidate.commonsCategory) {
           references.push(...(await fetchCategoryReferences(candidate.commonsCategory, signal)));
@@ -664,14 +764,21 @@ export async function enrichCandidateReferences(candidates, signal, onProgress, 
         // One candidate without Commons must not sink the whole search.
       }
     }
-    enriched.push(
-      annotateCandidate({
-        ...candidate,
-        references: selectDiverseReferences(references, 4),
-      })
-    );
+    enriched[index] = annotateCandidate({
+      ...candidate,
+      references: selectDiverseReferences(references, 4),
+    });
     done += 1;
     onProgress?.(done, candidates.length);
+  };
+  // Six at a time: sequential Commons enrichment of a dense-city pool
+  // took over a minute; unbounded parallelism risks rate limits.
+  for (let index = 0; index < candidates.length; index += 6) {
+    await Promise.all(
+      candidates.slice(index, index + 6).map((candidate, offset) =>
+        enrichOne(candidate, index + offset)
+      )
+    );
   }
   return keepWithoutReferences
     ? enriched
@@ -699,7 +806,7 @@ export async function findDinoCandidateSet(options = {}) {
     signal,
     onProgress,
     area,
-    limit = 12,
+    limit = 36,
     nearbyLimit = 8,
     includeNearbyProposals = true,
   } = options;
@@ -757,7 +864,7 @@ export async function findDinoCandidateSet(options = {}) {
 
   onProgress?.({ phase: "candidates" });
   const overpassRadiusKm = Math.min(radiusKm, OVERPASS_MAX_RADIUS_KM);
-  if (scope === "country") limitations.push("osm_skipped_large_area");
+  if (scope === "country" || radiusKm > 15) limitations.push("osm_skipped_large_area");
   else if (overpassRadiusKm < radiusKm) limitations.push("osm_radius_capped");
 
   const jobs = [
@@ -770,7 +877,7 @@ export async function findDinoCandidateSet(options = {}) {
         }),
     },
   ];
-  if (scope !== "country") {
+  if (scope !== "country" && radiusKm <= 15) {
     jobs.push({
       source: "OpenStreetMap",
       run: () =>

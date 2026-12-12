@@ -1,126 +1,69 @@
-import { Link } from "react-router-dom";
-import { ArrowRight, Camera, MapPin, Sparkles, ShieldCheck } from "lucide-react";
+import { Link, useLocation } from "react-router-dom";
+import { ArrowRight } from "lucide-react";
 import UploadDropzone from "@/components/UploadDropzone";
 import PhotoProcessingState from "@/components/PhotoProcessingState";
+import HomeSettings from "@/components/HomeSettings";
 import { useJourney } from "@/context/JourneyContext";
 import { useI18n } from "@/i18n/I18nContext";
-
-
-function Feature({ icon: Icon, title, body }) {
-  return (
-    <div className="bg-vintago-surface rounded-3xl border border-vintago-border/60 p-6 hover:shadow-md transition-shadow">
-      <div className="w-11 h-11 rounded-2xl bg-vintago-terracotta/10 text-vintago-terracotta flex items-center justify-center mb-4">
-        <Icon size={20} />
-      </div>
-      <h3
-        className="text-lg font-medium text-vintago-ink mb-1.5"
-        style={{ fontFamily: "Outfit, sans-serif", letterSpacing: "-0.01em" }}
-      >
-        {title}
-      </h3>
-      <p className="text-sm text-vintago-ink-soft leading-relaxed">{body}</p>
-    </div>
-  );
-}
+import { answerBoundary } from "@/lib/aggregation";
+import { formatShortDate } from "@/lib/format";
 
 export default function Home() {
-  const { state } = useJourney();
-  const { t } = useI18n();
+  const { state, dispatch, aggregation, activeTrip } = useJourney();
+  const { t, locale } = useI18n();
+  const location = useLocation();
+  const adding = location.pathname === "/add";
   const hasData = state.photos.length > 0;
+  const question = aggregation.questions[0];
 
   return (
-    <div data-testid="home-page" className="pb-20">
-      {/* Hero */}
-      <section className="relative overflow-hidden">
-        <div className="absolute inset-0 -z-10 bg-gradient-to-b from-vintago-terracotta/10 via-vintago-sand to-vintago-sand" />
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 sm:pt-20 pb-8 sm:pb-14">
-          <div className="grid lg:grid-cols-12 gap-10 items-end">
-            <div className="lg:col-span-7 vintago-fade-up">
-              <span className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.22em] text-vintago-terracotta font-semibold bg-vintago-terracotta/10 rounded-full px-3 py-1.5">
-                <Sparkles size={12} /> {t("home.eyebrow")}
-              </span>
-              <h1
-                className="text-3xl sm:text-5xl lg:text-6xl text-vintago-ink mt-5 font-medium tracking-tight"
-                style={{ fontFamily: "Outfit, sans-serif", letterSpacing: "-0.035em" }}
-              >
-                {t("home.title")}
-              </h1>
-              <p className="mt-5 hidden max-w-2xl text-base leading-relaxed text-vintago-ink-soft sm:block sm:text-lg">
-                {t("home.lede")}
-              </p>
-              <div className="mt-7 flex flex-wrap items-center gap-3">
-                {hasData ? (
-                  <Link
-                    to="/timeline"
-                    className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-vintago-terracotta hover:bg-vintago-terracotta-light text-white px-6 py-3 font-medium shadow-sm hover:shadow-md transition-all"
-                    data-testid="continue-to-timeline"
-                  >
-                    {t("home.cta_continue")} <ArrowRight size={16} />
-                  </Link>
-                ) : null}
-                <a
-                  href="#upload"
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-vintago-border bg-transparent hover:bg-vintago-surface-container px-6 py-3 font-medium text-vintago-ink-soft transition-colors"
-                  data-testid="scroll-to-upload"
-                >
-                  {t("home.cta_how")}
-                </a>
-              </div>
-            </div>
+    <div data-testid="home-page" className="mx-auto max-w-5xl px-4 pb-24 pt-8 sm:px-6 sm:pt-12">
+      <h1 className="text-3xl font-medium tracking-tight text-vintago-ink sm:text-5xl" style={{ fontFamily: "Outfit, sans-serif" }}>
+        {hasData && !adding ? t("trips.your_trips") : t("home.title")}
+      </h1>
+      {!hasData && <p className="mt-3 max-w-2xl leading-relaxed text-vintago-ink-soft">{t("home.lede")}</p>}
+
+      {question && !adding && (
+        <section className="mt-6 rounded-3xl border border-amber-200 bg-amber-50 p-5">
+          <p className="font-medium text-amber-950">{t("trips.question", question.beforeLabel, question.afterLabel, Math.round(question.gapHours))}</p>
+          <div className="mt-4 grid gap-2 sm:grid-cols-2">
+            <button type="button" onClick={() => dispatch({ type: "SET_CORRECTIONS", corrections: answerBoundary(state.corrections, question.beforePhotoId, question.afterPhotoId, "same") })} className="min-h-[48px] rounded-full bg-vintago-terracotta px-5 py-3 font-medium text-white">{t("trips.yes_merge")}</button>
+            <button type="button" onClick={() => dispatch({ type: "SET_CORRECTIONS", corrections: answerBoundary(state.corrections, question.beforePhotoId, question.afterPhotoId, "separate") })} className="min-h-[48px] rounded-full border border-amber-300 bg-white px-5 py-3 font-medium">{t("trips.no_separate")}</button>
           </div>
-        </div>
+        </section>
+      )}
+
+      {hasData && !adding && (
+        <section className="mt-6 space-y-3">
+          {aggregation.trips.map((trip) => {
+            const active = activeTrip?.key === trip.key;
+            return (
+              <article key={trip.key} className="flex min-w-0 flex-wrap items-center gap-3 rounded-3xl border border-vintago-border/60 bg-vintago-surface p-5">
+                <div className="min-w-0 flex-1">
+                  <h2 className="truncate text-xl font-medium text-vintago-ink">{trip.title}</h2>
+                  <p className="mt-1 text-sm text-vintago-ink-soft">
+                    {formatShortDate(trip.startAt, locale)}{trip.endAt && trip.endAt !== trip.startAt ? ` — ${formatShortDate(trip.endAt, locale)}` : ""} · {t("common.photo_count", trip.photos.length)}
+                  </p>
+                  {active && <p className="mt-1 text-sm font-medium text-vintago-moss">{t("trips.watching")}</p>}
+                </div>
+                <Link to="/photos" onClick={() => dispatch({ type: "SET_ACTIVE_TRIP", key: trip.key })} className={`inline-flex min-h-[48px] items-center gap-2 rounded-full px-5 py-3 font-medium ${active ? "bg-vintago-terracotta text-white" : "border border-vintago-border"}`}>
+                  {active ? t("trips.review_photos") : t("trips.open")} <ArrowRight size={16} />
+                </Link>
+              </article>
+            );
+          })}
+          {aggregation.home.photos.length > 0 && <p className="rounded-3xl bg-vintago-surface p-5 text-sm">{t("trips.home_photos")} · {t("common.photo_count", aggregation.home.photos.length)}</p>}
+          {aggregation.inbox.photos.length > 0 && <p className="rounded-3xl bg-vintago-surface p-5 text-sm">{t("trips.inbox")} · {t("common.photo_count", aggregation.inbox.photos.length)}</p>}
+        </section>
+      )}
+
+      <section id="upload" className="mt-8">
+        {hasData && !adding && <h2 className="mb-3 text-xl font-medium">{t("trips.add_photos")}</h2>}
+        <UploadDropzone />
+        <p className="mt-3 text-sm text-vintago-ink-soft">{t("trips.privacy_names")}</p>
       </section>
 
-      {/* Upload */}
-      <section id="upload" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-2">
-        <div className="grid lg:grid-cols-12 gap-8">
-          <div className="lg:col-span-8">
-            <UploadDropzone />
-          </div>
-          <aside className="hidden space-y-4 vintago-stagger lg:col-span-4 lg:block">
-            <Feature
-              icon={Camera}
-              title={t("home.feature_exif_title")}
-              body={t("home.feature_exif_body")}
-            />
-            <Feature
-              icon={MapPin}
-              title={t("home.feature_pin_title")}
-              body={t("home.feature_pin_body")}
-            />
-            <Feature
-              icon={ShieldCheck}
-              title={t("home.feature_private_title")}
-              body={t("home.feature_private_body")}
-            />
-          </aside>
-        </div>
-      </section>
-
-      {/* What's next */}
-      <section className="mx-auto mt-16 hidden max-w-7xl px-4 sm:block sm:px-6 lg:px-8">
-        <div className="grid sm:grid-cols-3 gap-4">
-          {[
-            { step: "01", title: t("home.step1_title"), body: t("home.step1_body") },
-            { step: "02", title: t("home.step2_title"), body: t("home.step2_body") },
-            { step: "03", title: t("home.step3_title"), body: t("home.step3_body") },
-          ].map((s) => (
-            <div key={s.step} className="bg-vintago-surface rounded-3xl p-6 border border-vintago-border/60">
-              <div className="text-xs uppercase tracking-[0.18em] text-vintago-terracotta font-semibold">
-                {t("home.step_label")} {s.step}
-              </div>
-              <h4
-                className="text-xl font-medium text-vintago-ink mt-2"
-                style={{ fontFamily: "Outfit, sans-serif", letterSpacing: "-0.01em" }}
-              >
-                {s.title}
-              </h4>
-              <p className="text-sm text-vintago-ink-soft mt-2 leading-relaxed">{s.body}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
+      <section className="mt-6"><HomeSettings /></section>
       <PhotoProcessingState />
     </div>
   );

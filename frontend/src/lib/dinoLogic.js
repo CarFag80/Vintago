@@ -1,7 +1,150 @@
 // Pure helpers for context-assisted place recognition. Keeping this logic
 // free of React/network/model code makes the scoring rules unit-testable.
+//
+// Recognition is always a proposal: every ranked candidate carries
+// `requiresManualConfirmation: true` and nothing here associates a photo
+// with a place on its own. Candidates without reference images can still
+// be shown as nearby named proposals (`matchBasis: "nearby_only"`), but
+// they have no visual score and must never be presented as a DINO match.
 
 export const DINO_GROUP_WINDOW_MS = 15 * 60 * 1000;
+
+// Canonical place kinds understood by the candidate search. The UI may
+// pass Italian or English labels ("spiaggia", "punto panoramico", ...);
+// normalizePlaceTypeHint() maps them onto these values.
+export const DINO_PLACE_TYPES = [
+  "beach",
+  "bay",
+  "lake",
+  "mountain",
+  "park",
+  "viewpoint",
+  "port",
+  "village",
+  "theatre",
+  "museum",
+  "church",
+  "square",
+  "historic",
+  "cultural",
+  "nature",
+  "beach_nature",
+  "locality",
+];
+
+const PLACE_TYPE_ALIASES = {
+  spiaggia: "beach",
+  beach: "beach",
+  baia: "bay",
+  bay: "bay",
+  lago: "lake",
+  lake: "lake",
+  montagna: "mountain",
+  monte: "mountain",
+  mountain: "mountain",
+  peak: "mountain",
+  parco: "park",
+  park: "park",
+  giardino: "park",
+  garden: "park",
+  panorama: "viewpoint",
+  panoramico: "viewpoint",
+  punto_panoramico: "viewpoint",
+  viewpoint: "viewpoint",
+  porto: "port",
+  port: "port",
+  harbour: "port",
+  harbor: "port",
+  marina: "port",
+  borgo: "village",
+  village: "village",
+  paese: "village",
+  hamlet: "village",
+  teatro: "theatre",
+  theatre: "theatre",
+  theater: "theatre",
+  museo: "museum",
+  museum: "museum",
+  galleria: "museum",
+  gallery: "museum",
+  chiesa: "church",
+  church: "church",
+  abbazia: "church",
+  abbey: "church",
+  cattedrale: "church",
+  cathedral: "church",
+  piazza: "square",
+  square: "square",
+  storico: "historic",
+  historic: "historic",
+  monumento: "historic",
+  monument: "historic",
+  culturale: "cultural",
+  cultural: "cultural",
+  natura: "nature",
+  nature: "nature",
+  naturale: "nature",
+  spiaggia_natura: "beach_nature",
+  beach_nature: "beach_nature",
+  localita: "locality",
+  locality: "locality",
+  comune: "locality",
+};
+
+// Which concrete kinds belong to each broader family hint. A specific
+// hint (e.g. "beach") matches only itself; "nature" and the combined
+// "Spiaggia / natura" UI choice match the whole natural family.
+export const DINO_PLACE_TYPE_FAMILIES = {
+  nature: ["beach", "bay", "lake", "mountain", "park", "viewpoint", "nature"],
+  beach_nature: ["beach", "bay", "lake", "mountain", "park", "viewpoint", "nature"],
+  historic: ["historic", "church", "village", "square", "theatre"],
+  cultural: ["cultural", "museum", "theatre", "church", "square", "historic"],
+};
+
+export function normalizePlaceTypeHint(value) {
+  if (!value) return null;
+  const key = String(value)
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z]+/g, "_")
+    .replace(/^_+|_+$/g, "");
+  if (DINO_PLACE_TYPES.includes(key)) return key;
+  return PLACE_TYPE_ALIASES[key] || null;
+}
+
+export function placeTypeMatches(candidate, placeType) {
+  const hint = normalizePlaceTypeHint(placeType);
+  if (!hint) return true;
+  const kinds = [candidate?.kind, ...(candidate?.categories || [])].filter(Boolean);
+  if (kinds.includes(hint)) return true;
+  const family = DINO_PLACE_TYPE_FAMILIES[hint] || [hint];
+  return kinds.some((kind) => family.includes(kind));
+}
+
+// Named places that stay useful as selectable proposals even when no
+// reference photo exists to compare visually — above all beaches, which
+// are often named in OpenStreetMap/Wikidata without any Commons image.
+export const DINO_NO_REFERENCE_KINDS = [
+  "beach",
+  "bay",
+  "lake",
+  "mountain",
+  "park",
+  "viewpoint",
+  "port",
+  "village",
+  "square",
+  "nature",
+  "locality",
+];
+
+export function isSelectableWithoutReferences(candidate) {
+  if (!candidate?.name) return false;
+  if (candidate.matchBasis === "generic_fallback") return true;
+  const kinds = [candidate.kind, ...(candidate.categories || [])].filter(Boolean);
+  return kinds.some((kind) => DINO_NO_REFERENCE_KINDS.includes(kind));
+}
 
 export function groupPhotosAround(photo, photos, windowMs = DINO_GROUP_WINDOW_MS) {
   if (!photo) return [];
@@ -20,8 +163,9 @@ export function groupPhotosAround(photo, photos, windowMs = DINO_GROUP_WINDOW_MS
 export function roundSearchCenter(center) {
   if (!center) return null;
   const lat = Number(center.lat);
-  const lng = Number(center.lng);
+  const lng = Number(center.lng ?? center.lon);
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
   return {
     lat: Math.round(lat * 100) / 100,
     lng: Math.round(lng * 100) / 100,
@@ -37,6 +181,86 @@ export function haversineKm(a, b) {
     Math.sin(dLat / 2) ** 2 +
     Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
   return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+}
+
+// Search scopes for the "Non so dove" flow, from the most to the least
+// precise. Wider scopes are honest about their limits: a whole country
+// can only be searched among notable, well documented places, and even
+// then the centre is approximate, so results need manual confirmation
+// even more than usual.
+export const DINO_SEARCH_SCOPES = {
+  nearby: { defaultRadiusKm: 15, maxRadiusKm: 30, notableOnly: false },
+  trip: { defaultRadiusKm: 15, maxRadiusKm: 30, notableOnly: false },
+  city: { defaultRadiusKm: 15, maxRadiusKm: 30, notableOnly: false },
+  region: { defaultRadiusKm: 30, maxRadiusKm: 80, notableOnly: false },
+  country: { defaultRadiusKm: 80, maxRadiusKm: 150, notableOnly: true },
+};
+
+export function normalizeSearchScope(scope, area) {
+  const raw = String(scope || area?.scope || "").toLowerCase();
+  if (DINO_SEARCH_SCOPES[raw]) return raw;
+  if (area?.city || area?.locality) return "city";
+  if (area?.region) return "region";
+  if (area?.country) return "country";
+  return null;
+}
+
+export function resolveDinoRadius(scope, radiusKm) {
+  const config = DINO_SEARCH_SCOPES[scope] || DINO_SEARCH_SCOPES.city;
+  const requested = Number(radiusKm);
+  const wanted = Number.isFinite(requested) && requested > 0
+    ? requested
+    : config.defaultRadiusKm;
+  const effective = Math.min(wanted, config.maxRadiusKm);
+  const limitations = [];
+  if (effective < wanted) limitations.push("radius_capped_for_scope");
+  if (scope === "country") limitations.push("country_scope_notable_only");
+  if (scope === "region" || scope === "country") {
+    limitations.push("large_area_low_precision");
+  }
+  return {
+    radiusKm: effective,
+    requestedRadiusKm: wanted,
+    maxRadiusKm: config.maxRadiusKm,
+    notableOnly: config.notableOnly,
+    limitations,
+  };
+}
+
+// Useful next steps when a search finds nothing (or only unscored nearby
+// proposals). Codes only: the UI maps them to localized labels/actions.
+export function buildDinoNoResultActions({
+  scope = "city",
+  radiusKm = 15,
+  hasCenter = true,
+  hasGenericFallback = false,
+  hasNearbyProposals = false,
+  sourceFailed = false,
+} = {}) {
+  const actions = [];
+  if (!hasCenter) {
+    actions.push({ code: "choose_area" }, { code: "specify_city" });
+  }
+  if (hasNearbyProposals) actions.push({ code: "use_nearby_proposal" });
+  const config = DINO_SEARCH_SCOPES[scope] || DINO_SEARCH_SCOPES.city;
+  if (hasCenter && radiusKm < config.maxRadiusKm) {
+    actions.push({
+      code: "widen_radius",
+      suggestedRadiusKm: Math.min(config.maxRadiusKm, Math.max(radiusKm * 2, radiusKm + 10)),
+    });
+  }
+  if (scope === "country" || scope === "region") {
+    actions.push({ code: "choose_smaller_area" }, { code: "specify_city" });
+  }
+  actions.push({ code: "choose_place_type" }, { code: "manual_place_search" });
+  if (hasGenericFallback) actions.push({ code: "use_generic_fallback" });
+  if (sourceFailed) actions.push({ code: "retry_later" });
+  const seen = new Set();
+  return actions.filter((action) => {
+    if (seen.has(action.code)) return false;
+    seen.add(action.code);
+    return true;
+  });
 }
 
 export function normalizeVector(values) {
@@ -76,16 +300,45 @@ export function confidenceLabel(score, margin) {
   return "uncertain";
 }
 
+function hasVisualScore(candidate) {
+  return Number.isFinite(candidate?.score) && candidate.score > -1;
+}
+
+// Ranks visually scored candidates first. Unscored named proposals (no
+// reference photos, or the generic locality fallback) follow, ordered by
+// distance, with confidence "unscored" so the UI cannot mistake them for
+// a visual match. Everything stays a proposal to confirm manually.
 export function rankCandidates(candidates) {
-  const sorted = [...(candidates || [])].sort((a, b) => b.score - a.score);
-  return sorted.map((candidate, index) => {
+  const list = [...(candidates || [])];
+  const scored = list
+    .filter(hasVisualScore)
+    .sort((a, b) => b.score - a.score);
+  const unscored = list
+    .filter((candidate) => !hasVisualScore(candidate))
+    .sort((a, b) => {
+      const fallbackRank = (candidate) =>
+        candidate.matchBasis === "generic_fallback" ? 1 : 0;
+      return (
+        fallbackRank(a) - fallbackRank(b) ||
+        (a.distanceKm ?? Number.POSITIVE_INFINITY) -
+          (b.distanceKm ?? Number.POSITIVE_INFINITY)
+      );
+    });
+  return [...scored, ...unscored].map((candidate, index) => {
+    const visual = hasVisualScore(candidate);
     const margin =
-      index === 0 && sorted[1] ? candidate.score - sorted[1].score : null;
+      visual && index === 0 && scored[1] ? candidate.score - scored[1].score : null;
     return {
       ...candidate,
+      score: visual ? candidate.score : null,
       rank: index + 1,
       margin,
-      confidence: confidenceLabel(candidate.score, margin ?? 0),
+      confidence: visual ? confidenceLabel(candidate.score, margin ?? 0) : "unscored",
+      matchBasis:
+        candidate.matchBasis ||
+        (visual ? "visual" : "nearby_only"),
+      selectable: candidate.selectable !== false,
+      requiresManualConfirmation: true,
     };
   });
 }
@@ -118,7 +371,8 @@ export function dedupeReferences(references) {
 const REFERENCE_BUCKETS = [
   /intern|interior|inside|navata|nave|altar|absid|apse|soffitto|ceiling/i,
   /facciata|facade|front|esterno|exterior|portale|portal|ingresso|entrance/i,
-  /veduta|view|panoram|aerial|borgo|abbazia|church|chiesa|cathedral|cattedrale/i,
+  /spiaggia|beach|baia|bay|lago|lake|panoram|viewpoint|porto|harbou?r|marina/i,
+  /veduta|view|aerial|borgo|abbazia|church|chiesa|cathedral|cattedrale|piazza|square|teatro|theatre|museo|museum/i,
 ];
 
 export function selectDiverseReferences(references, limit = 4) {
@@ -144,18 +398,108 @@ export function selectDiverseReferences(references, limit = 4) {
   return selected.slice(0, limit);
 }
 
-export function contextSearchCenter(photo, group, stops) {
+const DEFAULT_MAX_STOP_DELTA_MS = 7 * 24 * 60 * 60 * 1000;
+
+// Centre for the candidate search, in order of precision:
+// 1. the photo's own GPS ("Riconosci il luogo" on a geotagged photo);
+// 2. GPS of another photo in the ±15 minute group (no-GPS photo);
+// 3. the temporally nearest confirmed trip stop, within a week when
+//    dates are known, so stops from another trip do not mislead.
+// Always rounded to about 1 km before it leaves the browser.
+export function contextSearchCenter(photo, group, stops, options = {}) {
+  if (options.includePhotoGps !== false && photo?.gps) {
+    const own = roundSearchCenter(photo.gps);
+    if (own) return own;
+  }
   const groupGps = (group || []).find((item) => item.id !== photo?.id && item.gps)?.gps;
   if (groupGps) return roundSearchCenter(groupGps);
   const photoTime = photo?.dateTaken ? new Date(photo.dateTaken).getTime() : NaN;
+  const maxStopDeltaMs = options.maxStopDeltaMs ?? DEFAULT_MAX_STOP_DELTA_MS;
   const nearbyStop = (stops || [])
     .filter((stop) => Number.isFinite(stop.lat) && Number.isFinite(stop.lng))
-    .map((stop) => ({
-      stop,
-      delta: Number.isFinite(photoTime) && stop.date
-        ? Math.abs(new Date(stop.date).getTime() - photoTime)
-        : Number.POSITIVE_INFINITY,
-    }))
+    .map((stop) => {
+      const stopTime = stop.date ? new Date(stop.date).getTime() : NaN;
+      const delta =
+        Number.isFinite(photoTime) && Number.isFinite(stopTime)
+          ? Math.abs(stopTime - photoTime)
+          : Number.POSITIVE_INFINITY;
+      return { stop, delta };
+    })
+    .filter(
+      ({ delta }) =>
+        !Number.isFinite(photoTime) || delta === Number.POSITIVE_INFINITY || delta <= maxStopDeltaMs
+    )
     .sort((a, b) => a.delta - b.delta)[0];
   return nearbyStop ? roundSearchCenter(nearbyStop.stop) : null;
+}
+
+// Full "where do we search?" resolution for both flows:
+// - photo with GPS or trip context: precise centre, small radius;
+// - "Non so dove": caller-supplied area (country/region/city, with the
+//   centre the caller geocoded) and an optional place-type hint.
+// Returns limitation/action codes for the UI instead of pretending a
+// country-wide search is as reliable as a GPS-centred one.
+export function resolveDinoSearchContext({
+  photo,
+  group,
+  stops,
+  area,
+  placeType,
+  radiusKm,
+} = {}) {
+  const hint = normalizePlaceTypeHint(placeType);
+  let center = null;
+  let source = "none";
+  let scope = normalizeSearchScope(null, area);
+
+  if (photo?.gps && roundSearchCenter(photo.gps)) {
+    center = roundSearchCenter(photo.gps);
+    source = "photo_gps";
+    scope = scope || "nearby";
+  } else {
+    const groupGps = (group || []).find((item) => item.id !== photo?.id && item.gps)?.gps;
+    if (groupGps && roundSearchCenter(groupGps)) {
+      center = roundSearchCenter(groupGps);
+      source = "group_gps";
+      scope = scope || "trip";
+    }
+  }
+  if (!center && area?.center && roundSearchCenter(area.center)) {
+    center = roundSearchCenter(area.center);
+    source = "area";
+    scope = scope || "city";
+  }
+  if (!center) {
+    const stopCenter = contextSearchCenter(photo, group, stops, {
+      includePhotoGps: false,
+    });
+    if (stopCenter) {
+      center = stopCenter;
+      source = "trip_stop";
+      scope = scope || "trip";
+    }
+  }
+  scope = scope || "city";
+  const resolved = resolveDinoRadius(scope, radiusKm);
+  const limitations = [...resolved.limitations];
+  if (!center) limitations.push("missing_search_centre");
+  if (source === "trip_stop" || source === "group_gps") {
+    limitations.push("trip_context_approximate");
+  }
+  if (hint === "beach" || hint === "beach_nature" || hint === "nature") {
+    limitations.push("natural_places_may_lack_references");
+  }
+  return {
+    center,
+    source,
+    scope,
+    placeType: hint,
+    radiusKm: resolved.radiusKm,
+    notableOnly: resolved.notableOnly,
+    limitations,
+    actions: center
+      ? []
+      : buildDinoNoResultActions({ scope, radiusKm: resolved.radiusKm, hasCenter: false }),
+    requiresManualConfirmation: true,
+  };
 }

@@ -3,6 +3,10 @@
 export const initialJourneyState = {
   photos: [],
   stops: [],
+  home: null,
+  corrections: { mergePairs: [], splitAt: [], movePhoto: {} },
+  titles: {},
+  activeTripKey: null,
   createdAt: null,
   updatedAt: null,
   hydrated: false,
@@ -37,6 +41,20 @@ export function mergePhoto(existing, incoming) {
   };
 }
 
+function cleanupAfterPhotoRemoval(state, photos, stops) {
+  const ids = new Set(photos.map((p) => p.id));
+  const corrections = state.corrections || { mergePairs: [], splitAt: [], movePhoto: {} };
+  return {
+    stops: stops.filter((stop) => stop.source === "manual" || (stop.photoIds || []).some((id) => ids.has(id))),
+    corrections: {
+      mergePairs: (corrections.mergePairs || []).filter(([a,b]) => ids.has(a) && ids.has(b)),
+      splitAt: (corrections.splitAt || []).filter((id) => ids.has(id)),
+      movePhoto: Object.fromEntries(Object.entries(corrections.movePhoto || {}).filter(([id,target]) => ids.has(id) && (target === "home" || target === "inbox" || ids.has(target)))),
+    },
+    titles: Object.fromEntries(Object.entries(state.titles || {}).filter(([id]) => ids.has(id))),
+  };
+}
+
 export function journeyReducer(state, action) {
   switch (action.type) {
     case "HYDRATE": {
@@ -45,6 +63,10 @@ export function journeyReducer(state, action) {
         ...state,
         photos: payload.photos || [],
         stops: payload.stops || [],
+        home: payload.home || null,
+        corrections: payload.corrections || { mergePairs: [], splitAt: [], movePhoto: {} },
+        titles: payload.titles || {},
+        activeTripKey: payload.activeTripKey || null,
         createdAt: payload.createdAt || null,
         updatedAt: payload.updatedAt || null,
         hydrated: true,
@@ -87,12 +109,12 @@ export function journeyReducer(state, action) {
         ...s,
         photoIds: (s.photoIds || []).filter((pid) => pid !== action.id),
       }));
-      return { ...state, photos, stops, updatedAt: new Date().toISOString() };
+      return { ...state, photos, ...cleanupAfterPhotoRemoval(state, photos, stops), updatedAt: new Date().toISOString() };
     }
     case "REMOVE_ALL_PHOTOS": {
       // Manual stops stay, simply unlinked from the deleted photos.
-      const stops = state.stops.map((s) => ({ ...s, photoIds: [] }));
-      return { ...state, photos: [], stops, updatedAt: new Date().toISOString() };
+      const stops = state.stops.filter((s) => s.source === "manual").map((s)=>({ ...s, photoIds: [] }));
+      return { ...state, photos: [], stops, corrections: { mergePairs: [], splitAt: [], movePhoto: {} }, titles: {}, activeTripKey: null, updatedAt: new Date().toISOString() };
     }
     case "ASSOCIATE_STOP": {
       // Recognition/manual association reuses an existing stop for the
@@ -192,6 +214,16 @@ export function journeyReducer(state, action) {
     }
     case "CLEAR_ALL":
       return { ...initialJourneyState, hydrated: true };
+    case "SET_HOME":
+      return { ...state, home: action.home || null, updatedAt: new Date().toISOString() };
+    case "SET_CORRECTIONS":
+      return { ...state, corrections: action.corrections, updatedAt: new Date().toISOString() };
+    case "SET_TITLES":
+      return { ...state, titles: action.titles || {}, updatedAt: new Date().toISOString() };
+    case "SET_ACTIVE_TRIP":
+      return { ...state, activeTripKey: action.key || null };
+    case "UPDATE_PHOTO_PLACE":
+      return { ...state, photos: state.photos.map((p) => p.id === action.id ? { ...p, ...action.place } : p), updatedAt: new Date().toISOString() };
     case "SET_ERROR":
       return { ...state, error: action.error };
     default:

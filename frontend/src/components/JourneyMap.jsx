@@ -57,7 +57,7 @@ function FitToBounds({ points }) {
 }
 
 export default function JourneyMap({ onMapClick, drawRoute = false, selectedStopId = null, height = "calc(100vh - 160px)" }) {
-  const { state, dispatch } = useJourney();
+  const { state, dispatch, activeTrip } = useJourney();
   const { t, locale } = useI18n();
   const mapRef = useRef(null);
 
@@ -66,15 +66,9 @@ export default function JourneyMap({ onMapClick, drawRoute = false, selectedStop
 
   const routePoints = useMemo(() => {
     if (!drawRoute) return [];
-    const sorted = [...stops]
-      .filter((s) => s.lat != null && s.lng != null)
-      .sort((a, b) => {
-        const da = a.date ? new Date(a.date).getTime() : 0;
-        const db = b.date ? new Date(b.date).getTime() : 0;
-        return da - db;
-      });
-    return sorted.map((s) => [s.lat, s.lng]);
-  }, [stops, drawRoute]);
+    const points = activeTrip?.routePoints?.length ? activeTrip.routePoints : [...stops].filter((s)=>s.lat!=null&&s.lng!=null).sort((a,b)=>String(a.date||"").localeCompare(String(b.date||"")));
+    return points.map((point) => ({ ...point, lat: point.lat, lng: point.lng }));
+  }, [stops, drawRoute, activeTrip]);
 
   const allPoints = useMemo(() => {
     const pts = [];
@@ -195,7 +189,7 @@ export default function JourneyMap({ onMapClick, drawRoute = false, selectedStop
 
         {drawRoute && routePoints.length >= 2 && (
           <Polyline
-            positions={routePoints}
+            positions={routePoints.map((point)=>[point.lat,point.lng])}
             pathOptions={{
               color: "#B95C3E",
               weight: 4,
@@ -205,6 +199,11 @@ export default function JourneyMap({ onMapClick, drawRoute = false, selectedStop
             }}
           />
         )}
+        {drawRoute && routePoints.map((point, index) => (
+          <Marker key={`${point.photoId || point.stopId || index}-${index}`} position={[point.lat, point.lng]} icon={L.divIcon({ className: "vintago-route-marker", html: `<div style="width:26px;height:26px;border-radius:999px;background:#B95C3E;color:white;display:flex;align-items:center;justify-content:center;font-weight:700;border:2px solid white;box-shadow:0 1px 6px rgba(0,0,0,.35)">${index + 1}</div>`, iconSize: [26,26], iconAnchor: [13,13] })}>
+            <Popup>{point.name || `${index + 1}`}</Popup>
+          </Marker>
+        ))}
       </MapContainer>
     </div>
   );

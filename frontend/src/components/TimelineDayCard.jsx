@@ -178,13 +178,15 @@ export default function TimelineDayCard({ dayKey, photos, defaultOpen = true }) 
                   <div className="mt-1">
                     <StatusDot status={p.status} t={t} />
                   </div>
+                  {p.gps && p.placeName && <p className="mt-2 text-sm text-vintago-ink-soft">{t("trips.gps_position", p.placeName)}</p>}
+                  {!(p.linkedStopIds || []).length && <p className="mt-1 text-sm text-vintago-ink-soft">{t("trips.place_unknown")}</p>}
                   {!p.gps && <PhotoDiagnosis photo={p} />}
-                  {!p.gps && !(p.linkedStopIds || []).length && (
-                    <>
-                      <DinoPanel photo={p} allPhotos={state.photos} />
-                      <PlaceAssigner photo={p} dayPhotos={photos} />
-                    </>
+                  {!(p.linkedStopIds || []).length ? (
+                    <DinoPanel photo={p} allPhotos={state.photos} />
+                  ) : (
+                    <details className="mt-2"><summary className="flex min-h-[44px] cursor-pointer items-center text-sm font-medium text-vintago-ink-soft">{t("trips.other_options")}</summary><DinoPanel photo={p} allPhotos={state.photos} /></details>
                   )}
+                  <details className="mt-1"><summary className="flex min-h-[44px] cursor-pointer items-center text-sm font-medium text-vintago-ink-soft">{t("trips.manual")}</summary><PlaceAssigner photo={p} dayPhotos={photos} /></details>
                   <details className="mt-1">
                     <summary className="flex min-h-[44px] cursor-pointer items-center text-sm font-medium text-vintago-ink-soft">
                       {t("photo.details")}

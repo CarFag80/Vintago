@@ -46,7 +46,7 @@ export const WIKIDATA_TYPES_BY_KIND = {
   church: ["Q16970", "Q2977", "Q108325", "Q160742", "Q44613", "Q163687", "Q161750"],
   museum: ["Q33506"],
   historic: ["Q23413", "Q839954", "Q4989906", "Q16560", "Q12280", "Q39715"],
-  cultural: ["Q570116"],
+  cultural: ["Q570116", "Q41176", "Q27686", "Q11303", "Q831669"],
   beach: ["Q40080"],
   bay: ["Q39594"],
   lake: ["Q23397"],
@@ -274,7 +274,7 @@ const OVERPASS_SELECTORS_BY_KIND = {
   ],
   square: [['place', 'square']],
   historic: [['historic', null], ['man_made', 'lighthouse']],
-  cultural: [['tourism', 'attraction|theme_park|zoo|aquarium']],
+  cultural: [['tourism', 'attraction|theme_park|zoo|aquarium|hotel'], ['building', 'hotel']],
 };
 
 function overpassKindsForHint(placeType) {
@@ -410,7 +410,7 @@ function normalizedName(name) {
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 }
 
@@ -420,7 +420,7 @@ function candidateRank(candidate, placeType) {
   // hint the user picked ("Spiaggia") outranks distance, and plain
   // settlements are pushed back unless a village was asked for, so the
   // comune does not crowd out the actual place in the photo.
-  let rank = (candidate.distanceKm ?? 999) - Math.min(candidate.sitelinks || 0, 20) * 0.15;
+  let rank = (candidate.distanceKm ?? 999) - Math.min(candidate.sitelinks || 0, 60) * 0.25;
   if (placeType && placeTypeMatches(candidate, placeType)) rank -= 1000;
   if (candidate.kind === "village" && normalizePlaceTypeHint(placeType) !== "village") {
     rank += 3;
@@ -450,7 +450,8 @@ export function mergeCandidates(groups, limitOrOptions = 12) {
     const existing = merged.find(
       (item) =>
         item.sourceRef === candidate.sourceRef ||
-        (normalizedName(item.name) === normalizedName(candidate.name) &&
+        (normalizedName(item.name) &&
+          normalizedName(item.name) === normalizedName(candidate.name) &&
           haversineKm(item, candidate) < 0.35)
     );
     if (!existing) {

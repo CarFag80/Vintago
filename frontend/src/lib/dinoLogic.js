@@ -189,9 +189,9 @@ export function haversineKm(a, b) {
 // then the centre is approximate, so results need manual confirmation
 // even more than usual.
 export const DINO_SEARCH_SCOPES = {
-  nearby: { defaultRadiusKm: 15, maxRadiusKm: 30, notableOnly: false },
-  trip: { defaultRadiusKm: 15, maxRadiusKm: 30, notableOnly: false },
-  city: { defaultRadiusKm: 15, maxRadiusKm: 30, notableOnly: false },
+  nearby: { defaultRadiusKm: 15, maxRadiusKm: 60, notableOnly: false },
+  trip: { defaultRadiusKm: 15, maxRadiusKm: 60, notableOnly: false },
+  city: { defaultRadiusKm: 15, maxRadiusKm: 60, notableOnly: false },
   region: { defaultRadiusKm: 30, maxRadiusKm: 80, notableOnly: false },
   country: { defaultRadiusKm: 80, maxRadiusKm: 150, notableOnly: true },
 };
@@ -415,6 +415,7 @@ export function contextSearchCenter(photo, group, stops, options = {}) {
   if (groupGps) return roundSearchCenter(groupGps);
   const photoTime = photo?.dateTaken ? new Date(photo.dateTaken).getTime() : NaN;
   const maxStopDeltaMs = options.maxStopDeltaMs ?? DEFAULT_MAX_STOP_DELTA_MS;
+  if (!Number.isFinite(photoTime)) return null;
   const nearbyStop = (stops || [])
     .filter((stop) => Number.isFinite(stop.lat) && Number.isFinite(stop.lng))
     .map((stop) => {
@@ -425,12 +426,48 @@ export function contextSearchCenter(photo, group, stops, options = {}) {
           : Number.POSITIVE_INFINITY;
       return { stop, delta };
     })
-    .filter(
-      ({ delta }) =>
-        !Number.isFinite(photoTime) || delta === Number.POSITIVE_INFINITY || delta <= maxStopDeltaMs
-    )
+    .filter(({ delta }) => Number.isFinite(delta) && delta <= maxStopDeltaMs)
     .sort((a, b) => a.delta - b.delta)[0];
   return nearbyStop ? roundSearchCenter(nearbyStop.stop) : null;
+}
+
+
+export const DINO_RADIUS_OPTIONS_KM = [5, 15, 30, 60];
+
+// Area proposed to the user before recognition. It is only a proposal:
+// the panel must let the user confirm it or search another city/area in
+// any country, then choose a radius. Home is never an input here, and an
+// undated photo never inherits an unrelated stop (which could be near
+// home) merely because that stop exists.
+export function recognitionAreaProposal(photo, group, stops) {
+  const linkedIds = new Set(photo?.linkedStopIds || []);
+  const linkedStop = (stops || []).find((stop) =>
+    linkedIds.has(stop.id) || (stop.photoIds || []).includes(photo?.id)
+  );
+  const photoName = String(photo?.placeName || photo?.placeMunicipality || "").trim();
+  if (linkedStop) {
+    const center = roundSearchCenter(linkedStop);
+    if (center) return { name: linkedStop.name || photoName, center, source: "linked_place" };
+    if (linkedStop.name) return { name: linkedStop.name, center: null, source: "linked_place" };
+  }
+  if (photo?.gps && roundSearchCenter(photo.gps)) {
+    return { name: photoName, center: roundSearchCenter(photo.gps), source: "photo_place" };
+  }
+  const groupGps = (group || []).find((item) => item.id !== photo?.id && item.gps)?.gps;
+  if (groupGps && roundSearchCenter(groupGps)) {
+    return { name: photoName, center: roundSearchCenter(groupGps), source: "trip_context" };
+  }
+  const center = contextSearchCenter(photo, group, stops, { includePhotoGps: false });
+  if (center) return { name: photoName, center, source: "trip_context" };
+  if (photoName) return { name: photoName, center: null, source: "photo_place" };
+  return null;
+}
+
+export function isRecognitionReady(area, radiusKm) {
+  return Boolean(
+    area?.name && roundSearchCenter(area.center) &&
+    DINO_RADIUS_OPTIONS_KM.includes(Number(radiusKm))
+  );
 }
 
 // Full "where do we search?" resolution for both flows:

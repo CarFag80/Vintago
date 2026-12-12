@@ -30,7 +30,7 @@ export default function Timeline() {
   const grouped = useMemo(() => groupByDay(activeTrip?.photos || []), [activeTrip]);
   const otherTrips = aggregation.trips.filter((trip) => trip.key !== activeTrip?.key);
 
-  if (!state.photos.length) return <div className="mx-auto max-w-5xl px-4 py-12 pb-24"><EmptyState icon={Compass} title={t("timeline.empty_title")} description={t("timeline.empty_body")} actionLabel={t("trips.add_photos")} actionTo="/add" testId="timeline-empty" /></div>;
+  if (!state.photos.length) return <div className="mx-auto max-w-4xl px-4 py-12 pb-24 md:pb-12"><EmptyState icon={Compass} title={t("timeline.empty_title")} description={t("timeline.empty_body")} actionLabel={t("trips.add_photos")} actionTo="/add" testId="timeline-empty" /></div>;
 
   const merge = () => {
     const target = aggregation.trips.find((trip) => trip.key === mergeKey);
@@ -41,7 +41,7 @@ export default function Timeline() {
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 pb-24 sm:px-6" data-testid="timeline-page">
+    <div className="mx-auto w-full max-w-6xl px-4 py-6 pb-24 sm:px-6 md:pb-12 lg:px-8 lg:py-8" data-testid="timeline-page">
       <h1 className="mb-5 text-3xl font-medium text-vintago-ink sm:text-4xl" style={{ fontFamily: "Outfit, sans-serif" }}>{t("nav.timeline")}</h1>
       <TripBar />
       <div className="space-y-5">

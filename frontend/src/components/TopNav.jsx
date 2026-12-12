@@ -25,7 +25,7 @@ export default function TopNav() {
       className="sticky top-0 z-50 backdrop-blur-xl bg-vintago-sand/80 border-b border-vintago-border/60"
       data-testid="top-nav"
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
+      <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
         <Link to="/" className="flex items-center gap-2.5 group" data-testid="brand-link">
           <div className="w-10 h-10 rounded-2xl bg-vintago-terracotta text-white flex items-center justify-center shadow-sm group-hover:shadow-md transition-shadow">
             <Compass size={20} strokeWidth={2.25} />

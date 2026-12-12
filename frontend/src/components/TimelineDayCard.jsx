@@ -106,7 +106,7 @@ export default function TimelineDayCard({ dayKey, photos, defaultOpen = true }) 
               </p>
             </div>
           )}
-          <div className="grid grid-cols-1 min-[560px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 gap-4 min-[560px]:grid-cols-2 lg:grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] lg:gap-5">
             {photos.map((p) => (
               <div
                 key={p.id}

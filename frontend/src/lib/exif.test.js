@@ -76,3 +76,30 @@ test("undecodable preview is explicit instead of a blank image", async () => {
   expect(p.previewUrl).toBeNull();
   expect(p.fileKind).toBe("jpeg");
 });
+
+test("decodable JPEG gets a downscaled preview instead of unavailable", async () => {
+  global.__exifMock = { DateTimeOriginal: new Date("2017-06-02T17:02:04Z") };
+  const originalBitmap = global.createImageBitmap;
+  const originalCreateElement = document.createElement.bind(document);
+  global.createImageBitmap = jest.fn(async () => ({ width: 4000, height: 3000, close: jest.fn() }));
+  document.createElement = (tag) => tag === "canvas"
+    ? { width: 0, height: 0, getContext: () => ({ fillRect: jest.fn(), drawImage: jest.fn() }), toDataURL: () => `data:image/jpeg;base64,${"x".repeat(64)}` }
+    : originalCreateElement(tag);
+  try {
+    const p = await parsePhotoFile(new File([new Uint8Array([0xff,0xd8,0xff,0xe0])], "IMG_20170602_170204.jpg", { type: "image/jpeg", lastModified: 1496420524000 }));
+    expect(p.previewStatus).toBe("ready");
+    expect(p.previewError).toBeNull();
+    expect(p.previewUrl).toMatch(/^data:image\/jpeg/);
+    expect(p.imageWidth).toBe(4000);
+  } finally {
+    global.createImageBitmap = originalBitmap;
+    document.createElement = originalCreateElement;
+  }
+});
+
+test("JPEG decode failure is repairable, not unsupported format", async () => {
+  global.__exifMock = {};
+  const p = await parsePhotoFile(new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], "photo.jpg", { type: "image/jpeg", lastModified: 1780000000000 }));
+  expect(p.previewStatus).toBe("unavailable");
+  expect(p.previewError).toBe("decode_failed");
+});

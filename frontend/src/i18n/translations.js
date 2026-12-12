@@ -18,7 +18,7 @@ export const translations = {
     },
     nav: {
       upload: "Home",
-      add: "+ Add",
+      add: "Add",
       timeline: "Photos",
       map: "Map",
       summary: "Summary",
@@ -50,7 +50,7 @@ export const translations = {
         "Your journey is stored in localStorage and can be exported as a single JSON file.",
       step_label: "Step",
       step1_title: "Drop photos",
-      step1_body: "JPG, PNG, HEIC and WebP. On your phone, pick the originals via Files so the GPS survives.",
+      step1_body: "JPG, PNG, HEIC and WebP. Choose the original files whenever possible so date and GPS are preserved.",
       step2_title: "Review the timeline",
       step2_body: "Photos are grouped by the date they were taken.",
       step3_title: "Map your stops",
@@ -63,7 +63,7 @@ export const translations = {
       choose: "Choose photos",
       originals: "Originals via Files app",
       gallery: "Choose from Gallery",
-      gallery_warning: "The Gallery is handy, but your phone may deliver copies without a location.",
+      gallery_warning: "Some pickers and apps provide reduced copies without a location; original files are safer.",
       originals_hint: "Recommended to keep GPS",
       gallery_hint: "Handy, but GPS may be missing",
       add_originals: "Add originals",
@@ -166,13 +166,13 @@ export const translations = {
     },
     permissions: {
       note_short:
-        "If photos arrive without a location, Android may have removed the GPS for privacy: check the permissions of the app or browser you are using (precise Location, full Photos and videos access) and reload the originals from Files. In a regular phone browser the GPS may still be missing: load the originals from a computer, or assign the place by name in the Timeline.",
+        "If a photo has no location, try the original file instead of a copy received through an app or sharing service. On a phone or tablet, also check that the browser or app has precise location and full photo access; on a computer, choose the file from its original folder. You can always assign the place by name.",
       note_detailed:
-        "Check in Android Settings › Apps › [the app or browser you are using] › Permissions that Location is precise and Photos and videos has full access, then reload the original from Files › Internal storage › DCIM › Camera (avoid Recents/Gallery/Photos). In a regular phone browser Android may still remove the GPS: in that case load the originals from a computer, or assign the place by searching its name.",
-      steps: "Originals via Files › Internal storage (not Recents/Gallery/Photos) › DCIM › Camera › IMG_….jpg",
+        "Possible causes: the camera had location off, the file is an edited/shared copy, or the picker removed GPS for privacy. Try the original file from its folder. On Android, check precise Location and full Photos and videos access for the browser or app you are using, then choose the original from Files. On a computer no phone permission is involved: use the original file or assign the place by name.",
+      steps: "Best choice: the original file from its folder (on Android: Files › Internal storage › DCIM › Camera)",
     },
     diagnosis: {
-      no_gps_title: "Your phone delivered a copy without a location",
+      no_gps_title: "This copy of the photo has no location",
       no_exif_title: "No EXIF data in the received file",
       error_title: "Metadata could not be read",
       read_both: "Date and camera were read — only the position is missing.",
@@ -181,11 +181,11 @@ export const translations = {
       read_none: "Neither date nor camera could be read.",
       received: (name, size, dims) => `Received by Vintago: ${name} · ${size}${dims ? ` · ${dims}` : ""}`,
       compare:
-        "Compare with the original in your gallery: if size or pixels are smaller, this is a reduced copy without GPS.",
+        "The original may never have had GPS, or an app, picker or sharing step may have removed it. Compare size and pixels with the original: smaller values suggest a reduced copy.",
       no_size: "Reload this photo from the originals to see the received file details.",
       aggregate_title: "Some photos arrived without a location",
       aggregate_body: (n) =>
-        `${n} photo${n === 1 ? "" : "s"} without position. If date and camera are readable but GPS is not, the photos are fine: the phone is delivering copies with the location removed.`,
+        `${n} photo${n === 1 ? "" : "s"} without a location. Date and camera may still be readable: the originals may have no GPS, or a copy may have had it removed.`,
     },
     assign: {
       button: "Assign a stop",
@@ -212,11 +212,11 @@ export const translations = {
       delete_all: "Delete loaded photos",
       delete_all_title: (n) => `Delete ${n} loaded photo${n === 1 ? "" : "s"}?`,
       delete_all_body: (stops) =>
-        `Only the copies stored in this browser are deleted: the originals in your gallery are untouched.${stops > 0 ? ` Your ${stops} manual stop${stops === 1 ? "" : "s"} will stay, unlinked from the deleted photos.` : ""}`,
+        `Only the copies stored in this browser are deleted: your original files are untouched.${stops > 0 ? ` Your ${stops} manual stop${stops === 1 ? "" : "s"} will stay, unlinked from the deleted photos.` : ""}`,
       delete_one: "Delete this photo",
       delete_one_title: (name) => `Delete "${name}"?`,
       delete_one_body:
-        "Only the copy stored in this browser is deleted: the original in your gallery is untouched, and any linked stop stays without this photo.",
+        "Only the copy stored in this browser is deleted: your original file is untouched, and any linked stop stays without this photo.",
       confirm_delete: "Yes, delete",
     },
     confirm_stop: {
@@ -231,7 +231,8 @@ export const translations = {
       gps_found: "GPS found",
       no_gps: "No GPS",
       details: "Photo details",
-      preview_unavailable: "Preview unavailable in this browser",
+      preview_unavailable: "This format cannot be previewed in this browser",
+      preview_repair: "Preview to regenerate: add the same photo again",
     },
     dino: {
       button: "Recognise the place",
@@ -305,7 +306,7 @@ export const translations = {
       clear: "Clear all",
       confirm_title: "Clear everything?",
       confirm_body:
-        "This permanently removes all loaded photos and stops from this browser only: the originals in your gallery are untouched. Export the JSON first if you'd like to keep a copy.",
+        "This permanently removes all loaded photos and stops from this browser only: your original files are untouched. Export the JSON first if you'd like to keep a copy.",
       confirm_yes: "Yes, clear it",
       toast_exported: "Journey exported as JSON.",
       toast_export_err: "Couldn't export the journey.",
@@ -329,7 +330,7 @@ export const translations = {
     },
     nav: {
       upload: "Inizio",
-      add: "+ Aggiungi",
+      add: "Aggiungi",
       timeline: "Foto",
       map: "Mappa",
       summary: "Riepilogo",
@@ -362,7 +363,7 @@ export const translations = {
         "Il tuo viaggio è salvato nel localStorage e può essere esportato come singolo file JSON.",
       step_label: "Passo",
       step1_title: "Carica le foto",
-      step1_body: "JPG, PNG, HEIC e WebP. Sul telefono scegli gli originali da File/Archivio, così il GPS resta.",
+      step1_body: "JPG, PNG, HEIC e WebP. Scegli quando possibile i file originali, così data e GPS restano.",
       step2_title: "Rivedi la timeline",
       step2_body: "Le foto vengono raggruppate per giorno di scatto.",
       step3_title: "Mappa le tue tappe",
@@ -375,7 +376,7 @@ export const translations = {
       choose: "Scegli le foto",
       originals: "Originali da File/Archivio",
       gallery: "Scegli da Galleria",
-      gallery_warning: "La Galleria è comoda, ma il telefono può consegnare copie senza posizione.",
+      gallery_warning: "Alcuni selettori e app forniscono copie ridotte senza posizione; i file originali sono più sicuri.",
       originals_hint: "Consigliato per mantenere il GPS",
       gallery_hint: "Comoda, ma il GPS può mancare",
       add_originals: "Aggiungi originali",
@@ -478,13 +479,13 @@ export const translations = {
     },
     permissions: {
       note_short:
-        "Se le foto arrivano senza posizione, Android può aver rimosso il GPS per privacy: controlla le autorizzazioni dell'app o del browser che stai usando (Posizione esatta, Foto e video con accesso completo) e ricarica gli originali da File/Archivio. In un normale browser sul telefono il GPS può mancare comunque: carica gli originali da computer oppure, nella Timeline, assegna il luogo cercandolo per nome.",
+        "Se una foto non ha la posizione, prova il file originale invece di una copia ricevuta tramite app o condivisione. Su telefono o tablet controlla anche che browser o app abbiano posizione esatta e accesso completo alle foto; su computer scegli il file dalla cartella originale. Puoi sempre assegnare il luogo per nome.",
       note_detailed:
-        "Controlla in Impostazioni Android › App › [l'app o il browser che stai usando] › Autorizzazioni che la Posizione sia esatta e Foto e video abbia accesso completo, poi ricarica l'originale da File/Archivio › Archivio interno › DCIM › Camera (evita Recenti/Galleria/Foto). In un normale browser sul telefono Android può comunque rimuovere il GPS: in quel caso carica gli originali da computer oppure assegna il luogo cercandolo per nome.",
-      steps: "Originali da File/Archivio › Archivio interno (non Recenti/Galleria/Foto) › DCIM › Camera › IMG_….jpg",
+        "Cause possibili: la fotocamera aveva la posizione disattivata, il file è una copia modificata/condivisa, oppure il selettore ha rimosso il GPS per privacy. Prova il file originale dalla sua cartella. Su Android controlla Posizione esatta e accesso completo a Foto e video per il browser o l'app in uso, poi scegli l'originale da File/Archivio. Su computer non c'entra alcun permesso del telefono: usa il file originale oppure assegna il luogo per nome.",
+      steps: "Scelta migliore: il file originale dalla sua cartella (su Android: File/Archivio › Archivio interno › DCIM › Camera)",
     },
     diagnosis: {
-      no_gps_title: "Il telefono ha consegnato una copia senza posizione",
+      no_gps_title: "Questa copia della foto non contiene la posizione",
       no_exif_title: "Nessun dato EXIF nel file ricevuto",
       error_title: "Errore di lettura dei metadati",
       read_both: "Data e fotocamera lette — manca solo la posizione.",
@@ -493,11 +494,11 @@ export const translations = {
       read_none: "Né data né fotocamera leggibili.",
       received: (name, size, dims) => `Ricevuto da Vintago: ${name} · ${size}${dims ? ` · ${dims}` : ""}`,
       compare:
-        "Confronta con l'originale in galleria: se peso o pixel sono minori, è una copia ridotta senza GPS.",
+        "L'originale potrebbe non aver mai avuto il GPS, oppure un'app, un selettore o una condivisione potrebbe averlo rimosso. Confronta peso e pixel con l'originale: valori minori indicano una copia ridotta.",
       no_size: "Ricarica questa foto dagli originali per vedere i dettagli del file ricevuto.",
       aggregate_title: "Alcune foto sono arrivate senza posizione",
       aggregate_body: (n) =>
-        `${n} foto senza posizione. Se data e fotocamera si leggono ma il GPS no, le foto sono a posto: è il telefono a consegnare copie con la posizione rimossa.`,
+        `${n} foto senza posizione. Data e fotocamera possono comunque leggersi: gli originali potrebbero non avere il GPS, oppure una copia potrebbe averlo perso.`,
     },
     assign: {
       button: "Assegna una tappa",
@@ -524,11 +525,11 @@ export const translations = {
       delete_all: "Elimina le foto caricate",
       delete_all_title: (n) => `Eliminare ${n} foto caricat${n === 1 ? "a" : "e"}?`,
       delete_all_body: (stops) =>
-        `Si eliminano solo le copie nella memoria di questo browser: gli originali in galleria non vengono toccati.${stops > 0 ? ` Le tue ${stops} tappe manuali resteranno, scollegate dalle foto eliminate.` : ""}`,
+        `Si eliminano solo le copie nella memoria di questo browser: i tuoi file originali non vengono toccati.${stops > 0 ? ` Le tue ${stops} tappe manuali resteranno, scollegate dalle foto eliminate.` : ""}`,
       delete_one: "Elimina questa foto",
       delete_one_title: (name) => `Eliminare "${name}"?`,
       delete_one_body:
-        "Si elimina solo la copia nella memoria di questo browser: l'originale in galleria non viene toccato e l'eventuale tappa collegata resta senza questa foto.",
+        "Si elimina solo la copia nella memoria di questo browser: il tuo file originale non viene toccato e l'eventuale tappa collegata resta senza questa foto.",
       confirm_delete: "Sì, elimina",
     },
     confirm_stop: {
@@ -543,7 +544,8 @@ export const translations = {
       gps_found: "GPS trovato",
       no_gps: "Senza GPS",
       details: "Dettagli foto",
-      preview_unavailable: "Anteprima non disponibile in questo browser",
+      preview_unavailable: "Questo formato non è visualizzabile in questo browser",
+      preview_repair: "Anteprima da rigenerare: aggiungi di nuovo la stessa foto",
     },
     dino: {
       button: "Riconosci il luogo",
@@ -617,7 +619,7 @@ export const translations = {
       clear: "Cancella tutto",
       confirm_title: "Cancellare tutto?",
       confirm_body:
-        "Questa azione rimuove definitivamente tutte le foto caricate e le tappe solo da questo browser: gli originali in galleria non vengono toccati. Esporta prima il JSON se vuoi tenere una copia.",
+        "Questa azione rimuove definitivamente tutte le foto caricate e le tappe solo da questo browser: i tuoi file originali non vengono toccati. Esporta prima il JSON se vuoi tenere una copia.",
       confirm_yes: "Sì, cancella",
       toast_exported: "Viaggio esportato come JSON.",
       toast_export_err: "Esportazione del viaggio non riuscita.",

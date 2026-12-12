@@ -4,7 +4,7 @@
 export function buildPlaceSearchUrl(query, locale = "it") {
   // Photon does not accept lang=it (it returns HTTP 400). Italian place
   // names are still returned without a language parameter.
-  const params = new URLSearchParams({ q: query.trim(), limit: "8" });
+  const params = new URLSearchParams({ q: query.trim(), limit: "10" });
   if (["en", "de", "fr"].includes(locale)) params.set("lang", locale);
   return `https://photon.komoot.io/api/?${params.toString()}`;
 }
@@ -14,7 +14,7 @@ export function buildFallbackPlaceSearchUrl(query, locale = "it") {
     q: query.trim(),
     format: "jsonv2",
     addressdetails: "1",
-    limit: "8",
+    limit: "10",
     "accept-language": locale === "it" ? "it" : "en",
   });
   return `https://nominatim.openstreetmap.org/search?${params.toString()}`;
@@ -23,10 +23,85 @@ export function buildFallbackPlaceSearchUrl(query, locale = "it") {
 const clean = (value) => String(value || "").trim();
 const uniqueJoin = (values) => [...new Set(values.map(clean).filter(Boolean))].join(", ");
 
-export function parsePlaceResults(payload) {
-  const features = payload?.features || [];
+export const normalizePlaceText = (value) =>
+  clean(value)
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+
+const LOCALITY_TYPES = new Set([
+  "city", "town", "village", "hamlet", "locality", "suburb", "district",
+  "municipality", "borough", "quarter", "neighbourhood", "isolated_dwelling",
+]);
+const STREET_TYPES = new Set([
+  "street", "house", "residential", "primary", "secondary", "tertiary",
+  "unclassified", "living_street", "pedestrian", "path", "footway", "road",
+]);
+const STREET_WORDS = new Set([
+  "via", "viale", "piazza", "corso", "strada", "largo", "lungomare",
+  "vicoletto", "vicolo", "salita", "discesa", "contrada",
+  "street", "road", "avenue", "square",
+]);
+
+function kindFromType(type, osmKey) {
+  const value = clean(type).toLowerCase();
+  if (LOCALITY_TYPES.has(value)) return "locality";
+  if (STREET_TYPES.has(value) || osmKey === "highway") return "street";
+  if (osmKey === "place") return "locality";
+  return "place";
+}
+
+export function rankPlaceResults(results, query) {
+  const q = normalizePlaceText(query);
+  const tokens = q.split(" ").filter(Boolean);
+  const streetQuery = tokens.some((token) => STREET_WORDS.has(token)) || /\d/.test(q);
+  const score = (result, index) => {
+    const name = normalizePlaceText(result.name);
+    const detail = normalizePlaceText(result.detail);
+    const locality = normalizePlaceText(result.locality);
+    let value = -index; // keep source order as a gentle tie-breaker
+    if (name === q) value += 1000;
+    else if (name.startsWith(q)) value += 500;
+    else if (q && name.includes(q)) value += 250;
+    // Every extra query word found in the context helps, e.g.
+    // "Via XXIV Maggio Passo Corese" -> street + Passo Corese detail.
+    tokens.forEach((token) => {
+      if (name.split(" ").includes(token)) value += 40;
+      if (detail.split(" ").includes(token) || locality.split(" ").includes(token)) value += 35;
+    });
+    if (streetQuery) {
+      if (result.kind === "street") value += 300;
+      if (result.kind === "locality") value += 40;
+    } else {
+      // A plain place query ("Passo Corese") must show the town/village
+      // itself before streets that merely contain the name.
+      if (result.kind === "locality") value += 400;
+      else if (result.kind === "place") value += 120;
+      else if (result.kind === "street") value -= 200;
+    }
+    return value;
+  };
+  return results
+    .map((result, index) => ({ result, score: score(result, index) }))
+    .sort((a, b) => b.score - a.score)
+    .map(({ result }) => result);
+}
+
+function dedupeResults(results) {
   const seen = new Set();
-  return features
+  return results.filter((result) => {
+    const key = `${normalizePlaceText(result.name)}|${normalizePlaceText(result.detail)}|${result.lat.toFixed(3)}|${result.lng.toFixed(3)}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+export function parsePlaceResults(payload, query = "") {
+  const features = payload?.features || [];
+  const results = features
     .map((f) => {
       const props = f.properties || {};
       const coords = f.geometry?.coordinates || [];
@@ -34,6 +109,7 @@ export function parsePlaceResults(payload) {
       const lat = Number(coords[1]);
       if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
       const street = uniqueJoin([props.street, props.housenumber]).replace(", ", " ");
+      const kind = kindFromType(props.type || props.osm_value, props.osm_key);
       const name = clean(props.name) || street || clean(props.city) || clean(props.locality);
       const locality = clean(props.district || props.locality || (street ? props.city : name) || props.city || props.county);
       const detail = uniqueJoin([
@@ -44,25 +120,23 @@ export function parsePlaceResults(payload) {
         props.state,
         props.country,
       ]).replace(new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(, )?`), "");
-      const result = { name: name || detail, detail, locality: locality || name, lat, lng };
-      const key = `${result.name}|${result.detail}|${lat.toFixed(4)}|${lng.toFixed(4)}`;
-      if (!result.name || seen.has(key)) return null;
-      seen.add(key);
-      return result;
+      if (!name) return null;
+      return { name, detail, locality: locality || name, lat, lng, kind };
     })
     .filter(Boolean);
+  return rankPlaceResults(dedupeResults(results), query);
 }
 
-export function parseFallbackPlaceResults(payload) {
+export function parseFallbackPlaceResults(payload, query = "") {
   if (!Array.isArray(payload)) return [];
-  const seen = new Set();
-  return payload
+  const results = payload
     .map((item) => {
       const lat = Number(item.lat);
       const lng = Number(item.lon);
       if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
       const address = item.address || {};
       const street = uniqueJoin([address.road, address.house_number]).replace(", ", " ");
+      const kind = kindFromType(item.type, item.class);
       const locality = clean(
         address.village || address.town || address.city || address.municipality || address.county
       );
@@ -77,27 +151,34 @@ export function parseFallbackPlaceResults(payload) {
         address.state,
         address.country,
       ]).replace(new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(, )?`), "");
-      const result = { name: name || detail, detail, locality: locality || name, lat, lng };
-      const key = `${result.name}|${result.detail}|${lat.toFixed(4)}|${lng.toFixed(4)}`;
-      if (!result.name || seen.has(key)) return null;
-      seen.add(key);
-      return result;
+      if (!name) return null;
+      return { name, detail, locality: locality || name, lat, lng, kind };
     })
     .filter(Boolean);
+  return rankPlaceResults(dedupeResults(results), query);
 }
 
 export async function searchPlaces(query, locale, fetchImpl = fetch) {
   const trimmed = (query || "").trim();
   if (trimmed.length < 2) return [];
-  try {
-    const response = await fetchImpl(buildPlaceSearchUrl(trimmed, locale));
-    if (!response.ok) throw new Error(`Place search failed (${response.status})`);
-    const results = parsePlaceResults(await response.json());
-    if (results.length) return results;
-  } catch {
-    // Fall through to the second public map search below.
+  // Ask both public map searches with only the typed text, then merge and
+  // rank: one source may return only streets for a village query while the
+  // other returns the village itself.
+  const attempts = await Promise.allSettled([
+    fetchImpl(buildPlaceSearchUrl(trimmed, locale)).then(async (response) => {
+      if (!response.ok) throw new Error(`Place search failed (${response.status})`);
+      return parsePlaceResults(await response.json(), trimmed);
+    }),
+    fetchImpl(buildFallbackPlaceSearchUrl(trimmed, locale)).then(async (response) => {
+      if (!response.ok) throw new Error(`Place search failed (${response.status})`);
+      return parseFallbackPlaceResults(await response.json(), trimmed);
+    }),
+  ]);
+  const merged = attempts.flatMap((attempt) =>
+    attempt.status === "fulfilled" ? attempt.value : []
+  );
+  if (!merged.length && attempts.every((attempt) => attempt.status === "rejected")) {
+    throw attempts[0].reason;
   }
-  const fallback = await fetchImpl(buildFallbackPlaceSearchUrl(trimmed, locale));
-  if (!fallback.ok) throw new Error(`Place search failed (${fallback.status})`);
-  return parseFallbackPlaceResults(await fallback.json());
+  return rankPlaceResults(dedupeResults(merged), trimmed).slice(0, 10);
 }

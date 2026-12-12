@@ -13,34 +13,6 @@ import {
   AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 
-function StatusDot({ status, t }) {
-  if (status === "confirmed") {
-    return (
-      <span
-        className="inline-flex items-center gap-1 text-xs font-medium text-vintago-moss"
-        title={t("timeline.status_confirmed")}
-      >
-        <span className="w-2 h-2 rounded-full bg-vintago-moss" />
-        {t("timeline.status_confirmed")}
-      </span>
-    );
-  }
-  if (status === "unknown_location") {
-    return (
-      <span className="inline-flex items-center gap-1 text-xs font-medium text-vintago-ink-soft">
-        <span className="w-2 h-2 rounded-full bg-vintago-ink-soft/60" />
-        {t("timeline.status_unknown_location")}
-      </span>
-    );
-  }
-  return (
-    <span className="inline-flex items-center gap-1 text-xs font-medium text-[#8c8985]">
-      <span className="w-2 h-2 rounded-full bg-[#8c8985]" />
-      {t("timeline.status_needs_confirmation")}
-    </span>
-  );
-}
-
 export default function TimelineDayCard({ dayKey, photos, defaultOpen = true }) {
   const [open, setOpen] = useState(defaultOpen);
   const { state, dispatch } = useJourney();
@@ -106,7 +78,7 @@ export default function TimelineDayCard({ dayKey, photos, defaultOpen = true }) 
               </p>
             </div>
           )}
-          <div className="grid grid-cols-1 gap-4 min-[560px]:grid-cols-2 lg:grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] lg:gap-5">
+          <div className="grid grid-cols-1 gap-4 min-[560px]:grid-cols-2 lg:grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),24rem))] lg:justify-start lg:gap-5">
             {photos.map((p) => (
               <div
                 key={p.id}
@@ -159,34 +131,28 @@ export default function TimelineDayCard({ dayKey, photos, defaultOpen = true }) 
                     <span className="text-sm font-medium text-vintago-ink">
                       {formatTime(p.dateTaken, locale)}
                     </span>
-                    <span
-                      className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${
-                        p.gps
-                          ? "bg-vintago-moss/15 text-vintago-moss"
-                          : "bg-amber-100 text-amber-900"
-                      }`}
-                    >
-                      {p.gps ? t("photo.gps_found") : t("photo.no_gps")}
-                    </span>
-                    {(p.linkedStopIds || []).length > 0 && (
+                    {(p.linkedStopIds || []).length > 0 ? (
                       <span className="inline-flex rounded-full bg-vintago-moss/15 px-2.5 py-1 text-xs font-medium text-vintago-moss">
-                        {state.stops.find((stop) => (p.linkedStopIds || []).includes(stop.id))?.name ||
-                          t("timeline.status_confirmed")}
+                        {t("trips.place_saved", state.stops.find((stop) => (p.linkedStopIds || []).includes(stop.id))?.name || "")}
+                      </span>
+                    ) : p.gps ? (
+                      <span className="inline-flex rounded-full bg-vintago-moss/15 px-2.5 py-1 text-xs font-medium text-vintago-moss">
+                        {t("photo.gps_found")}
+                      </span>
+                    ) : (
+                      <span className="inline-flex rounded-full bg-amber-100 px-2.5 py-1 text-xs font-medium text-amber-900">
+                        {t("trips.place_unknown")}
                       </span>
                     )}
                   </div>
-                  <div className="mt-1">
-                    <StatusDot status={p.status} t={t} />
-                  </div>
-                  {p.gps && p.placeName && <p className="mt-2 text-sm text-vintago-ink-soft">{t("trips.gps_position", p.placeName)}</p>}
-                  {!(p.linkedStopIds || []).length && <p className="mt-1 text-sm text-vintago-ink-soft">{t("trips.place_unknown")}</p>}
+                  {p.gps && p.placeName && !(p.linkedStopIds || []).length && <p className="mt-2 text-sm text-vintago-ink-soft">{t("trips.gps_position", p.placeName)}</p>}
                   {!p.gps && <PhotoDiagnosis photo={p} />}
                   {!(p.linkedStopIds || []).length ? (
                     <DinoPanel photo={p} allPhotos={state.photos} />
                   ) : (
                     <details className="mt-2"><summary className="flex min-h-[44px] cursor-pointer items-center text-sm font-medium text-vintago-ink-soft">{t("trips.other_options")}</summary><DinoPanel photo={p} allPhotos={state.photos} /></details>
                   )}
-                  <details className="mt-1"><summary className="flex min-h-[44px] cursor-pointer items-center text-sm font-medium text-vintago-ink-soft">{t("trips.manual")}</summary><PlaceAssigner photo={p} dayPhotos={photos} /></details>
+                  {!(p.linkedStopIds || []).length && <PlaceAssigner photo={p} dayPhotos={photos} />}
                   <details className="mt-1">
                     <summary className="flex min-h-[44px] cursor-pointer items-center text-sm font-medium text-vintago-ink-soft">
                       {t("photo.details")}

@@ -148,7 +148,7 @@ export default function ManualStopForm({ pendingLatLng, onClose, editingStop = n
               value={placeQuery}
               onChange={(e) => setPlaceQuery(e.target.value)}
               placeholder={t("assign.search_placeholder")}
-              className="min-h-[44px] min-w-0 flex-1 bg-vintago-surface-container border-transparent focus-visible:ring-vintago-terracotta rounded-xl px-4 py-3 h-auto text-base"
+              className="min-h-[52px] w-full min-w-0 flex-1 bg-vintago-surface-container border-transparent focus-visible:ring-vintago-terracotta rounded-xl px-4 py-3 h-auto text-base sm:text-lg"
             />
             <button
               type="button"
@@ -180,7 +180,7 @@ export default function ManualStopForm({ pendingLatLng, onClose, editingStop = n
                     setLng(String(r.lng));
                     setPlaceResults([]);
                   }}
-                  className="flex min-h-[44px] w-full items-center gap-2 rounded-xl bg-vintago-surface-container px-3 py-2 text-left text-sm text-vintago-ink hover:bg-vintago-border/40"
+                  className="flex min-h-[56px] w-full items-center gap-3 rounded-xl bg-vintago-surface-container px-4 py-3 text-left text-base text-vintago-ink hover:bg-vintago-border/40"
                 >
                   <MapPin size={16} className="shrink-0 text-vintago-terracotta" />
                   <span>
@@ -308,8 +308,9 @@ export default function ManualStopForm({ pendingLatLng, onClose, editingStop = n
         )}
         <button
           type="submit"
+          disabled={!name.trim() || !Number.isFinite(parseFloat(lat)) || !Number.isFinite(parseFloat(lng))}
           data-testid="stop-form-submit"
-          className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-vintago-terracotta hover:bg-vintago-terracotta-light text-white px-6 py-2.5 font-medium shadow-sm hover:shadow-md transition-all"
+          className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full bg-vintago-terracotta hover:bg-vintago-terracotta-light text-white px-6 py-3 font-medium shadow-sm hover:shadow-md transition-all disabled:opacity-50"
         >
           {editingStop ? <Save size={16} /> : <MapPin size={16} />}
           {editingStop ? t("stop_form.submit_edit") : t("stop_form.submit_new")}

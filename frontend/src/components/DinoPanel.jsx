@@ -7,9 +7,11 @@ import { useI18n } from "@/i18n/I18nContext";
 import { uid } from "@/lib/format";
 import { searchPlaces } from "@/lib/placeSearch";
 import {
-  contextSearchCenter,
+  DINO_RADIUS_OPTIONS_KM,
   groupPhotosAround,
+  isRecognitionReady,
   rankCandidates,
+  recognitionAreaProposal,
   roundSearchCenter,
   scoreCandidate,
 } from "@/lib/dinoLogic";
@@ -29,17 +31,17 @@ export default function DinoPanel({ photo, allPhotos = [], buttonLabel = null, s
     () => group.filter((item) => item.previewUrl && item.previewStatus !== "unavailable"),
     [group]
   );
-  const contextCenter = useMemo(
-    () => contextSearchCenter(photo, group, state.stops),
+  const proposedArea = useMemo(
+    () => recognitionAreaProposal(photo, group, state.stops),
     [photo, group, state.stops]
   );
 
   const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(proposedArea?.name || "");
   const [placeResults, setPlaceResults] = useState([]);
   const [searchStatus, setSearchStatus] = useState("idle");
-  const [searchedCenter, setSearchedCenter] = useState(null);
-  const [radiusKm, setRadiusKm] = useState(15);
+  const [selectedArea, setSelectedArea] = useState(null);
+  const [radiusKm, setRadiusKm] = useState(null);
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState(null);
   const [elapsed, setElapsed] = useState(0);
@@ -56,12 +58,15 @@ export default function DinoPanel({ photo, allPhotos = [], buttonLabel = null, s
   const abortRef = useRef(null);
   const startedRef = useRef(null);
 
-  const center = searchedCenter || contextCenter;
+  const center = selectedArea?.center || null;
+  const ready = isRecognitionReady(selectedArea, radiusKm);
   const disabledReason = !usableGroup.length
     ? t("dino.disabled_preview")
-    : !center
+    : !selectedArea
       ? t("dino.disabled_locality")
-      : null;
+      : !radiusKm
+        ? t("dino.disabled_radius")
+        : null;
 
   useEffect(() => {
     if (!running) return undefined;
@@ -87,7 +92,7 @@ export default function DinoPanel({ photo, allPhotos = [], buttonLabel = null, s
   };
 
   const runRecognition = async () => {
-    if (running || disabledReason) return;
+    if (running || disabledReason || !ready) return;
     const controller = new AbortController();
     abortRef.current = controller;
     startedRef.current = Date.now();
@@ -105,8 +110,8 @@ export default function DinoPanel({ photo, allPhotos = [], buttonLabel = null, s
       } : null;
       const candidateSet = await findDinoCandidateSet({
         center, radiusKm, locale, signal: controller.signal, onProgress: setProgress,
-        scope: unknownWhere ? scope : (photo.gps ? "nearby" : "trip"),
-        area: searchedCenter ? { center: searchedCenter, city: searchedCenter.name } : undefined,
+        scope: unknownWhere ? scope : "city",
+        area: { center: selectedArea.center, city: selectedArea.name },
         placeType: placeType || undefined, genericFallback,
       });
       const candidates = candidateSet.candidates || [];
@@ -293,33 +298,48 @@ export default function DinoPanel({ photo, allPhotos = [], buttonLabel = null, s
         <p className="pb-2 text-sm leading-relaxed text-vintago-ink-soft">{t("dino.privacy")}</p>
       </details>
 
-      {contextCenter && !searchedCenter ? (
-        <p className="mt-1 flex items-center gap-1.5 text-sm text-vintago-ink-soft">
-          <MapPin size={15} className="text-vintago-moss" />
-          {t("dino.context_area")}
-        </p>
-      ) : (
-        <form onSubmit={runPlaceSearch} className="mt-1">
+      <div className="mt-2">
+        <p className="text-base font-semibold text-vintago-ink">{t("dino.where_search")}</p>
+        {proposedArea?.name && !selectedArea && (
+          <p className="mt-1 text-sm text-vintago-ink-soft">{t("dino.area_proposed", proposedArea.name)}</p>
+        )}
+        {proposedArea?.center && !selectedArea && (
+          <button
+            type="button"
+            onClick={() => setSelectedArea({ name: proposedArea.name || t("dino.photo_area"), center: proposedArea.center })}
+            className="mt-2 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full border border-vintago-moss bg-white px-5 py-3 font-medium text-vintago-ink"
+          >
+            <MapPin size={18} className="text-vintago-moss" />
+            {proposedArea.name ? t("dino.use_area", proposedArea.name) : t("dino.use_photo_area")}
+          </button>
+        )}
+        {!selectedArea && <form onSubmit={runPlaceSearch} className="mt-3">
           <label className="text-sm font-medium text-vintago-ink-soft" htmlFor={`dino-place-${photo.id}`}>
-            {t("dino.locality_label")}
+            {proposedArea?.center ? t("dino.other_area") : t("dino.locality_label")}
           </label>
           <div className="mt-1.5 flex flex-col gap-2 sm:flex-row">
             <input
               id={`dino-place-${photo.id}`}
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setPlaceResults([]);
+                setSearchStatus("idle");
+                setSelectedArea(null);
+              }}
               placeholder={t("dino.locality_placeholder")}
-              className="min-h-[44px] flex-1 rounded-xl border border-vintago-border bg-white px-3 py-2 text-base text-vintago-ink"
+              className="min-h-[52px] flex-1 rounded-xl border border-vintago-border bg-white px-4 py-3 text-base text-vintago-ink"
             />
             <button
               type="submit"
               disabled={searchStatus === "searching" || query.trim().length < 2}
-              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-vintago-ink px-5 py-2.5 text-sm font-medium text-white disabled:opacity-50"
+              className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full bg-vintago-ink px-5 py-3 text-sm font-medium text-white disabled:opacity-50"
             >
               <Search size={16} />
               {searchStatus === "searching" ? t("assign.searching") : t("assign.search_button")}
             </button>
           </div>
+          <p className="mt-2 text-sm text-vintago-ink-soft">{t("dino.area_privacy")}</p>
           {searchStatus === "empty" && <p className="mt-2 text-sm text-vintago-ink-soft">{t("assign.no_results")}</p>}
           {searchStatus === "error" && <p className="mt-2 text-sm text-red-700">{t("assign.search_error")}</p>}
           {placeResults.length > 0 && (
@@ -329,12 +349,13 @@ export default function DinoPanel({ photo, allPhotos = [], buttonLabel = null, s
                   key={`${place.lat}-${place.lng}-${index}`}
                   type="button"
                   onClick={() => {
-                    setSearchedCenter({ ...roundSearchCenter(place), name: place.name });
+                    setSelectedArea({ name: place.name, center: roundSearchCenter(place) });
+                    setQuery(place.name);
                     setPlaceResults([]);
                   }}
-                  className="flex min-h-[44px] w-full items-center gap-2 rounded-xl bg-vintago-surface-container px-3 py-2 text-left text-sm text-vintago-ink"
+                  className="flex min-h-[56px] w-full items-center gap-2 rounded-xl bg-vintago-surface-container px-4 py-3 text-left text-base text-vintago-ink"
                 >
-                  <MapPin size={16} className="shrink-0 text-vintago-terracotta" />
+                  <MapPin size={18} className="shrink-0 text-vintago-terracotta" />
                   <span>
                     <span className="font-medium">{place.name}</span>
                     {place.detail ? <span className="text-vintago-ink-soft"> · {place.detail}</span> : null}
@@ -343,16 +364,25 @@ export default function DinoPanel({ photo, allPhotos = [], buttonLabel = null, s
               ))}
             </div>
           )}
-          {searchedCenter && (
-            <p className="mt-2 flex items-center gap-1.5 text-sm font-medium text-vintago-moss">
-              <Check size={16} /> {searchedCenter.name}
+        </form>}
+        {selectedArea && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <p className="flex items-center gap-2 text-base font-medium text-vintago-moss">
+              <Check size={18} /> {t("dino.area_selected", selectedArea.name)}
             </p>
-          )}
-        </form>
-      )}
+            <button
+              type="button"
+              onClick={() => { setSelectedArea(null); setRadiusKm(null); setResults([]); setNearbyProposals([]); setError(null); }}
+              className="min-h-[44px] rounded-full border border-vintago-border bg-white px-4 py-2 text-sm font-medium text-vintago-ink-soft"
+            >
+              {t("trips.change_area")}
+            </button>
+          </div>
+        )}
+      </div>
 
-      <details className="mt-3">
-        <summary className="flex min-h-[44px] cursor-pointer items-center text-sm font-medium text-vintago-ink-soft" onClick={() => setUnknownWhere(true)}>{t("trips.unknown_where")}</summary>
+      {selectedArea && <details className="mt-3">
+        <summary className="flex min-h-[44px] cursor-pointer items-center text-sm font-medium text-vintago-ink-soft" onClick={() => setUnknownWhere(true)}>{t("trips.other_options")}</summary>
         <label className="mt-2 block text-sm">{t("trips.place_type")}
           <select value={placeType} onChange={(e)=>setPlaceType(e.target.value)} className="mt-1 min-h-[48px] w-full rounded-xl border border-vintago-border bg-white px-3">
             <option value="">{t("trips.type_any")}</option><option value="beach">{t("trips.type_beach")}</option>
@@ -364,37 +394,38 @@ export default function DinoPanel({ photo, allPhotos = [], buttonLabel = null, s
           </select></label>
         {scope === "country" && <p className="mt-2 text-sm text-amber-900">{t("trips.limitation_country")}</p>}
         {placeType === "beach" && <p className="mt-2 text-sm text-vintago-ink-soft">{t("trips.limitation_natural")}</p>}
-      </details>
-      <div className="mt-3 flex flex-wrap items-center gap-2" role="radiogroup" aria-label={t("dino.radius")}>
+      </details>}
+      {selectedArea && <div className="mt-3 flex flex-wrap items-center gap-2" role="radiogroup" aria-label={t("dino.radius")}>
         <span className="text-sm text-vintago-ink-soft">{t("dino.radius")}</span>
-        {[5, 15, 30].map((radius) => (
+        {DINO_RADIUS_OPTIONS_KM.map((radius) => (
           <button
             key={radius}
             type="button"
             role="radio"
             aria-checked={radiusKm === radius}
+            disabled={!selectedArea}
             onClick={() => setRadiusKm(radius)}
             className={`min-h-[44px] rounded-full px-4 py-2 text-sm font-medium ${
               radiusKm === radius
                 ? "bg-vintago-moss text-white"
                 : "border border-vintago-border bg-white text-vintago-ink-soft"
-            }`}
+            } disabled:opacity-40`}
           >
             {radius} km
           </button>
         ))}
-      </div>
+      </div>}
 
-      <button
+      {selectedArea && radiusKm && <button
         type="button"
         onClick={runRecognition}
-        disabled={running || Boolean(disabledReason)}
+        disabled={running || Boolean(disabledReason) || !ready}
         data-testid={`dino-run-${photo.id}`}
         className="mt-3 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-vintago-moss px-5 py-3 font-medium text-white disabled:cursor-not-allowed disabled:bg-vintago-border disabled:text-vintago-ink-soft"
       >
         {running ? <Loader2 size={18} className="animate-spin" /> : <ScanSearch size={18} />}
         {running ? t("dino.running") : results.length ? t("dino.retry") : t("dino.run")}
-      </button>
+      </button>}
       {disabledReason && !running && (
         <p className="mt-1.5 text-sm text-vintago-ink-soft">{disabledReason}</p>
       )}
@@ -522,8 +553,8 @@ export default function DinoPanel({ photo, allPhotos = [], buttonLabel = null, s
       )}
       {error && !running && !results.length && !nearbyProposals.length && (
         <div className="mt-3 grid gap-2">
-          <button type="button" onClick={() => setRadiusKm((r)=>Math.min(30,r+15))} className="min-h-[48px] rounded-full border border-vintago-border bg-white px-5 py-3 font-medium">{t("trips.widen")}</button>
-          <button type="button" onClick={() => { setSearchedCenter(null); setUnknownWhere(true); setError(null); }} className="min-h-[48px] rounded-full border border-vintago-border bg-white px-5 py-3 font-medium">{t("trips.change_area")}</button>
+          <button type="button" onClick={() => setRadiusKm((r)=>DINO_RADIUS_OPTIONS_KM.find((option)=>option>(r||0)) || 60)} className="min-h-[48px] rounded-full border border-vintago-border bg-white px-5 py-3 font-medium">{t("trips.widen")}</button>
+          <button type="button" onClick={() => { setSelectedArea(null); setRadiusKm(null); setUnknownWhere(true); setError(null); }} className="min-h-[48px] rounded-full border border-vintago-border bg-white px-5 py-3 font-medium">{t("trips.change_area")}</button>
         </div>
       )}
       {limitations.length > 0 && <details className="mt-3"><summary className="flex min-h-[44px] cursor-pointer items-center text-sm text-vintago-ink-soft">{t("common.details")}</summary><p className="text-sm text-vintago-ink-soft">{limitations.join(" · ")}</p></details>}

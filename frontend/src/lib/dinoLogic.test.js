@@ -4,9 +4,11 @@ import {
   contextSearchCenter,
   dedupeReferences,
   groupPhotosAround,
+  isRecognitionReady,
   normalizePlaceTypeHint,
   placeTypeMatches,
   rankCandidates,
+  recognitionAreaProposal,
   resolveDinoSearchContext,
   roundSearchCenter,
   scoreCandidate,
@@ -216,4 +218,35 @@ test("unknown-area context reports scope limits and next actions", () => {
   );
   expect(buildDinoNoResultActions({ scope: "country", radiusKm: 150 }).map((a) => a.code))
     .toEqual(expect.arrayContaining(["choose_smaller_area", "specify_city", "manual_place_search"]));
+});
+
+
+test("undated foreign photo proposes its known city, never an unrelated stop near home", () => {
+  const dubai = { id: "dubai", dateTaken: null, gps: null, placeName: "Dubai", linkedStopIds: ["dubai-stop"] };
+  const stops = [
+    { id: "home-stop", name: "Passo Corese", lat: 42.22, lng: 12.72, date: null, photoIds: [] },
+    { id: "dubai-stop", name: "Dubai", lat: 25.2048, lng: 55.2708, date: null, photoIds: ["dubai"] },
+  ];
+  expect(recognitionAreaProposal(dubai, [dubai], stops)).toEqual({
+    name: "Dubai", center: { lat: 25.2, lng: 55.27 }, source: "linked_place",
+  });
+  const unknown = { id: "unknown", dateTaken: null, gps: null };
+  expect(contextSearchCenter(unknown, [unknown], stops)).toBeNull();
+  expect(recognitionAreaProposal(unknown, [unknown], stops)).toBeNull();
+});
+
+test("manual area works for another foreign city and gates recognition by area plus radius", () => {
+  const paris = { name: "Parigi", center: { lat: 48.8566, lng: 2.3522 } };
+  expect(isRecognitionReady(null, 15)).toBe(false);
+  expect(isRecognitionReady(paris, null)).toBe(false);
+  expect(isRecognitionReady({ name: "Parigi", center: null }, 15)).toBe(false);
+  expect(isRecognitionReady(paris, 60)).toBe(true);
+  expect(isRecognitionReady(paris, 45)).toBe(false);
+});
+
+test("generic foreign place name is proposed for manual search without inventing a centre", () => {
+  const photo = { id: "p", dateTaken: null, gps: null, placeName: "Dubai" };
+  expect(recognitionAreaProposal(photo, [photo], [])).toEqual({
+    name: "Dubai", center: null, source: "photo_place",
+  });
 });

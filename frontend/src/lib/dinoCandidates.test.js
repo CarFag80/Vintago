@@ -287,3 +287,44 @@ test("merge keeps visual quota and nearby proposals separate", () => {
     .toMatchObject({ kind: "locality", matchBasis: "generic_fallback", references: [] });
   expect(normalizeGenericFallback({ name: "Senza coordinate" }, center)).toBeNull();
 });
+
+test("foreign landmark hotels and buildings are candidates in Dubai and Paris", async () => {
+  const dubaiCenter = { lat: 25.2, lng: 55.27 };
+  const sparql = buildWikidataQuery({ center: dubaiCenter, radiusKm: 30, locale: "it" });
+  expect(sparql).toContain("Point(55.27 25.2)");
+  expect(sparql).toContain("wd:Q27686");
+  expect(buildOverpassQuery({ center: dubaiCenter, radiusKm: 30 })).toContain("hotel");
+
+  mockFetch({
+    wikidata: wikidataPayload([
+      binding({
+        id: "Q24588",
+        label: "Burj Al Arab",
+        point: "Point(55.1853 25.1412)",
+        type: "Q27686",
+        image: "http://commons.wikimedia.org/wiki/Special:FilePath/Burj_Al_Arab.jpg",
+        sitelinks: "70",
+      }),
+    ]),
+  });
+  const dubai = await findDinoCandidateSet({ center: dubaiCenter, radiusKm: 30, locale: "it" });
+  expect(dubai.candidates.map((c) => c.name)).toContain("Burj Al Arab");
+  expect(dubai.candidates[0].requiresManualConfirmation).toBe(true);
+
+  mockFetch({
+    wikidata: wikidataPayload([
+      binding({
+        id: "Q243",
+        label: "Torre Eiffel",
+        point: "Point(2.2945 48.8584)",
+        type: "Q11303",
+        image: "http://commons.wikimedia.org/wiki/Special:FilePath/Eiffel_Tower.jpg",
+        sitelinks: "200",
+      }),
+    ]),
+  });
+  const paris = await findDinoCandidateSet({
+    center: { lat: 48.86, lng: 2.35 }, radiusKm: 15, locale: "it",
+  });
+  expect(paris.candidates.map((c) => c.name)).toContain("Torre Eiffel");
+});

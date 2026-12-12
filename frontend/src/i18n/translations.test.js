@@ -13,3 +13,12 @@ test("add navigation label does not duplicate the plus icon", () => {
   expect(translations.it.nav.add).toBe("Aggiungi");
   expect(translations.en.nav.add).toBe("Add");
 });
+
+test("home marketing copy is approved and equivalent in Italian and English", () => {
+  expect(translations.it.home.title).toBe("Le tue foto ricordano il viaggio. Vintago lo ricostruisce.");
+  expect(translations.it.home.cta_add).toBe("Aggiungi le tue foto");
+  expect(translations.en.home.title).toBe("Your photos remember the trip. Vintago rebuilds it.");
+  expect(translations.en.home.cta_add).toBe("Add your photos");
+  expect(translations.it.home.benefit_places_title).toBe("Riconoscimento dei luoghi");
+  expect(translations.en.home.benefit_places_body).toBe("Even without GPS");
+});

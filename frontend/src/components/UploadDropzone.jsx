@@ -106,7 +106,7 @@ export default function UploadDropzone({ compact = false }) {
       <input
         id={originalsId}
         type="file"
-        accept="*/*"
+        accept=".jpg,.jpeg,.jfif,.png,.webp,.heic,.heif,.avif"
         multiple
         className="absolute h-px w-px overflow-hidden opacity-0"
         onClick={(e) => { e.currentTarget.value = ""; }}
@@ -135,36 +135,44 @@ export default function UploadDropzone({ compact = false }) {
     </>
   );
 
-  const originalsLabel = (className, testId) => (
+  const archiveLabel = (className, testId, textKey = "upload.archive") => (
     <label htmlFor={originalsId} className={className} data-testid={testId}>
       <FolderOpen size={18} className="pointer-events-none" />
-      <span className="pointer-events-none">{t("upload.choose")}</span>
+      <span className="pointer-events-none">{t(textKey)}</span>
     </label>
   );
   const galleryLabel = (className, testId) => (
     <label htmlFor={galleryId} className={className} data-testid={testId}>
       <ImagePlus size={18} className="pointer-events-none" />
-      <span className="pointer-events-none">{t("upload.gallery_option")}</span>
+      <span className="pointer-events-none">{t("upload.gallery")}</span>
     </label>
   );
+  const primaryClass =
+    "flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-vintago-terracotta px-5 py-3 font-medium text-white shadow-sm transition-colors hover:bg-vintago-terracotta-light";
+  const secondaryClass =
+    "flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-vintago-border bg-white px-5 py-3 font-medium text-vintago-ink-soft transition-colors hover:bg-vintago-surface-container";
 
   if (compact) {
     return (
       <div className="relative flex flex-wrap items-center gap-3">
         {inputs}
-        {originalsLabel(
-          "inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full bg-vintago-terracotta px-5 py-2.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-vintago-terracotta-light",
-          "upload-button-compact"
-        )}
-        {!isDesktop && (
-          <details className="w-full">
-            <summary className="flex min-h-[44px] cursor-pointer items-center text-sm font-medium text-vintago-ink-soft">{t("upload.other_options")}</summary>
-            <p className="mb-2 text-sm text-vintago-ink-soft">{t("upload.gallery_option_body")}</p>
+        {isDesktop ? (
+          archiveLabel(
+            "inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full bg-vintago-terracotta px-5 py-2.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-vintago-terracotta-light",
+            "upload-button-compact",
+            "upload.choose"
+          )
+        ) : (
+          <>
             {galleryLabel(
-              "inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border border-vintago-border bg-white px-5 py-2.5 text-sm font-medium text-vintago-ink-soft transition-colors hover:bg-vintago-surface-container",
+              "inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full bg-vintago-terracotta px-5 py-2.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-vintago-terracotta-light",
               "upload-button-compact-gallery"
             )}
-          </details>
+            {archiveLabel(
+              "inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border border-vintago-border bg-white px-5 py-2.5 text-sm font-medium text-vintago-ink-soft transition-colors hover:bg-vintago-surface-container",
+              "upload-button-compact-archive"
+            )}
+          </>
         )}
         <DeletePhotosButton />
       </div>
@@ -204,16 +212,26 @@ export default function UploadDropzone({ compact = false }) {
         >
           {t("upload.drop_title")}
         </h2>
-        <div className="w-full max-w-md">
-          {originalsLabel(
-            "flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-vintago-terracotta px-5 py-3 font-medium text-white shadow-sm transition-colors hover:bg-vintago-terracotta-light",
-            "upload-button-originals"
-          )}
-          <p className="mt-2 text-sm text-vintago-ink-soft">{t("upload.choose_hint")}</p>
-        </div>
-        <p className="mt-3 hidden text-xs uppercase tracking-[0.18em] text-vintago-ink-soft sm:block">
-          {t("upload.or_drag")}
-        </p>
+        {isDesktop ? (
+          <div className="w-full max-w-md">
+            {archiveLabel(primaryClass, "upload-button-originals", "upload.choose")}
+            <p className="mt-2 text-sm text-vintago-ink-soft">{t("upload.choose_hint")}</p>
+            <p className="mt-3 text-xs uppercase tracking-[0.18em] text-vintago-ink-soft">
+              {t("upload.or_drag")}
+            </p>
+          </div>
+        ) : (
+          <div className="grid w-full max-w-md gap-3">
+            <div>
+              {galleryLabel(primaryClass, "upload-button-gallery")}
+              <p className="mt-1.5 text-xs text-vintago-ink-soft">{t("upload.gallery_hint")}</p>
+            </div>
+            <div>
+              {archiveLabel(secondaryClass, "upload-button-archive")}
+              <p className="mt-1.5 text-xs text-vintago-ink-soft">{t("upload.archive_hint")}</p>
+            </div>
+          </div>
+        )}
       </div>
 
       <details className="mt-3 rounded-2xl border border-vintago-border/60 bg-vintago-surface px-4 py-2">
@@ -222,17 +240,6 @@ export default function UploadDropzone({ compact = false }) {
           <p>{t("upload.drop_body")}</p>
           <p className="font-medium text-vintago-ink">{t("permissions.steps")}</p>
           <p>{t("permissions.note_short")}</p>
-          {!isDesktop && (
-            <div>
-              <p>{t("upload.gallery_option_body")}</p>
-              <div className="mt-2">
-                {galleryLabel(
-                  "inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border border-vintago-border bg-white px-5 py-2.5 text-sm font-medium text-vintago-ink-soft transition-colors hover:bg-vintago-surface-container",
-                  "upload-button-gallery"
-                )}
-              </div>
-            </div>
-          )}
           <div>
             <p>{t("upload.zip_body")}</p>
             <label

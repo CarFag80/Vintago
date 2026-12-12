@@ -11,14 +11,14 @@ test("parses Photon results into tappable places", () => {
   const payload = {
     features: [
       {
-        geometry: { coordinates: [12.7144, 42.1968] },
+        geometry: { coordinates: [12.71, 42.2] },
         properties: { name: "Coltodino", city: "Fara in Sabina", country: "Italia" },
       },
       { geometry: { coordinates: ["x", "y"] }, properties: { name: "Broken" } },
     ],
   };
   expect(parsePlaceResults(payload)).toEqual([
-    { name: "Coltodino", detail: "Fara in Sabina, Italia", lat: 42.1968, lng: 12.7144 },
+    { name: "Coltodino", detail: "Fara in Sabina, Italia", lat: 42.2, lng: 12.71 },
   ]);
 });
 

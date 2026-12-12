@@ -1,11 +1,12 @@
 # Vintago
 
 Vintago è una web app che ricostruisce un viaggio a partire dalle tue foto:
-legge i dati EXIF (data, posizione GPS, fotocamera), raggruppa le foto per
-giorno in una timeline e le mostra su una mappa, dove puoi confermare le
+legge i dati EXIF (data, posizione GPS, fotocamera), raggruppa le foto in viaggi e tappe e le mostra su una mappa, dove puoi confermare le
 tappe o aggiungerne a mano. Alla fine puoi esportare il viaggio in JSON.
-Per le foto senza GPS può anche proporre luoghi candidati con un
-riconoscimento visivo locale (DINOv2 Small), sempre da confermare a mano.
+Può proporre luoghi vicini e riconoscere visivamente il luogo, anche con GPS,
+con riconoscimento locale (DINOv2 Small), sempre da confermare a mano.
+
+Sito pubblico: https://carfag80.github.io/Vintago/
 
 ## Avvio in locale
 
@@ -33,10 +34,9 @@ mostra una diagnosi (copia senza GPS, nessun EXIF o errore di lettura,
 con nome, peso e dimensioni del file ricevuto) e ricaricarla dagli
 originali aggiorna diagnosi e posizione senza perdere le tappe collegate.
 
-## Riconoscimento del luogo con DINO (prototipo)
+## Riconoscimento del luogo
 
-Nella Timeline, una foto senza GPS mostra **«Prova a riconoscere il
-luogo»**; le foto scattate entro ±15 minuti vengono confrontate insieme.
+In Foto, una foto mostra **«Riconosci il luogo»**; le foto scattate entro ±15 minuti vengono confrontate insieme.
 La zona dei candidati deriva dal contesto vicino del viaggio oppure da
 una località approssimativa cercata per nome, con raggio 5, 15 o 30 km.
 Solo toccando **«Scarica e prova»** Vintago scarica una volta il modello
@@ -44,8 +44,7 @@ DINOv2 Small quantizzato (circa 24,45 MB, poi in cache del browser) e
 fino a quattro immagini di riferimento per candidato da Wikidata,
 Wikimedia Commons e OpenStreetMap/Overpass. Il confronto gira nel
 browser con ONNX Runtime Web: mostra similarità e margine sulla seconda
-proposta, ma non assegna mai una tappa da solo. Con **«Associa questa
-tappa»** l'utente conferma il luogo per il gruppo di foto.
+proposta, ma non assegna mai una tappa da solo. Selezionando una proposta e toccando **«Salva come nome della tappa»** l'utente conferma il luogo per il gruppo di foto.
 
 In una prova sul telefono con le foto interna/esterna dell'abbazia di
 Farfa, confrontando 8 luoghi entro 30 km, Farfa è risultata prima con
@@ -68,7 +67,10 @@ del browser (`localStorage`), con anteprime ridimensionate. Cancellando i
 dati del browser si cancella anche il viaggio salvato: usa l'esportazione
 JSON per conservarne una copia. La mappa usa le tile di OpenStreetMap, quindi
 per visualizzarla serve una connessione. La ricerca del luogo per nome
-(Photon / OpenStreetMap) invia soltanto il nome che digiti. Il
+(Photon / OpenStreetMap) invia soltanto il nome che digiti. Per dare un nome
+alle posizioni GPS, coordinate arrotondate a circa 1 metro vengono inviate
+a OpenStreetMap/Nominatim; le foto restano sul dispositivo. La località di
+casa facoltativa resta solo nel browser e non è inclusa nell'export standard. Il
 riconoscimento DINO, solo se lo avvii, scarica modello e immagini di
 riferimento e invia ai servizi dei candidati la località cercata oppure
 una zona approssimativa arrotondata a circa 1 km: le foto non vengono

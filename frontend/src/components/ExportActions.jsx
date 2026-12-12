@@ -16,7 +16,7 @@ import {
 import { toast } from "sonner";
 
 export default function ExportActions() {
-  const { state, clearAll } = useJourney();
+  const { state, clearAll, aggregation } = useJourney();
   const { t } = useI18n();
   const [busy, setBusy] = useState(false);
 
@@ -27,10 +27,16 @@ export default function ExportActions() {
       const exportData = {
         photos: state.photos.map(({ previewUrl, ...rest }) => rest),
         stops: state.stops,
+        trips: aggregation.trips.map(({ photos, ...trip }) => ({ ...trip, photoIds: photos.map((photo) => photo.id) })),
+        homePhotos: aggregation.home.photoIds,
+        inbox: aggregation.inbox.photoIds,
+        corrections: state.corrections,
+        titles: state.titles,
+        // Home coordinates are deliberately excluded from the standard export.
         createdAt: state.createdAt,
         updatedAt: state.updatedAt,
         exportedAt: new Date().toISOString(),
-        version: "vintago_journey_v1",
+        version: "vintago_journey_v2",
       };
       const blob = new Blob([JSON.stringify(exportData, null, 2)], {
         type: "application/json",

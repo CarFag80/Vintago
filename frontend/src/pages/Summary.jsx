@@ -5,6 +5,7 @@ import SummaryStats from "@/components/SummaryStats";
 import JourneyMap from "@/components/JourneyMap";
 import StopsList from "@/components/StopsList";
 import ExportActions from "@/components/ExportActions";
+import TripBar from "@/components/TripBar";
 import { useJourney } from "@/context/JourneyContext";
 import { useI18n } from "@/i18n/I18nContext";
 import { formatShortDate } from "@/lib/format";
@@ -55,7 +56,7 @@ export default function Summary() {
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-8" data-testid="summary-page">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 pb-24 space-y-8" data-testid="summary-page">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <div className="text-xs uppercase tracking-[0.22em] text-vintago-terracotta font-semibold">
@@ -76,7 +77,7 @@ export default function Summary() {
         <ExportActions />
       </div>
 
-      <SummaryStats {...stats} />
+      <TripBar /><SummaryStats {...stats} />
 
       <div className="grid lg:grid-cols-12 gap-5">
         <div className="lg:col-span-8">

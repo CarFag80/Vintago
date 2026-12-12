@@ -1,9 +1,13 @@
 import {
+  buildDinoNoResultActions,
   confidenceLabel,
   contextSearchCenter,
   dedupeReferences,
   groupPhotosAround,
+  normalizePlaceTypeHint,
+  placeTypeMatches,
   rankCandidates,
+  resolveDinoSearchContext,
   roundSearchCenter,
   scoreCandidate,
   selectDiverseReferences,
@@ -35,7 +39,7 @@ test("groups photos within ±15 minutes only", () => {
 });
 
 test("search centre is rounded to about 1 km", () => {
-  expect(roundSearchCenter({ lat: 42.196776, lng: 12.714311 })).toEqual({
+  expect(roundSearchCenter({ lat: 42.201234, lng: 12.712345 })).toEqual({
     lat: 42.2,
     lng: 12.71,
   });
@@ -44,7 +48,7 @@ test("search centre is rounded to about 1 km", () => {
 test("context centre comes from nearby GPS photos, not the selected no-GPS photo", () => {
   const selected = photo("a", "2026-12-08T17:11:00.000Z");
   expect(contextSearchCenter(selected, [selected], [])).toBeNull();
-  const nearby = photo("b", "2026-12-08T17:12:00.000Z", { lat: 42.1967, lng: 12.7143 });
+  const nearby = photo("b", "2026-12-08T17:12:00.000Z", { lat: 42.2012, lng: 12.7123 });
   expect(contextSearchCenter(selected, [selected, nearby], [])).toEqual({ lat: 42.2, lng: 12.71 });
 });
 
@@ -142,4 +146,74 @@ test("Commons parser keeps only usable raster thumbnails", () => {
       source: "Wikimedia Commons",
     },
   ]);
+});
+
+test("photo with GPS centres the search on itself, rounded", () => {
+  const selected = photo("a", "2026-12-08T17:11:00.000Z", { lat: 42.2012, lng: 12.7123 });
+  expect(contextSearchCenter(selected, [selected], [])).toEqual({ lat: 42.2, lng: 12.71 });
+  const context = resolveDinoSearchContext({ photo: selected, group: [selected], stops: [] });
+  expect(context).toMatchObject({
+    center: { lat: 42.2, lng: 12.71 },
+    source: "photo_gps",
+    scope: "nearby",
+    requiresManualConfirmation: true,
+  });
+});
+
+test("stops from another trip do not centre a no-GPS search", () => {
+  const selected = photo("a", "2026-12-08T17:11:00.000Z");
+  const oldStop = { lat: 45.46, lng: 9.19, date: "2026-08-01T10:00:00.000Z" };
+  expect(contextSearchCenter(selected, [selected], [oldStop])).toBeNull();
+  const tripStop = { lat: 42.22, lng: 12.72, date: "2026-12-08T09:00:00.000Z" };
+  expect(contextSearchCenter(selected, [selected], [oldStop, tripStop])).toEqual({
+    lat: 42.22,
+    lng: 12.72,
+  });
+});
+
+test("place-type hints accept Italian labels and nature families", () => {
+  expect(normalizePlaceTypeHint("Spiaggia")).toBe("beach");
+  expect(normalizePlaceTypeHint("punto panoramico")).toBe("viewpoint");
+  expect(normalizePlaceTypeHint("spiaggia-natura")).toBe("beach_nature");
+  expect(normalizePlaceTypeHint("qualcosa")).toBeNull();
+  expect(placeTypeMatches({ kind: "beach", categories: ["beach", "nature"] }, "natura")).toBe(true);
+  expect(placeTypeMatches({ kind: "museum", categories: ["museum", "cultural"] }, "spiaggia")).toBe(false);
+});
+
+test("unscored nearby proposals rank after visual matches, never as matches", () => {
+  const ranked = rankCandidates([
+    { name: "Spiaggia di Caminia", kind: "beach", score: null, distanceKm: 0.4, matchBasis: "nearby_only" },
+    { name: "Stalettì", kind: "locality", score: null, distanceKm: 0.1, matchBasis: "generic_fallback" },
+    { name: "Chiesa", kind: "church", score: 0.4, distanceKm: 2 },
+  ]);
+  expect(ranked.map((c) => c.name)).toEqual(["Chiesa", "Spiaggia di Caminia", "Stalettì"]);
+  expect(ranked[1]).toMatchObject({
+    score: null,
+    confidence: "unscored",
+    selectable: true,
+    requiresManualConfirmation: true,
+  });
+});
+
+test("unknown-area context reports scope limits and next actions", () => {
+  const context = resolveDinoSearchContext({
+    photo: photo("a", null),
+    group: [],
+    stops: [],
+    area: { country: "Italia" },
+    placeType: "spiaggia-natura",
+    radiusKm: 900,
+  });
+  expect(context.center).toBeNull();
+  expect(context.scope).toBe("country");
+  expect(context.radiusKm).toBe(150);
+  expect(context.limitations).toEqual(
+    expect.arrayContaining([
+      "country_scope_notable_only",
+      "missing_search_centre",
+      "natural_places_may_lack_references",
+    ])
+  );
+  expect(buildDinoNoResultActions({ scope: "country", radiusKm: 150 }).map((a) => a.code))
+    .toEqual(expect.arrayContaining(["choose_smaller_area", "specify_city", "manual_place_search"]));
 });

@@ -252,3 +252,6 @@ body {
         animation: none;
     }
 }
+
+html, body, #root { max-width: 100%; overflow-x: hidden; }
+img, select, input, button { max-width: 100%; }

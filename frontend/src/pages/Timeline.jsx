@@ -1,89 +1,82 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Compass } from "lucide-react";
+import { toast } from "sonner";
 import EmptyState from "@/components/EmptyState";
 import TimelineDayCard from "@/components/TimelineDayCard";
-import UploadDropzone from "@/components/UploadDropzone";
 import PhotoProcessingState from "@/components/PhotoProcessingState";
+import TripBar from "@/components/TripBar";
 import { useJourney } from "@/context/JourneyContext";
 import { useI18n } from "@/i18n/I18nContext";
+import { answerBoundary, movePhotoToTrip, renameTrip } from "@/lib/aggregation";
+
+function groupByDay(photos) {
+  const map = new Map();
+  [...photos].sort((a,b) => String(a.dateTaken||"").localeCompare(String(b.dateTaken||""))).forEach((p) => {
+    const key = p.dayKey || "unknown";
+    if (!map.has(key)) map.set(key, []);
+    map.get(key).push(p);
+  });
+  return [...map.entries()].map(([dayKey, items]) => ({ dayKey, photos: items }));
+}
 
 export default function Timeline() {
-  const { state } = useJourney();
+  const { state, dispatch, aggregation, activeTrip } = useJourney();
   const { t } = useI18n();
+  const [title, setTitle] = useState("");
+  const [mergeKey, setMergeKey] = useState("");
+  const [splitId, setSplitId] = useState("");
+  const [movePhotoId, setMovePhotoId] = useState("");
+  const [moveTarget, setMoveTarget] = useState("");
+  const grouped = useMemo(() => groupByDay(activeTrip?.photos || []), [activeTrip]);
+  const otherTrips = aggregation.trips.filter((trip) => trip.key !== activeTrip?.key);
 
-  const grouped = useMemo(() => {
-    const map = new Map();
-    state.photos.forEach((p) => {
-      const key = p.dayKey || "unknown";
-      if (!map.has(key)) map.set(key, []);
-      map.get(key).push(p);
-    });
-    const days = Array.from(map.entries()).map(([dayKey, photos]) => ({
-      dayKey,
-      photos: [...photos].sort((a, b) => {
-        const da = a.dateTaken ? new Date(a.dateTaken).getTime() : 0;
-        const db = b.dateTaken ? new Date(b.dateTaken).getTime() : 0;
-        return da - db;
-      }),
-    }));
-    days.sort((a, b) => {
-      if (a.dayKey === "unknown") return 1;
-      if (b.dayKey === "unknown") return -1;
-      return a.dayKey.localeCompare(b.dayKey);
-    });
-    return days;
-  }, [state.photos]);
+  if (!state.photos.length) return <div className="mx-auto max-w-5xl px-4 py-12 pb-24"><EmptyState icon={Compass} title={t("timeline.empty_title")} description={t("timeline.empty_body")} actionLabel={t("trips.add_photos")} actionTo="/add" testId="timeline-empty" /></div>;
+
+  const merge = () => {
+    const target = aggregation.trips.find((trip) => trip.key === mergeKey);
+    if (!target || !activeTrip) return;
+    const ordered = [activeTrip, target].sort((a,b) => String(a.startAt).localeCompare(String(b.startAt)));
+    dispatch({ type: "SET_CORRECTIONS", corrections: answerBoundary(state.corrections, ordered[0].photos[ordered[0].photos.length-1].id, ordered[1].photos[0].id, "same") });
+    setMergeKey("");
+  };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12" data-testid="timeline-page">
-      <div className="flex flex-wrap items-end justify-between gap-4 mb-8">
-        <div>
-          <div className="text-xs uppercase tracking-[0.22em] text-vintago-terracotta font-semibold">
-            {t("timeline.eyebrow")}
-          </div>
-          <h1
-            className="text-3xl sm:text-4xl font-medium tracking-tight text-vintago-ink mt-2"
-            style={{ fontFamily: "Outfit, sans-serif", letterSpacing: "-0.03em" }}
-          >
-            {t("timeline.title")}
-          </h1>
-          <p className="mt-2 hidden max-w-xl leading-relaxed text-vintago-ink-soft sm:block">
-            {t("timeline.subtitle")}
-          </p>
-        </div>
-        {state.photos.length > 0 && <UploadDropzone compact />}
+    <div className="mx-auto max-w-7xl px-4 py-8 pb-24 sm:px-6" data-testid="timeline-page">
+      <h1 className="mb-5 text-3xl font-medium text-vintago-ink sm:text-4xl" style={{ fontFamily: "Outfit, sans-serif" }}>{t("nav.timeline")}</h1>
+      <TripBar />
+      <div className="space-y-5">
+        {grouped.map((g) => <TimelineDayCard key={g.dayKey} dayKey={g.dayKey} photos={g.photos} />)}
       </div>
 
-      {state.photos.some((p) => !p.gps) && (
-        <div className="mb-5 rounded-3xl border border-amber-200 bg-amber-50 p-4 sm:p-5 text-sm leading-relaxed text-amber-900">
-          <div className="font-medium">{t("diagnosis.aggregate_title")}</div>
-          <details>
-            <summary className="flex min-h-[44px] cursor-pointer items-center font-medium">
-              {t("common.why")}
-            </summary>
-            <p>{t("diagnosis.aggregate_body", state.photos.filter((p) => !p.gps).length)}</p>
-            <p className="mt-2">{t("permissions.note_short")}</p>
-          </details>
-        </div>
-      )}
+      {aggregation.inbox.photos.length > 0 && <section className="mt-8"><h2 className="mb-3 text-xl font-medium">{t("trips.inbox")}</h2>{groupByDay(aggregation.inbox.photos).map((g)=><TimelineDayCard key={g.dayKey} dayKey={g.dayKey} photos={g.photos} />)}</section>}
+      {aggregation.home.photos.length > 0 && <section className="mt-8"><h2 className="mb-3 text-xl font-medium">{t("trips.home_photos")}</h2>{groupByDay(aggregation.home.photos).map((g)=><TimelineDayCard key={g.dayKey} dayKey={g.dayKey} photos={g.photos} />)}</section>}
 
-      {state.photos.length === 0 ? (
-        <EmptyState
-          icon={Compass}
-          title={t("timeline.empty_title")}
-          description={t("timeline.empty_body")}
-          actionLabel={t("timeline.empty_cta")}
-          actionTo="/"
-          testId="timeline-empty"
-        />
-      ) : (
-        <div className="space-y-5 vintago-stagger">
-          {grouped.map((g) => (
-            <TimelineDayCard key={g.dayKey} dayKey={g.dayKey} photos={g.photos} />
-          ))}
-        </div>
+      {activeTrip && (
+        <details className="mt-8 rounded-3xl border border-vintago-border/60 bg-vintago-surface p-5">
+          <summary className="flex min-h-[44px] cursor-pointer items-center font-medium">{t("trips.other_options")}</summary>
+          <div className="mt-4 grid gap-6 md:grid-cols-2">
+            <div>
+              <label className="text-sm font-medium">{t("trips.rename")}<input value={title} onChange={(e)=>setTitle(e.target.value)} placeholder={activeTrip.title} className="mt-2 min-h-[48px] w-full rounded-2xl border border-vintago-border bg-white px-4" /></label>
+              <button disabled={!title.trim()} onClick={() => { dispatch({type:"SET_TITLES", titles: renameTrip(state.titles, activeTrip.key, title.trim())}); toast.success(t("trips.saved_name", title.trim())); setTitle(""); }} className="mt-2 min-h-[48px] rounded-full bg-vintago-moss px-5 py-3 font-medium text-white disabled:opacity-50">{t("trips.rename_save")}</button>
+              <button onClick={() => dispatch({type:"SET_TITLES", titles: renameTrip(state.titles, activeTrip.key, null)})} className="ml-2 min-h-[44px] text-sm">{t("trips.auto_title")}</button>
+            </div>
+            {otherTrips.length > 0 && <div>
+              <label className="text-sm font-medium">{t("trips.merge_with")}<select value={mergeKey} onChange={(e)=>setMergeKey(e.target.value)} className="mt-2 min-h-[48px] w-full rounded-2xl border border-vintago-border bg-white px-4"><option value="">{t("trips.choose_trip")}</option>{otherTrips.map((trip)=><option key={trip.key} value={trip.key}>{trip.title}</option>)}</select></label>
+              <button disabled={!mergeKey} onClick={merge} className="mt-2 min-h-[48px] rounded-full border border-vintago-border px-5 py-3 font-medium disabled:opacity-50">{t("trips.apply")}</button>
+            </div>}
+            <div>
+              <label className="text-sm font-medium">{t("trips.split_here")}<select value={splitId} onChange={(e)=>setSplitId(e.target.value)} className="mt-2 min-h-[48px] w-full rounded-2xl border border-vintago-border bg-white px-4"><option value="">{t("trips.choose_trip")}</option>{activeTrip.photos.slice(1).map((p)=><option key={p.id} value={p.id}>{p.fileName}</option>)}</select></label>
+              <button disabled={!splitId} onClick={() => { dispatch({type:"SET_CORRECTIONS", corrections:{...state.corrections, splitAt:[...new Set([...(state.corrections.splitAt||[]), splitId])]}}); setSplitId(""); }} className="mt-2 min-h-[48px] rounded-full border border-vintago-border px-5 py-3 font-medium disabled:opacity-50">{t("trips.apply")}</button>
+            </div>
+            {otherTrips.length > 0 && <div>
+              <div className="text-sm font-medium">{t("trips.move_photo")}</div>
+              <select value={movePhotoId} onChange={(e)=>setMovePhotoId(e.target.value)} className="mt-2 min-h-[48px] w-full rounded-2xl border border-vintago-border bg-white px-4"><option value="">{t("common.photo_count", activeTrip.photos.length)}</option>{activeTrip.photos.map((p)=><option key={p.id} value={p.id}>{p.fileName}</option>)}</select>
+              <select value={moveTarget} onChange={(e)=>setMoveTarget(e.target.value)} className="mt-2 min-h-[48px] w-full rounded-2xl border border-vintago-border bg-white px-4"><option value="">{t("trips.choose_trip")}</option>{otherTrips.map((trip)=><option key={trip.key} value={trip.key}>{trip.title}</option>)}</select>
+              <button disabled={!movePhotoId || !moveTarget} onClick={() => { dispatch({type:"SET_CORRECTIONS", corrections: movePhotoToTrip(state.corrections, movePhotoId, moveTarget)}); setMovePhotoId(""); setMoveTarget(""); }} className="mt-2 min-h-[48px] rounded-full border border-vintago-border px-5 py-3 font-medium disabled:opacity-50">{t("trips.apply")}</button>
+            </div>}
+          </div>
+        </details>
       )}
-
       <PhotoProcessingState />
     </div>
   );

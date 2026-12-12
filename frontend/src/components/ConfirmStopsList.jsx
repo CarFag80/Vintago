@@ -2,7 +2,7 @@ import { Check } from "lucide-react";
 import { toast } from "sonner";
 import { useJourney } from "@/context/JourneyContext";
 import { useI18n } from "@/i18n/I18nContext";
-import { formatCoords, formatShortDate, formatTime, uid } from "@/lib/format";
+import { formatShortDate, formatTime, uid } from "@/lib/format";
 import { stopFromPhoto } from "@/lib/journeyReducer";
 import PhotoPreview from "@/components/PhotoPreview";
 
@@ -45,12 +45,11 @@ export default function ConfirmStopsList() {
               <PhotoPreview photo={photo} />
             </span>
             <div className="min-w-0 flex-1">
-              <div className="truncate text-sm font-medium text-vintago-ink" title={photo.fileName}>
+              <div className="break-words text-sm font-medium text-vintago-ink" title={photo.fileName}>
                 {photo.fileName}
               </div>
               <div className="mt-0.5 text-xs text-vintago-ink-soft">
-                {formatShortDate(photo.dateTaken, locale)} {formatTime(photo.dateTaken, locale)} ·{" "}
-                <span className="font-mono">{formatCoords(photo.gps.lat, photo.gps.lng)}</span>
+                {formatShortDate(photo.dateTaken, locale)} {formatTime(photo.dateTaken, locale)}{photo.placeName ? ` · ${photo.placeName}` : ""}
               </div>
             </div>
             <button

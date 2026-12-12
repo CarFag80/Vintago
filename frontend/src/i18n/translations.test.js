@@ -20,5 +20,5 @@ test("home marketing copy is approved and equivalent in Italian and English", ()
   expect(translations.en.home.title).toBe("Your photos remember the trip. Vintago rebuilds it.");
   expect(translations.en.home.cta_add).toBe("Add your photos");
   expect(translations.it.home.benefit_places_title).toBe("Riconoscimento dei luoghi");
-  expect(translations.en.home.benefit_places_body).toBe("Even without GPS");
+  expect(translations.en.home.benefit_places_body).toBe("Even without a saved location");
 });

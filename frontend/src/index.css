@@ -276,3 +276,14 @@ body {
 
 html, body, #root { max-width: 100%; overflow-x: hidden; }
 img, select, input, button { max-width: 100%; }
+
+/* Responsive safeguards: layout must adapt without overlap or clipped controls. */
+*, *::before, *::after { box-sizing: border-box; }
+body, #root { min-width: 0; }
+main, section, article, aside, form { min-width: 0; }
+input, select, textarea { min-width: 0; }
+.leaflet-popup-content { max-width: min(18rem, calc(100vw - 3rem)); }
+.leaflet-popup-content * { max-width: 100%; }
+@media (max-width: 420px) {
+  .leaflet-control-zoom { margin-top: 0.75rem !important; margin-left: 0.75rem !important; }
+}

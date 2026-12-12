@@ -1,7 +1,7 @@
 import { MapPin, Pencil, Trash2, Camera } from "lucide-react";
 import { useJourney } from "@/context/JourneyContext";
 import { useI18n } from "@/i18n/I18nContext";
-import { formatShortDate, formatCoords } from "@/lib/format";
+import { formatShortDate } from "@/lib/format";
 import PhotoPreview from "@/components/PhotoPreview";
 
 export default function StopsList({ onEdit, onFocus, compact = false }) {
@@ -39,13 +39,13 @@ export default function StopsList({ onEdit, onFocus, compact = false }) {
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <div
-                  className="text-base sm:text-lg font-medium text-vintago-ink truncate"
+                  className="text-base sm:text-lg font-medium text-vintago-ink break-words"
                   style={{ fontFamily: "Outfit, sans-serif" }}
                 >
                   {stop.name}
                 </div>
                 <div className="text-xs text-vintago-ink-soft mt-0.5">
-                  {formatShortDate(stop.date, locale)} · <span className="font-mono">{formatCoords(stop.lat, stop.lng)}</span>
+                  {formatShortDate(stop.date, locale)}{stop.photoIds?.length ? ` · ${t("common.photo_count", stop.photoIds.length)}` : ""}
                 </div>
               </div>
               <div className="flex items-center gap-1.5 shrink-0">

@@ -16,6 +16,7 @@ export default function HomeSettings() {
   const [results, setResults] = useState([]);
   const [radiusKm, setRadiusKm] = useState(state.home?.radiusKm || 1);
   const [busy, setBusy] = useState(false);
+  const [searchStatus, setSearchStatus] = useState("idle");
 
   const useCurrent = () => {
     if (!navigator.geolocation) return toast.error(t("trips.home_error"));
@@ -27,23 +28,26 @@ export default function HomeSettings() {
         const label = placeLabelFromNominatim(await response.json());
         const name = label.municipality || label.locality || label.label;
         if (!name) throw new Error("no locality");
-        setProposal({ name, ...coarse });
+        setProposal({ name, ...coarse, imprecise: !Number.isFinite(coords.accuracy) || coords.accuracy > 1000 });
       } catch { toast.error(t("trips.home_error")); }
       finally { setBusy(false); }
-    }, () => { setBusy(false); toast.error(t("trips.home_error")); }, { maximumAge: 300000, timeout: 10000 });
+    }, () => { setBusy(false); toast.error(t("trips.home_error")); }, { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 });
   };
 
   const search = async (event) => {
     event.preventDefault();
-    setBusy(true);
-    try { setResults(await searchPlaces(query, locale)); }
-    catch { setResults([]); toast.error(t("trips.home_error")); }
+    setBusy(true); setSearchStatus("searching");
+    try {
+      const found = await searchPlaces(query, locale);
+      setResults(found);
+      setSearchStatus(found.length ? "idle" : "empty");
+    } catch { setResults([]); setSearchStatus("error"); }
     finally { setBusy(false); }
   };
 
   const save = () => {
     if (!proposal) return;
-    dispatch({ type: "SET_HOME", home: { ...proposal, radiusKm } });
+    dispatch({ type: "SET_HOME", home: { name: proposal.name, lat: proposal.lat, lng: proposal.lng, radiusKm } });
     setProposal(null); setResults([]); setQuery("");
     toast.success(t("trips.home_saved", proposal.name));
   };
@@ -60,19 +64,24 @@ export default function HomeSettings() {
             {t("trips.home_current")}
           </button>
           <form onSubmit={search} className="flex min-w-0 gap-2">
-            <input value={query} onChange={(e) => { setQuery(e.target.value); setResults([]); }} placeholder={t("trips.home_search")} className="min-h-[48px] min-w-0 flex-1 rounded-full border border-vintago-border bg-white px-4" />
-            <button disabled={busy || query.trim().length < 2} className="flex min-h-[48px] min-w-[48px] items-center justify-center rounded-full border border-vintago-border disabled:opacity-50" aria-label={t("trips.home_search")}><Search size={18} /></button>
+            <input value={query} onChange={(e) => { setQuery(e.target.value); setResults([]); setSearchStatus("idle"); }} placeholder={t("trips.home_search")} aria-label={t("trips.home_search")} className="min-h-[48px] min-w-0 flex-1 rounded-full border border-vintago-border bg-white px-4" />
+            <button disabled={busy || query.trim().length < 2} className="flex min-h-[48px] shrink-0 items-center justify-center gap-2 rounded-full border border-vintago-border px-4 font-medium disabled:opacity-50"><Search size={18} />{t("common.search")}</button>
           </form>
+          <p className="text-xs leading-relaxed text-vintago-ink-soft">{t("trips.home_search_privacy")}</p>
+          {searchStatus === "empty" && <p className="text-sm text-vintago-ink-soft">{t("trips.home_search_empty")}</p>}
+          {searchStatus === "error" && <p className="text-sm text-red-700">{t("trips.home_search_error")}</p>}
           {results.map((result) => (
-            <button key={`${result.name}-${result.lat}-${result.lng}`} type="button" onClick={() => setProposal({ name: result.name, ...approx(result.lat, result.lng) })} className="flex min-h-[48px] w-full items-center justify-between gap-3 rounded-2xl border border-vintago-border px-4 py-3 text-left">
-              <span className="min-w-0"><span className="block truncate font-medium">{result.name}</span><span className="block truncate text-sm text-vintago-ink-soft">{result.detail}</span></span>
+            <button key={`${result.name}-${result.lat}-${result.lng}`} type="button" onClick={() => setProposal({ name: result.locality || result.name, detail: result.detail, ...approx(result.lat, result.lng) })} className="flex min-h-[48px] w-full items-center justify-between gap-3 rounded-2xl border border-vintago-border px-4 py-3 text-left">
+              <span className="min-w-0"><span className="block break-words font-medium">{result.name}</span><span className="block break-words text-sm text-vintago-ink-soft">{result.detail}</span></span>
             </button>
           ))}
         </div>
       )}
       {proposal && (
         <div className="mt-4 space-y-4">
+          {proposal.imprecise && <p className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm leading-relaxed text-amber-950">{t("trips.home_imprecise")}</p>}
           <p className="font-medium">{t("trips.home_confirm", proposal.name)}</p>
+          {proposal.detail && <p className="text-sm text-vintago-ink-soft">{proposal.detail}</p>}
           <label className="block text-sm">{t("trips.home_radius")}
             <select value={radiusKm} onChange={(e) => setRadiusKm(Number(e.target.value))} className="mt-2 min-h-[48px] w-full rounded-2xl border border-vintago-border bg-white px-4">
               <option value={1}>1 km</option><option value={3}>3 km</option>

@@ -21,12 +21,13 @@ export default function TopNav() {
   const links = buildLinks(t);
 
   return (
+    <>
     <header
       className="sticky top-0 z-50 backdrop-blur-xl bg-vintago-sand/80 border-b border-vintago-border/60"
       data-testid="top-nav"
     >
-      <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
-        <Link to="/" className="flex items-center gap-2.5 group" data-testid="brand-link">
+      <div className="mx-auto flex min-h-20 w-full max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
+        <Link to="/" className="flex min-w-0 shrink-0 items-center gap-2.5 group" data-testid="brand-link">
           <div className="w-10 h-10 rounded-2xl bg-vintago-terracotta text-white flex items-center justify-center shadow-sm group-hover:shadow-md transition-shadow">
             <Compass size={20} strokeWidth={2.25} />
           </div>
@@ -37,13 +38,13 @@ export default function TopNav() {
             >
               Vintago
             </div>
-            <div className="text-[11px] uppercase tracking-[0.18em] text-vintago-ink-soft">
+            <div className="hidden text-[11px] uppercase tracking-[0.18em] text-vintago-ink-soft min-[420px]:block">
               {t("common.brand_tagline")}
             </div>
           </div>
         </Link>
 
-        <nav className="hidden md:flex items-center gap-1 bg-vintago-surface/70 rounded-full p-1 border border-vintago-border/50">
+        <nav className="hidden min-w-0 items-center gap-0.5 lg:flex xl:gap-1 bg-vintago-surface/70 rounded-full p-1 border border-vintago-border/50">
           {links.map((l) => (
             <NavLink
               key={l.to}
@@ -51,7 +52,7 @@ export default function TopNav() {
               end={l.end}
               data-testid={l.testId}
               className={({ isActive }) =>
-                `flex min-h-[44px] items-center gap-2 px-4 py-2 rounded-full text-sm font-medium transition-all ${
+                `flex min-h-[44px] items-center gap-1.5 whitespace-nowrap px-2.5 py-2 rounded-full text-sm font-medium transition-all xl:gap-2 xl:px-4 ${
                   isActive
                     ? "bg-vintago-terracotta text-white shadow-sm"
                     : "text-vintago-ink-soft hover:text-vintago-ink hover:bg-vintago-surface-container"
@@ -64,10 +65,10 @@ export default function TopNav() {
           ))}
         </nav>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           {photoCount > 0 && (
             <div
-              className="hidden sm:flex items-center gap-2 text-xs font-medium text-vintago-ink-soft bg-vintago-surface px-3 py-1.5 rounded-full border border-vintago-border/60"
+              className="hidden items-center gap-2 text-xs xl:flex font-medium text-vintago-ink-soft bg-vintago-surface px-3 py-1.5 rounded-full border border-vintago-border/60"
               data-testid="photo-counter"
             >
               <span className="w-1.5 h-1.5 rounded-full bg-vintago-moss" />
@@ -75,7 +76,7 @@ export default function TopNav() {
             </div>
           )}
           <div
-            className="hidden sm:flex items-center gap-1 bg-vintago-surface border border-vintago-border/60 rounded-full p-1"
+            className="flex items-center gap-1 bg-vintago-surface border border-vintago-border/60 rounded-full p-1"
             role="group"
             aria-label={t("common.language")}
             data-testid="locale-switcher"
@@ -99,8 +100,9 @@ export default function TopNav() {
           </div>
         </div>
       </div>
+    </header>
 
-      <nav className="fixed inset-x-0 bottom-0 z-50 grid grid-cols-5 border-t border-vintago-border/60 bg-vintago-sand/95 backdrop-blur-xl md:hidden" aria-label={t("nav.toggle_nav")}>
+      <nav className="fixed inset-x-0 bottom-0 z-50 grid grid-cols-5 border-t border-vintago-border/60 bg-vintago-sand/95 backdrop-blur-xl lg:hidden" aria-label={t("nav.toggle_nav")}>
         {links.map((l) => {
           const isActive = l.end ? location.pathname === l.to : location.pathname.startsWith(l.to);
           return (
@@ -111,6 +113,6 @@ export default function TopNav() {
           );
         })}
       </nav>
-    </header>
+    </>
   );
 }

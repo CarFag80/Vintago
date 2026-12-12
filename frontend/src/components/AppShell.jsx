@@ -10,7 +10,7 @@ export default function AppShell({ children }) {
         {children}
       </main>
       <footer className="border-t border-vintago-border/60 mt-12">
-        <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 md:pb-6 text-sm text-vintago-ink-soft flex items-center justify-between">
+        <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-6 pb-28 text-sm text-vintago-ink-soft sm:px-6 lg:px-8 lg:pb-6">
           <span className="font-medium" style={{ fontFamily: "Outfit, sans-serif" }}>
             Vintago
           </span>

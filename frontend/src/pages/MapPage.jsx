@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { MapPin } from "lucide-react";
 import EmptyState from "@/components/EmptyState";
 import JourneyMap from "@/components/JourneyMap";
@@ -10,11 +10,19 @@ import { useJourney } from "@/context/JourneyContext";
 import { useI18n } from "@/i18n/I18nContext";
 
 export default function MapPage() {
-  const { state } = useJourney();
+  const { state, activeTrip } = useJourney();
   const { t } = useI18n();
   const [pendingLatLng, setPendingLatLng] = useState(null);
   const [editingStop, setEditingStop] = useState(null);
   const [showRoute, setShowRoute] = useState(true);
+  const [fitRequest, setFitRequest] = useState(0);
+
+  // Switching the viewed trip clears any selection from the previous
+  // trip so the side panel can never show another trip's stop.
+  useEffect(() => {
+    setPendingLatLng(null);
+    setEditingStop(null);
+  }, [activeTrip?.key]);
 
   const formOpen = Boolean(pendingLatLng) || Boolean(editingStop);
 
@@ -84,10 +92,13 @@ export default function MapPage() {
               <span className="min-w-0">{t("map.legend_stop")}</span>
             </span>
           </div>
-          <JourneyMap onMapClick={handleMapClick} drawRoute={showRoute} height="clamp(22rem, 62vh, 42rem)" />
+          <JourneyMap onMapClick={handleMapClick} drawRoute={showRoute} height="clamp(22rem, 62vh, 42rem)" fitRequest={fitRequest} />
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
             <p className="min-w-0 flex-1 text-sm text-vintago-ink-soft">{t("trips.route_legend")}</p>
-            <button type="button" onClick={() => setShowRoute((v) => !v)} className="min-h-[44px] shrink-0 rounded-full border border-vintago-border px-4 py-2 text-sm font-medium">{showRoute ? t("trips.route_hide") : t("trips.route_show")}</button>
+            <span className="flex shrink-0 flex-wrap gap-2">
+              <button type="button" onClick={() => setFitRequest((v) => v + 1)} className="min-h-[44px] rounded-full border border-vintago-border px-4 py-2 text-sm font-medium">{t("trips.fit_trip")}</button>
+              <button type="button" onClick={() => setShowRoute((v) => !v)} className="min-h-[44px] rounded-full border border-vintago-border px-4 py-2 text-sm font-medium">{showRoute ? t("trips.route_hide") : t("trips.route_show")}</button>
+            </span>
           </div>
           <ConfirmStopsList />
         </div>

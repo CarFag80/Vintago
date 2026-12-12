@@ -21,7 +21,7 @@ function formatMb(bytes) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export default function DinoPanel({ photo, allPhotos = [] }) {
+export default function DinoPanel({ photo, allPhotos = [], buttonLabel = null, secondary = false }) {
   const { state, dispatch } = useJourney();
   const { t, locale } = useI18n();
   const group = useMemo(() => groupPhotosAround(photo, allPhotos), [photo, allPhotos]);
@@ -248,10 +248,12 @@ export default function DinoPanel({ photo, allPhotos = [] }) {
         type="button"
         onClick={() => setOpen(true)}
         data-testid={`dino-open-${photo.id}`}
-        className="mt-3 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-vintago-moss px-5 py-2.5 text-sm font-medium text-white"
+        className={secondary
+          ? "mt-2 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full border border-vintago-border bg-white px-4 py-2 text-sm font-medium text-vintago-ink-soft"
+          : "mt-3 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-vintago-moss px-5 py-2.5 text-sm font-medium text-white"}
       >
         <ScanSearch size={16} />
-        {t("dino.button")}
+        {buttonLabel || t("dino.button")}
       </button>
     );
   }

@@ -9,26 +9,35 @@ import TripBar from "@/components/TripBar";
 import { useJourney } from "@/context/JourneyContext";
 import { useI18n } from "@/i18n/I18nContext";
 import { formatShortDate } from "@/lib/format";
+import { photosForActiveTrip, stopsForActiveTrip } from "@/lib/activeTripMap";
 
 export default function Summary() {
-  const { state } = useJourney();
+  const { state, activeTrip } = useJourney();
   const { t, locale } = useI18n();
 
+  const tripPhotos = useMemo(
+    () => photosForActiveTrip(state.photos, activeTrip),
+    [state.photos, activeTrip]
+  );
+  const tripStops = useMemo(
+    () => stopsForActiveTrip(state.stops, state.photos, activeTrip),
+    [state.stops, state.photos, activeTrip]
+  );
   const stats = useMemo(() => {
     const dayKeys = new Set(
-      state.photos.map((p) => p.dayKey).filter((k) => k && k !== "unknown")
+      tripPhotos.map((p) => p.dayKey).filter((k) => k && k !== "unknown")
     );
-    const withGps = state.photos.filter((p) => p.gps || (p.linkedStopIds || []).length > 0).length;
+    const withGps = tripPhotos.filter((p) => p.gps || (p.linkedStopIds || []).length > 0).length;
     return {
       days: dayKeys.size,
-      stops: state.stops.length,
-      photos: state.photos.length,
+      stops: tripStops.length,
+      photos: tripPhotos.length,
       withGps,
     };
-  }, [state.photos, state.stops]);
+  }, [tripPhotos, tripStops]);
 
   const dateRange = useMemo(() => {
-    const dates = state.photos
+    const dates = tripPhotos
       .map((p) => p.dateTaken)
       .filter(Boolean)
       .map((d) => new Date(d).getTime())
@@ -38,7 +47,7 @@ export default function Summary() {
       start: new Date(Math.min(...dates)).toISOString(),
       end: new Date(Math.max(...dates)).toISOString(),
     };
-  }, [state.photos]);
+  }, [tripPhotos]);
 
   if (state.photos.length === 0 && state.stops.length === 0) {
     return (

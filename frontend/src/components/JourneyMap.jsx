@@ -16,6 +16,12 @@ import { formatShortDate, uid } from "@/lib/format";
 import { stopFromPhoto } from "@/lib/journeyReducer";
 import { toast } from "sonner";
 import PhotoPreview from "@/components/PhotoPreview";
+import {
+  mapFitSignature,
+  mapPointsForActiveTrip,
+  photosForActiveTrip,
+  stopsForActiveTrip,
+} from "@/lib/activeTripMap";
 
 function buildIcon(kind) {
   return L.divIcon({
@@ -42,26 +48,42 @@ function MapClickHandler({ onClick }) {
   return null;
 }
 
-function FitToBounds({ points }) {
+function FitToBounds({ points, signature }) {
   const map = useMap();
+  const lastSignatureRef = useRef(null);
   useEffect(() => {
     if (!points || points.length === 0) return;
+    // Frame on open / trip change / relevant data / explicit request
+    // only: ordinary re-renders must not reset the user's zoom.
+    if (lastSignatureRef.current === signature) return;
+    lastSignatureRef.current = signature;
+    const size = map.getSize();
+    const padding = Math.max(36, Math.min(72, Math.round(Math.min(size.x, size.y) * 0.12)));
     if (points.length === 1) {
-      map.flyTo([points[0].lat, points[0].lng], 8, { duration: 0.6 });
+      map.flyTo([points[0].lat, points[0].lng], 14, { duration: 0.6 });
       return;
     }
     const bounds = L.latLngBounds(points.map((p) => [p.lat, p.lng]));
-    map.flyToBounds(bounds, { padding: [60, 60], duration: 0.6, maxZoom: 13 });
-  }, [points, map]);
+    map.flyToBounds(bounds, { padding: [padding, padding], duration: 0.6, maxZoom: 14 });
+  }, [points, signature, map]);
   return null;
 }
 
-export default function JourneyMap({ onMapClick, drawRoute = false, selectedStopId = null, height = "calc(100vh - 160px)" }) {
+export default function JourneyMap({ onMapClick, drawRoute = false, selectedStopId = null, height = "calc(100vh - 160px)", fitRequest = 0 }) {
   const { state, dispatch, activeTrip } = useJourney();
   const { t, locale } = useI18n();
   const mapRef = useRef(null);
 
-  const stops = state.stops;
+  // Only the viewed trip: switching "Stai guardando" must move the
+  // pins, route and framing to that trip, never mix in other trips.
+  const tripPhotos = useMemo(
+    () => photosForActiveTrip(state.photos, activeTrip),
+    [state.photos, activeTrip]
+  );
+  const stops = useMemo(
+    () => stopsForActiveTrip(state.stops, state.photos, activeTrip),
+    [state.stops, state.photos, activeTrip]
+  );
   const linkedPhotoIds = useMemo(
     () => new Set(stops.flatMap((stop) => stop.photoIds || [])),
     [stops]
@@ -69,8 +91,8 @@ export default function JourneyMap({ onMapClick, drawRoute = false, selectedStop
   // One place, one pin: a photo already linked to a saved place is shown
   // by that place pin, not by a second photo pin at nearly the same spot.
   const photosWithGps = useMemo(
-    () => state.photos.filter((p) => p.gps && !(p.linkedStopIds || []).length && !linkedPhotoIds.has(p.id)),
-    [state.photos, linkedPhotoIds]
+    () => tripPhotos.filter((p) => p.gps && !(p.linkedStopIds || []).length && !linkedPhotoIds.has(p.id)),
+    [tripPhotos, linkedPhotoIds]
   );
 
   const routePoints = useMemo(() => {
@@ -79,12 +101,11 @@ export default function JourneyMap({ onMapClick, drawRoute = false, selectedStop
     return points.map((point) => ({ ...point, lat: point.lat, lng: point.lng }));
   }, [stops, drawRoute, activeTrip]);
 
-  const allPoints = useMemo(() => {
-    const pts = [];
-    photosWithGps.forEach((p) => pts.push({ lat: p.gps.lat, lng: p.gps.lng }));
-    stops.forEach((s) => pts.push({ lat: s.lat, lng: s.lng }));
-    return pts;
-  }, [photosWithGps, stops]);
+  const allPoints = useMemo(
+    () => mapPointsForActiveTrip({ photos: tripPhotos, stops, routePoints }),
+    [tripPhotos, stops, routePoints]
+  );
+  const fitSignature = mapFitSignature(activeTrip?.key, allPoints, fitRequest);
 
   const initialCenter = allPoints.length > 0 ? [allPoints[0].lat, allPoints[0].lng] : [20, 0];
   const initialZoom = allPoints.length > 0 ? 4 : 2;
@@ -106,7 +127,7 @@ export default function JourneyMap({ onMapClick, drawRoute = false, selectedStop
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
-        <FitToBounds points={allPoints} />
+        <FitToBounds points={allPoints} signature={fitSignature} />
         {onMapClick && <MapClickHandler onClick={onMapClick} />}
 
         {photosWithGps.filter((p) => !(drawRoute && routePoints.length >= 2 && routePoints.some((point) => point.photoId === p.id))).map((p) => (

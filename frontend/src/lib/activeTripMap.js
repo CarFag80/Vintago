@@ -1,0 +1,59 @@
+// Everything shown on the Map page belongs to the trip the user is
+// viewing ("Stai guardando: …"): pins, route, side panel and counts.
+// Photos/stops from other trips must never leak into that view.
+export function activeTripPhotoIds(activeTrip) {
+  return new Set(activeTrip?.photoIds || (activeTrip?.photos || []).map((p) => p.id));
+}
+
+export function photosForActiveTrip(photos = [], activeTrip) {
+  if (!activeTrip) return photos;
+  const ids = activeTripPhotoIds(activeTrip);
+  return photos.filter((photo) => ids.has(photo.id));
+}
+
+export function stopsForActiveTrip(stops = [], photos = [], activeTrip) {
+  if (!activeTrip) return stops;
+  const ids = activeTripPhotoIds(activeTrip);
+  const linkedStopIds = new Set(
+    photos
+      .filter((photo) => ids.has(photo.id))
+      .flatMap((photo) => photo.linkedStopIds || [])
+  );
+  return stops.filter(
+    (stop) =>
+      linkedStopIds.has(stop.id) ||
+      (stop.photoIds || []).some((photoId) => ids.has(photoId))
+  );
+}
+
+function validPoint(point) {
+  return Number.isFinite(point?.lat) && Number.isFinite(point?.lng);
+}
+
+// Unique visible points for framing: one pin per place, route points
+// included, duplicates collapsed so a single place frames as one pin.
+export function mapPointsForActiveTrip({ photos = [], stops = [], routePoints = [] }) {
+  const seen = new Set();
+  const points = [];
+  const add = (lat, lng) => {
+    if (!validPoint({ lat, lng })) return;
+    const key = `${lat.toFixed(6)},${lng.toFixed(6)}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    points.push({ lat, lng });
+  };
+  routePoints.forEach((point) => add(point.lat, point.lng));
+  stops.forEach((stop) => add(stop.lat, stop.lng));
+  photos.forEach((photo) => {
+    if (photo.gps && !(photo.linkedStopIds || []).length) add(photo.gps.lat, photo.gps.lng);
+  });
+  return points;
+}
+
+// Framing runs only when this signature changes: opening the map,
+// switching trip, relevant place data changing, or an explicit
+// "Inquadra viaggio" request. Plain re-renders keep the user's zoom.
+export function mapFitSignature(activeTripKey, points = [], fitRequest = 0) {
+  const coords = points.map((p) => `${p.lat.toFixed(6)},${p.lng.toFixed(6)}`).join(";");
+  return `${activeTripKey || "all"}|${fitRequest}|${coords}`;
+}

@@ -9,7 +9,7 @@ import { uid } from "@/lib/format";
 // Assign a place by name to one photo without GPS, or to every
 // no-location photo of the same day. Only the typed name leaves the
 // device (Photon / OpenStreetMap search).
-export default function PlaceAssigner({ photo, dayPhotos = [] }) {
+export default function PlaceAssigner({ photo, dayPhotos = [], buttonLabel = null, secondary = false }) {
   const { state, dispatch } = useJourney();
   const { t, locale } = useI18n();
   const [open, setOpen] = useState(false);
@@ -81,10 +81,12 @@ export default function PlaceAssigner({ photo, dayPhotos = [] }) {
         type="button"
         onClick={() => setOpen(true)}
         data-testid={`assign-place-${photo.id}`}
-        className="mt-3 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-vintago-terracotta px-5 py-2.5 text-sm font-medium text-white hover:bg-vintago-terracotta-light transition-colors"
+        className={secondary
+          ? "mt-2 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full border border-vintago-border bg-white px-4 py-2 text-sm font-medium text-vintago-ink-soft"
+          : "mt-3 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-vintago-terracotta px-5 py-3 text-sm font-medium text-white hover:bg-vintago-terracotta-light transition-colors"}
       >
         <MapPin size={16} />
-        {t("assign.button")}
+        {buttonLabel || t("assign.button")}
       </button>
     );
   }

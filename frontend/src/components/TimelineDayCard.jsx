@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { ChevronDown, MapPin, Camera, AlertCircle, Trash2 } from "lucide-react";
+import { ChevronDown, MapPin, Camera, AlertCircle, Trash2, Check } from "lucide-react";
+import { Link } from "react-router-dom";
 import { useJourney } from "@/context/JourneyContext";
 import { useI18n } from "@/i18n/I18nContext";
 import { formatDayKey, formatTime } from "@/lib/format";
@@ -7,6 +8,7 @@ import PhotoDiagnosis from "@/components/PhotoDiagnosis";
 import PlaceAssigner from "@/components/PlaceAssigner";
 import DinoPanel from "@/components/DinoPanel";
 import PhotoPreview from "@/components/PhotoPreview";
+import { photoPlaceState } from "@/lib/photoPlaceActions";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader,
@@ -79,7 +81,9 @@ export default function TimelineDayCard({ dayKey, photos, defaultOpen = true }) 
             </div>
           )}
           <div className="grid grid-cols-1 gap-4 min-[560px]:grid-cols-2 lg:grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),24rem))] lg:justify-start lg:gap-5">
-            {photos.map((p) => (
+            {photos.map((p) => {
+              const placeState = photoPlaceState(p, state.stops);
+              return (
               <div
                 key={p.id}
                 className="group relative bg-vintago-surface-container rounded-2xl overflow-hidden border border-vintago-border/40"
@@ -131,28 +135,56 @@ export default function TimelineDayCard({ dayKey, photos, defaultOpen = true }) 
                     <span className="text-sm font-medium text-vintago-ink">
                       {formatTime(p.dateTaken, locale)}
                     </span>
-                    {(p.linkedStopIds || []).length > 0 ? (
-                      <span className="inline-flex rounded-full bg-vintago-moss/15 px-2.5 py-1 text-xs font-medium text-vintago-moss">
-                        {t("trips.place_saved", state.stops.find((stop) => (p.linkedStopIds || []).includes(stop.id))?.name || "")}
-                      </span>
-                    ) : p.gps ? (
-                      <span className="inline-flex rounded-full bg-vintago-moss/15 px-2.5 py-1 text-xs font-medium text-vintago-moss">
-                        {t("photo.gps_found")}
-                      </span>
-                    ) : (
+                    {placeState.kind === "missing" ? (
                       <span className="inline-flex rounded-full bg-amber-100 px-2.5 py-1 text-xs font-medium text-amber-900">
                         {t("trips.place_unknown")}
                       </span>
+                    ) : (
+                      <span className="inline-flex max-w-full break-words rounded-full bg-vintago-moss/15 px-2.5 py-1 text-xs font-medium text-vintago-moss">
+                        {placeState.kind === "proposed"
+                          ? t("photo.proposed_place", placeState.placeName)
+                          : t("photo.place", placeState.placeName)}
+                      </span>
                     )}
                   </div>
-                  {p.gps && p.placeName && !(p.linkedStopIds || []).length && <p className="mt-2 text-sm text-vintago-ink-soft">{t("trips.gps_position", p.placeName)}</p>}
-                  {!p.gps && <PhotoDiagnosis photo={p} />}
-                  {!(p.linkedStopIds || []).length ? (
-                    <DinoPanel photo={p} allPhotos={state.photos} />
-                  ) : (
-                    <details className="mt-2"><summary className="flex min-h-[44px] cursor-pointer items-center text-sm font-medium text-vintago-ink-soft">{t("trips.other_options")}</summary><DinoPanel photo={p} allPhotos={state.photos} /></details>
+                  {!p.gps && placeState.kind === "missing" && <PhotoDiagnosis photo={p} />}
+                  {placeState.primary === "view_map" && (
+                    <Link
+                      to="/map"
+                      data-testid={`photo-view-map-${p.id}`}
+                      className="mt-3 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-vintago-moss px-5 py-3 text-sm font-medium text-white"
+                    >
+                      <MapPin size={16} />
+                      {t("photo.view_map")}
+                    </Link>
                   )}
-                  {!(p.linkedStopIds || []).length && <PlaceAssigner photo={p} dayPhotos={photos} />}
+                  {placeState.primary === "confirm_place" && placeState.stop && (
+                    <button
+                      type="button"
+                      data-testid={`photo-confirm-place-${p.id}`}
+                      onClick={() => dispatch({ type: "UPDATE_STOP", stop: { ...placeState.stop, confirmed: true } })}
+                      className="mt-3 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-vintago-moss px-5 py-3 text-sm font-medium text-white"
+                    >
+                      <Check size={16} />
+                      {t("photo.confirm_place")}
+                    </button>
+                  )}
+                  {placeState.kind === "missing" ? (
+                    <>
+                      <PlaceAssigner photo={p} dayPhotos={photos} />
+                      <DinoPanel photo={p} allPhotos={state.photos} secondary buttonLabel={t("photo.dont_know_recognise")} />
+                    </>
+                  ) : (
+                    <details className="mt-1">
+                      <summary className="flex min-h-[44px] cursor-pointer items-center text-sm font-medium text-vintago-ink-soft">
+                        {t("photo.change_place")}
+                      </summary>
+                      <div className="pb-1">
+                        <DinoPanel photo={p} allPhotos={state.photos} secondary buttonLabel={t("photo.recognise_again")} />
+                        <PlaceAssigner photo={p} dayPhotos={photos} secondary buttonLabel={t("photo.indicate_another")} />
+                      </div>
+                    </details>
+                  )}
                   <details className="mt-1">
                     <summary className="flex min-h-[44px] cursor-pointer items-center text-sm font-medium text-vintago-ink-soft">
                       {t("photo.details")}
@@ -164,7 +196,8 @@ export default function TimelineDayCard({ dayKey, photos, defaultOpen = true }) 
                   </details>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}

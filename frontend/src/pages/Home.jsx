@@ -1,5 +1,5 @@
 import { Link, useLocation } from "react-router-dom";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, CalendarRange, Map as MapIcon, ScanSearch } from "lucide-react";
 import UploadDropzone from "@/components/UploadDropzone";
 import PhotoProcessingState from "@/components/PhotoProcessingState";
 import HomeSettings from "@/components/HomeSettings";
@@ -21,7 +21,27 @@ export default function Home() {
       <h1 className="text-3xl font-medium tracking-tight text-vintago-ink sm:text-5xl" style={{ fontFamily: "Outfit, sans-serif" }}>
         {hasData && !adding ? t("trips.your_trips") : t("home.title")}
       </h1>
-      {!hasData && <p className="mt-3 max-w-2xl leading-relaxed text-vintago-ink-soft">{t("home.lede")}</p>}
+      {!hasData && (
+        <>
+          <p className="mt-4 max-w-3xl text-base leading-relaxed text-vintago-ink-soft sm:text-lg">{t("home.lede")}</p>
+          <a href="#upload" className="mt-6 inline-flex min-h-[52px] items-center gap-2 rounded-full bg-vintago-terracotta px-6 py-3 font-medium text-white shadow-sm transition-colors hover:bg-vintago-terracotta-light">
+            {t("home.cta_add")} <ArrowRight size={18} aria-hidden="true" />
+          </a>
+          <div className="mt-8 grid gap-3 sm:grid-cols-3">
+            {[
+              [CalendarRange, t("home.benefit_trips_title"), t("home.benefit_trips_body")],
+              [MapIcon, t("home.benefit_map_title"), t("home.benefit_map_body")],
+              [ScanSearch, t("home.benefit_places_title"), t("home.benefit_places_body")],
+            ].map(([Icon, title, body]) => (
+              <article key={title} className="rounded-3xl border border-vintago-border/60 bg-vintago-surface p-4 sm:p-5">
+                <Icon size={22} className="text-vintago-terracotta" aria-hidden="true" />
+                <h2 className="mt-3 font-medium text-vintago-ink">{title}</h2>
+                <p className="mt-1 text-sm leading-relaxed text-vintago-ink-soft">{body}</p>
+              </article>
+            ))}
+          </div>
+        </>
+      )}
 
       {question && !adding && (
         <section className="mt-6 rounded-3xl border border-amber-200 bg-amber-50 p-5">

@@ -29,6 +29,7 @@ export function mergePhoto(existing, incoming) {
     ...incoming,
     previewUrl: keepPreview ? existing.previewUrl : incoming.previewUrl,
     previewStatus: keepPreview ? existing.previewStatus : incoming.previewStatus,
+    previewError: keepPreview ? existing.previewError || null : incoming.previewError || null,
     gps,
     exifStatus: gps ? "gps" : incoming.exifStatus || existing.exifStatus,
     linkedStopIds,

@@ -17,7 +17,7 @@ export default function Home() {
   const question = aggregation.questions[0];
 
   return (
-    <div data-testid="home-page" className="mx-auto max-w-5xl px-4 pb-24 pt-8 sm:px-6 sm:pt-12">
+    <div data-testid="home-page" className="mx-auto w-full max-w-6xl px-4 pb-24 pt-8 sm:px-6 md:pb-12 lg:px-8 lg:pt-10">
       <h1 className="text-3xl font-medium tracking-tight text-vintago-ink sm:text-5xl" style={{ fontFamily: "Outfit, sans-serif" }}>
         {hasData && !adding ? t("trips.your_trips") : t("home.title")}
       </h1>
@@ -34,7 +34,7 @@ export default function Home() {
       )}
 
       {hasData && !adding && (
-        <section className="mt-6 space-y-3">
+        <section className="mt-6 grid gap-3 lg:grid-cols-2">
           {aggregation.trips.map((trip) => {
             const active = activeTrip?.key === trip.key;
             return (
@@ -57,7 +57,7 @@ export default function Home() {
         </section>
       )}
 
-      <section id="upload" className="mt-8">
+      <section id="upload" className="mx-auto mt-8 w-full max-w-4xl">
         {hasData && !adding && <h2 className="mb-3 text-xl font-medium">{t("trips.add_photos")}</h2>}
         <UploadDropzone />
         <p className="mt-3 text-sm text-vintago-ink-soft">{t("trips.privacy_names")}</p>

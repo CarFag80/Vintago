@@ -42,7 +42,7 @@ export default function Summary() {
 
   if (state.photos.length === 0 && state.stops.length === 0) {
     return (
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12" data-testid="summary-page">
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12" data-testid="summary-page">
         <EmptyState
           icon={BarChart3}
           title={t("summary.empty_title")}
@@ -56,7 +56,7 @@ export default function Summary() {
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 pb-24 space-y-8" data-testid="summary-page">
+    <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8 pb-24 md:pb-12 space-y-6" data-testid="summary-page">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <div className="text-xs uppercase tracking-[0.22em] text-vintago-terracotta font-semibold">
@@ -82,7 +82,7 @@ export default function Summary() {
       <div className="grid lg:grid-cols-12 gap-5">
         <div className="lg:col-span-8">
           <div className="bg-vintago-surface rounded-3xl border border-vintago-border/60 p-3 sm:p-4">
-            <JourneyMap drawRoute height="520px" />
+            <JourneyMap drawRoute height="min(58vh, 520px)" />
           </div>
         </div>
         <div className="lg:col-span-4">

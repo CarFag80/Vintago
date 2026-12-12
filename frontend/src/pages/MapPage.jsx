@@ -38,7 +38,7 @@ export default function MapPage() {
 
   if (state.photos.length === 0 && state.stops.length === 0) {
     return (
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12" data-testid="map-page">
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12" data-testid="map-page">
         <EmptyState
           icon={MapPin}
           title={t("map.empty_title")}
@@ -52,7 +52,7 @@ export default function MapPage() {
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 pb-24" data-testid="map-page">
+    <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8 pb-24 md:pb-12" data-testid="map-page">
       <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
         <div>
           <div className="text-xs uppercase tracking-[0.22em] text-vintago-terracotta font-semibold">
@@ -80,7 +80,7 @@ export default function MapPage() {
 
       <div className="grid lg:grid-cols-12 gap-5">
         <div className="lg:col-span-8 relative">
-          <TripBar /><JourneyMap onMapClick={handleMapClick} drawRoute={showRoute} height="min(72vh, 720px)" /><div className="mt-3 flex flex-wrap items-center justify-between gap-2"><p className="text-sm text-vintago-ink-soft">{t("trips.route_legend")}</p><button type="button" onClick={()=>setShowRoute((v)=>!v)} className="min-h-[44px] rounded-full border border-vintago-border px-4 py-2 text-sm font-medium">{showRoute ? t("trips.route_hide") : t("trips.route_show")}</button></div>
+          <TripBar /><JourneyMap onMapClick={handleMapClick} drawRoute={showRoute} height="min(68vh, 640px)" /><div className="mt-3 flex flex-wrap items-center justify-between gap-2"><p className="text-sm text-vintago-ink-soft">{t("trips.route_legend")}</p><button type="button" onClick={()=>setShowRoute((v)=>!v)} className="min-h-[44px] rounded-full border border-vintago-border px-4 py-2 text-sm font-medium">{showRoute ? t("trips.route_hide") : t("trips.route_show")}</button></div>
           <div className="absolute top-4 left-4 right-4 lg:right-auto flex flex-wrap gap-2 z-[400] pointer-events-none">
             <span className="pointer-events-auto inline-flex items-center gap-2 text-xs font-medium bg-vintago-sand/95 backdrop-blur rounded-full px-3 py-1.5 border border-vintago-border/60 shadow-sm">
               <span className="vintago-marker-pin confirmed" style={{ width: 12, height: 12, borderWidth: 2 }} />

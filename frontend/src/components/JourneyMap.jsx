@@ -20,6 +20,7 @@ import {
   mapFitSignature,
   mapPointsForActiveTrip,
   photosForActiveTrip,
+  routePointsForActiveTrip,
   stopsForActiveTrip,
 } from "@/lib/activeTripMap";
 
@@ -97,8 +98,7 @@ export default function JourneyMap({ onMapClick, drawRoute = false, selectedStop
 
   const routePoints = useMemo(() => {
     if (!drawRoute) return [];
-    const points = activeTrip?.routePoints?.length ? activeTrip.routePoints : [...stops].filter((s)=>s.lat!=null&&s.lng!=null).sort((a,b)=>String(a.date||"").localeCompare(String(b.date||"")));
-    return points.map((point) => ({ ...point, lat: point.lat, lng: point.lng }));
+    return routePointsForActiveTrip(activeTrip, stops);
   }, [stops, drawRoute, activeTrip]);
 
   const allPoints = useMemo(

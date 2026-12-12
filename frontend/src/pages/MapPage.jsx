@@ -8,6 +8,11 @@ import ConfirmStopsList from "@/components/ConfirmStopsList";
 import TripBar from "@/components/TripBar";
 import { useJourney } from "@/context/JourneyContext";
 import { useI18n } from "@/i18n/I18nContext";
+import {
+  hasVisibleRoute,
+  routePointsForActiveTrip,
+  stopsForActiveTrip,
+} from "@/lib/activeTripMap";
 
 export default function MapPage() {
   const { state, activeTrip } = useJourney();
@@ -25,6 +30,15 @@ export default function MapPage() {
   }, [activeTrip?.key]);
 
   const formOpen = Boolean(pendingLatLng) || Boolean(editingStop);
+
+  // The route legend and show/hide control only apply when the viewed
+  // trip really has a line: at least two different places.
+  const routeVisible = hasVisibleRoute(
+    routePointsForActiveTrip(
+      activeTrip,
+      stopsForActiveTrip(state.stops, state.photos, activeTrip)
+    )
+  );
 
   const handleMapClick = (latlng) => {
     setEditingStop(null);
@@ -100,12 +114,16 @@ export default function MapPage() {
             </span>
           </div>
           <JourneyMap onMapClick={handleMapClick} drawRoute={showRoute} height="clamp(22rem, 62vh, 42rem)" fitRequest={fitRequest} />
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-            <p className="min-w-0 flex-1 text-sm text-vintago-ink-soft">{t("trips.route_legend")}</p>
-            <span className="flex shrink-0 flex-wrap gap-2">
-              <button type="button" onClick={() => setFitRequest((v) => v + 1)} className="min-h-[44px] rounded-full border border-vintago-border px-4 py-2 text-sm font-medium">{t("trips.fit_trip")}</button>
-              <button type="button" onClick={() => setShowRoute((v) => !v)} className="min-h-[44px] rounded-full border border-vintago-border px-4 py-2 text-sm font-medium">{showRoute ? t("trips.route_hide") : t("trips.route_show")}</button>
-            </span>
+          <div className="mt-3 flex flex-col gap-3" data-testid="map-route-controls">
+            {routeVisible && (
+              <p className="w-full text-sm leading-relaxed text-vintago-ink-soft">{t("trips.route_legend")}</p>
+            )}
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => setFitRequest((v) => v + 1)} className="min-h-[44px] flex-1 rounded-full border border-vintago-border px-4 py-2 text-sm font-medium sm:flex-none">{t("trips.fit_trip")}</button>
+              {routeVisible && (
+                <button type="button" onClick={() => setShowRoute((v) => !v)} className="min-h-[44px] flex-1 rounded-full border border-vintago-border px-4 py-2 text-sm font-medium sm:flex-none">{showRoute ? t("trips.route_hide") : t("trips.route_show")}</button>
+              )}
+            </div>
           </div>
           <ConfirmStopsList />
         </div>

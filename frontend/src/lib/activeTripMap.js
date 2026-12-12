@@ -26,6 +26,33 @@ export function stopsForActiveTrip(stops = [], photos = [], activeTrip) {
   );
 }
 
+// Route points for the viewed trip, in photo order. Shared by the map
+// (which draws the line) and the page (which decides whether the route
+// legend and show/hide control apply at all).
+export function routePointsForActiveTrip(activeTrip, stops = []) {
+  const points = activeTrip?.routePoints?.length
+    ? activeTrip.routePoints
+    : [...stops]
+        .filter((s) => s.lat != null && s.lng != null)
+        .sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
+  return points
+    .filter((point) => validPoint(point))
+    .map((point) => ({ ...point, lat: point.lat, lng: point.lng }));
+}
+
+// A route line only exists with at least two different places: a single
+// pin (or repeated photos of the same place) has no line to explain or
+// hide, so the legend and route control stay hidden.
+export function hasVisibleRoute(routePoints = []) {
+  const seen = new Set();
+  for (const point of routePoints) {
+    if (!validPoint(point)) continue;
+    seen.add(`${point.lat.toFixed(6)},${point.lng.toFixed(6)}`);
+    if (seen.size >= 2) return true;
+  }
+  return false;
+}
+
 function validPoint(point) {
   return Number.isFinite(point?.lat) && Number.isFinite(point?.lng) &&
     Math.abs(point.lat) <= 90 && Math.abs(point.lng) <= 180;

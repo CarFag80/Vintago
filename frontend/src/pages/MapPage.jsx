@@ -41,6 +41,13 @@ export default function MapPage() {
     setEditingStop(null);
   };
 
+  if (!activeTrip && state.photos.length > 0) {
+    return (
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12 pb-28 lg:pb-12">
+        <EmptyState icon={MapPin} title={t("trips.no_trip_title")} description={t("trips.no_trip_body")} actionLabel={t("trips.check_photos")} actionTo="/photos" testId="no-trip-empty" />
+      </div>
+    );
+  }
   if (state.photos.length === 0 && state.stops.length === 0) {
     return (
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12" data-testid="map-page">

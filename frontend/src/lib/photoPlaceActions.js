@@ -3,7 +3,7 @@
 // changing an already found/saved place stays a quiet secondary option.
 export function photoPlaceState(photo, stops = []) {
   const linkedIds = photo?.linkedStopIds || [];
-  const linkedStop = (stops || []).find((stop) => linkedIds.includes(stop.id)) || null;
+  const linkedStop = (stops || []).find((stop) => linkedIds.includes(stop.id) && (stop.lat == null || (Number.isFinite(stop.lat) && Math.abs(stop.lat) <= 90)) && (stop.lng == null || (Number.isFinite(stop.lng) && Math.abs(stop.lng) <= 180))) || null;
 
   if (linkedStop) {
     return {
@@ -15,7 +15,7 @@ export function photoPlaceState(photo, stops = []) {
     };
   }
 
-  if (photo?.gps) {
+  if (photo?.gps && Number.isFinite(photo.gps.lat) && Number.isFinite(photo.gps.lng) && Math.abs(photo.gps.lat) <= 90 && Math.abs(photo.gps.lng) <= 180) {
     return {
       kind: "found",
       placeName: photo.placeName || "",

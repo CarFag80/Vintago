@@ -167,7 +167,11 @@ export function buildWikidataQuery({
   placeType,
   notableOnly = false,
 } = {}) {
-  const lang = locale === "it" ? "it,en" : "en,it";
+  // Fall back through widely used label languages so a place documented
+  // only in a non-Latin script is not dropped as a bare Q-id.
+  const lang = locale === "it"
+    ? "it,en,mul,fr,de,es,pt,ar,zh,ja,ko,ru,hi"
+    : "en,it,mul,fr,de,es,pt,ar,zh,ja,ko,ru,hi";
   const types = wikidataKindsForHint(placeType)
     .flatMap((kind) => WIKIDATA_TYPES_BY_KIND[kind] || [])
     .map((qid) => `wd:${qid}`)
@@ -336,7 +340,7 @@ export function kindFromOsmTags(tags = {}) {
   }
   if (tags.leisure === "nature_reserve" || tags.boundary === "protected_area") return "nature";
   if (tags.historic || tags.man_made === "lighthouse") return "historic";
-  if (tags.tourism) return "cultural";
+  if (tags.tourism || ["hotel", "skyscraper", "tower"].includes(tags.building) || tags.man_made === "tower") return "cultural";
   return null;
 }
 
@@ -347,7 +351,7 @@ export function parseOverpassCandidates(payload, center) {
       const lat = Number(element.lat ?? element.center?.lat);
       const lng = Number(element.lon ?? element.center?.lon);
       const name = tags.name || tags["name:it"] || tags["name:en"] || tags.official_name;
-      if (!name || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+      if (!name || !Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
       const references = [];
       if (tags.image) {
         const url = tags.image.startsWith("http")
@@ -515,7 +519,7 @@ export function normalizeGenericFallback(fallback, center) {
   if (!fallback?.name) return null;
   const lat = Number(fallback.lat ?? fallback.center?.lat);
   const lng = Number(fallback.lng ?? fallback.lon ?? fallback.center?.lng ?? fallback.center?.lon);
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
   return annotateCandidate({
     id: fallback.id || fallback.sourceRef || `generic-${normalizedName(fallback.name).replace(/ /g, "-")}`,
     sourceRef: fallback.sourceRef || fallback.id || null,

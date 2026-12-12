@@ -270,9 +270,15 @@ export function buildVisits(photos, stops, options = {}) {
       current.lat =
         current._positions.reduce((sum, p) => sum + p.lat, 0) /
         current._positions.length;
+      // Unwrap longitudes around the first point so a visit crossing the
+      // antimeridian (Fiji/Tonga) centres near +/-180, not near 0.
+      const baseLng = current._positions[0].lng;
+      const unwrapped = current._positions.map(
+        (p) => baseLng + (((p.lng - baseLng + 540) % 360) - 180)
+      );
       current.lng =
-        current._positions.reduce((sum, p) => sum + p.lng, 0) /
-        current._positions.length;
+        ((unwrapped.reduce((sum, value) => sum + value, 0) /
+          unwrapped.length + 540) % 360) - 180;
     }
   });
 
@@ -401,7 +407,12 @@ export function aggregateJourney({
   const o = { ...AGGREGATION_DEFAULTS, ...options };
   const corr = normalizeCorrections(corrections);
   const stopsById = stopsIndex(stops);
-  const all = (photos || []).filter((p) => p && p.id != null);
+  const seenIds = new Set();
+  const all = (photos || []).filter((p) => {
+    if (!p || p.id == null || seenIds.has(p.id)) return false;
+    seenIds.add(p.id);
+    return true;
+  });
 
   const dated = all.filter((p) => parsePhotoDate(p) != null).sort(byDateThenId);
   const undated = all.filter((p) => parsePhotoDate(p) == null);
@@ -409,12 +420,19 @@ export function aggregateJourney({
   const homePhotos = [];
   const inboxPhotos = [];
   const awayDated = [];
+  const atHome = (photo) => {
+    if (!home || !isValidPosition(home)) return false;
+    const pos = resolvePhotoPosition(photo, stopsById);
+    if (!pos) return false;
+    const radius = Number.isFinite(home.radiusKm) && home.radiusKm > 0 ? home.radiusKm : o.defaultHomeRadiusKm;
+    return haversineKm(pos, home) <= radius;
+  };
   dated.forEach((photo) => {
-    if (isAtHome(photo, home, o)) homePhotos.push(photo);
+    if (atHome(photo)) homePhotos.push(photo);
     else awayDated.push(photo);
   });
   undated.forEach((photo) => {
-    if (isAtHome(photo, home, o)) homePhotos.push(photo);
+    if (atHome(photo)) homePhotos.push(photo);
     else inboxPhotos.push(photo);
   });
 

@@ -121,7 +121,12 @@ export async function createPreviewDataURL(file, fileKind = null) {
 function toIsoDate(raw) {
   if (!raw) return null;
   const d = raw instanceof Date ? raw : new Date(raw);
-  return isNaN(d.getTime()) ? null : d.toISOString();
+  if (isNaN(d.getTime())) return null;
+  // Camera clocks can be unset (1970/1980) or plainly impossible. Treat
+  // those as unknown instead of creating a false trip decades away.
+  const year = d.getFullYear();
+  if (year < 1990 || year > new Date().getFullYear() + 2) return null;
+  return d.toISOString();
 }
 
 function buildDayKey(dateTaken) {
@@ -155,7 +160,7 @@ export async function parsePhotoFile(file) {
       exif: true,
       gps: true,
       xmp: true,
-      pick: ["DateTimeOriginal", "CreateDate", "ModifyDate", "Make", "Model", "latitude", "longitude"],
+      pick: ["DateTimeOriginal", "CreateDate", "Make", "Model", "latitude", "longitude"],
     });
   } catch (e) {
     exif = null;
@@ -163,13 +168,18 @@ export async function parsePhotoFile(file) {
   }
 
   const dateTaken =
-    [exif?.DateTimeOriginal, exif?.CreateDate, exif?.ModifyDate]
+    [exif?.DateTimeOriginal, exif?.CreateDate]
       .map(toIsoDate)
       .find(Boolean) || null;
 
   const lat = safeNumber(exif?.latitude);
   const lng = safeNumber(exif?.longitude);
-  const gps = lat != null && lng != null && !(lat === 0 && lng === 0) ? { lat, lng } : null;
+  const gps =
+    lat != null && lng != null &&
+    lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180 &&
+    !(lat === 0 && lng === 0)
+      ? { lat, lng }
+      : null;
 
   const cameraModel =
     [exif?.Make, exif?.Model].filter(Boolean).join(" ").trim() || null;

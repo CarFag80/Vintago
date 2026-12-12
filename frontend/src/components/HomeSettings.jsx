@@ -36,7 +36,7 @@ export default function HomeSettings() {
 
   const search = async (event) => {
     event.preventDefault();
-    setBusy(true); setSearchStatus("searching");
+    setBusy(true); setSearchStatus("searching"); setResults([]);
     try {
       const found = await searchPlaces(query, locale);
       setResults(found);

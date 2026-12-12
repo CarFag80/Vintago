@@ -34,6 +34,7 @@ export const normalizePlaceText = (value) =>
 const LOCALITY_TYPES = new Set([
   "city", "town", "village", "hamlet", "locality", "suburb", "district",
   "municipality", "borough", "quarter", "neighbourhood", "isolated_dwelling",
+  "county", "state", "province", "region", "country", "island", "archipelago",
 ]);
 const STREET_TYPES = new Set([
   "street", "house", "residential", "primary", "secondary", "tertiary",
@@ -42,7 +43,10 @@ const STREET_TYPES = new Set([
 const STREET_WORDS = new Set([
   "via", "viale", "piazza", "corso", "strada", "largo", "lungomare",
   "vicoletto", "vicolo", "salita", "discesa", "contrada",
-  "street", "road", "avenue", "square",
+  "street", "road", "avenue", "square", "boulevard", "lane", "drive",
+  "rue", "calle", "avenida", "plaza", "strasse", "straße", "platz",
+  "straat", "laan", "rua", "avenida", "ulica", "prospekt", "caddesi",
+  "sokak", "jalan", "dori", "ro",
 ]);
 
 function kindFromType(type, osmKey) {
@@ -56,7 +60,10 @@ function kindFromType(type, osmKey) {
 export function rankPlaceResults(results, query) {
   const q = normalizePlaceText(query);
   const tokens = q.split(" ").filter(Boolean);
-  const streetQuery = tokens.some((token) => STREET_WORDS.has(token)) || /\d/.test(q);
+  // A number alone is not an address ("Studio 54", "Route 66" as a place
+  // name): treat as street only with a street word or house-number shape.
+  const streetQuery = tokens.some((token) => STREET_WORDS.has(token)) ||
+    /^\d{1,6}\s+\p{L}/u.test(q) || (/\p{L}\s+\d{1,6}$/u.test(q) && tokens.length > 2);
   const score = (result, index) => {
     const name = normalizePlaceText(result.name);
     const detail = normalizePlaceText(result.detail);
@@ -107,7 +114,7 @@ export function parsePlaceResults(payload, query = "") {
       const coords = f.geometry?.coordinates || [];
       const lng = Number(coords[0]);
       const lat = Number(coords[1]);
-      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+      if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
       const street = uniqueJoin([props.street, props.housenumber]).replace(", ", " ");
       const kind = kindFromType(props.type || props.osm_value, props.osm_key);
       const name = clean(props.name) || street || clean(props.city) || clean(props.locality);
@@ -133,7 +140,7 @@ export function parseFallbackPlaceResults(payload, query = "") {
     .map((item) => {
       const lat = Number(item.lat);
       const lng = Number(item.lon);
-      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+      if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
       const address = item.address || {};
       const street = uniqueJoin([address.road, address.house_number]).replace(", ", " ");
       const kind = kindFromType(item.type, item.class);

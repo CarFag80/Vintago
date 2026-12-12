@@ -21,16 +21,23 @@ export default function PlaceAssigner({ photo, dayPhotos = [], buttonLabel = nul
 
   const sameDayNoLocation = useMemo(
     () =>
-      dayPhotos.filter(
-        (p) => !p.gps && !(p.linkedStopIds || []).length
-      ),
-    [dayPhotos]
+      photo.dayKey && photo.dayKey !== "unknown"
+        ? dayPhotos.filter((p) => !p.gps && !(p.linkedStopIds || []).length)
+        : [photo],
+    [dayPhotos, photo]
   );
+  const existingStops = useMemo(() => {
+    const dayIds = new Set(dayPhotos.map((p) => p.id));
+    return state.stops
+      .filter((stop) => !(stop.photoIds || []).length || (stop.photoIds || []).some((id) => dayIds.has(id)))
+      .slice(0, 8);
+  }, [state.stops, dayPhotos]);
   const targetPhotos = scopeDay && sameDayNoLocation.length > 1 ? sameDayNoLocation : [photo];
 
   const runSearch = async (e) => {
     e.preventDefault();
     setStatus("searching");
+    setResults([]);
     setChosen(null);
     try {
       const found = await searchPlaces(query, locale);
@@ -195,11 +202,11 @@ export default function PlaceAssigner({ photo, dayPhotos = [], buttonLabel = nul
         </div>
       )}
 
-      {state.stops.length > 0 && (
+      {existingStops.length > 0 && (
         <details className="mt-4">
           <summary className="flex min-h-[44px] cursor-pointer items-center text-sm font-medium text-vintago-ink-soft">{t("assign.existing")}</summary>
           <div className="mt-2 flex flex-wrap gap-2">
-            {state.stops.map((stop) => (
+            {existingStops.map((stop) => (
               <button
                 key={stop.id}
                 type="button"

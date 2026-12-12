@@ -334,7 +334,7 @@ export const translations = {
       type_any: "Any place", type_beach: "Beach / nature", type_church: "Church / abbey", type_museum: "Museum", type_theatre: "Theatre",
       limitation_country: "Country-only search covers notable places and is less reliable.",
       limitation_natural: "A generic beach or landscape can be hard to tell apart visually; the area matters most.",
-      viewing: (name) => `You are viewing: ${name}`, change_trip: "Change trip",
+      viewing: (name) => `You are viewing: ${name}`, change_trip: "Change trip", no_trip_title: "No trip to show yet", no_trip_body: "These photos still need sorting, or they are at home. Open Photos to check them.", check_photos: "Check photos", limitation_plain: "Some places may be missing from public collections, so check the result before saving.", show_more: (n) => `Show ${n} more`, show_less: "Show fewer",
     },
     export: {
       export: "Save a copy of the trip",
@@ -682,7 +682,7 @@ export const translations = {
       type_any: "Qualsiasi luogo", type_beach: "Spiaggia / natura", type_church: "Chiesa / abbazia", type_museum: "Museo", type_theatre: "Teatro",
       limitation_country: "La ricerca per sola nazione copre luoghi notevoli ed è meno sicura.",
       limitation_natural: "Una spiaggia o un paesaggio generico può essere difficile da distinguere visivamente; conta soprattutto la zona.",
-      viewing: (name) => `Stai guardando: ${name}`, change_trip: "Cambia viaggio",
+      viewing: (name) => `Stai guardando: ${name}`, change_trip: "Cambia viaggio", no_trip_title: "Nessun viaggio da mostrare per ora", no_trip_body: "Queste foto sono da sistemare, oppure sono a casa. Apri Foto per controllarle.", check_photos: "Controlla le foto", limitation_plain: "Alcuni luoghi possono mancare nelle raccolte pubbliche: controlla il risultato prima di salvare.", show_more: (n) => `Mostra altri ${n}`, show_less: "Mostra meno",
     },
     export: {
       export: "Salva una copia del viaggio",

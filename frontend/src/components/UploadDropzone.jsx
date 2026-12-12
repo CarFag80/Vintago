@@ -1,15 +1,19 @@
-import { useCallback, useEffect, useId, useState } from "react";
-import { UploadCloud, ImagePlus, FolderOpen, Archive } from "lucide-react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { UploadCloud, ImagePlus, FolderOpen, Archive, ArrowRight, CheckCircle2, Map as MapIcon } from "lucide-react";
 import { toast } from "sonner";
 import { useJourney } from "@/context/JourneyContext";
 import { useI18n } from "@/i18n/I18nContext";
 import { parsePhotosBatch } from "@/lib/exif";
 import { IMAGE_KINDS, extractZipImages, readFileKind } from "@/lib/photoFiles";
 import DeletePhotosButton from "@/components/DeletePhotosButton";
+import { summarizeUpload } from "@/lib/uploadNextStep";
 
 export default function UploadDropzone({ compact = false }) {
   const [isDragging, setIsDragging] = useState(false);
   const [isDesktop, setIsDesktop] = useState(false);
+  const [lastUpload, setLastUpload] = useState(null);
+  const resultRef = useRef(null);
   useEffect(() => {
     const query = window.matchMedia("(min-width: 768px) and (pointer: fine)");
     const update = () => setIsDesktop(query.matches);
@@ -68,6 +72,12 @@ export default function UploadDropzone({ compact = false }) {
           // preserves stop links instead of being skipped as duplicate.
           dispatch({ type: "UPSERT_PHOTOS", photos: results });
         }
+        if (results.length > 0) {
+          setLastUpload(summarizeUpload(results, {
+            existingCount: state.photos.length,
+            updatedCount: updated,
+          }));
+        }
         if (fresh.length > 0) toast.success(t("upload.toast_imported", fresh.length));
         if (updated > 0) toast.info(t("upload.toast_updated", updated));
         if (errors.length > 0) toast.error(t("upload.toast_failed", errors.length));
@@ -81,6 +91,10 @@ export default function UploadDropzone({ compact = false }) {
     },
     [dispatch, state.photos, t]
   );
+
+  useEffect(() => {
+    if (lastUpload) resultRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [lastUpload]);
 
   const onDrop = useCallback(
     (e) => {
@@ -182,6 +196,39 @@ export default function UploadDropzone({ compact = false }) {
   return (
     <div className="relative">
       {inputs}
+      {lastUpload && (
+        <section ref={resultRef} role="status" data-testid="upload-next-step" className="mb-4 rounded-[2rem] border border-vintago-moss/30 bg-vintago-moss/10 p-5 text-left sm:p-6">
+          <div className="flex items-start gap-3">
+            <CheckCircle2 size={26} className="mt-0.5 shrink-0 text-vintago-moss" aria-hidden="true" />
+            <div className="min-w-0">
+              <h2 className="text-xl font-semibold text-vintago-ink">
+                {lastUpload.isNewTrip ? t("upload.done_new_trip", lastUpload.added) : t("upload.done_updated_trip", lastUpload.added)}
+              </h2>
+              <p className="mt-1 text-base leading-relaxed text-vintago-ink-soft">
+                {lastUpload.withoutPlace > 0
+                  ? t("upload.done_missing_place", lastUpload.withPlace, lastUpload.withoutPlace)
+                  : t("upload.done_all_places", lastUpload.withPlace)}
+                {lastUpload.withoutDate > 0 ? ` ${t("upload.done_missing_date", lastUpload.withoutDate)}` : ""}
+              </p>
+              <p className="mt-1 text-sm text-vintago-ink-soft">{t("upload.done_next")}</p>
+            </div>
+          </div>
+          <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+            <Link to={lastUpload.primary.to} data-testid="upload-next-primary" className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full bg-vintago-terracotta px-6 py-3 font-medium text-white hover:bg-vintago-terracotta-light">
+              {t(`upload.next_${lastUpload.primary.key}`)} <ArrowRight size={18} aria-hidden="true" />
+            </Link>
+            {lastUpload.secondary && (
+              <Link to={lastUpload.secondary.to} className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full border border-vintago-border bg-white px-6 py-3 font-medium text-vintago-ink-soft">
+                <MapIcon size={18} aria-hidden="true" /> {t("upload.next_view_map")}
+              </Link>
+            )}
+            <button type="button" onClick={() => setLastUpload(null)} className="inline-flex min-h-[52px] items-center justify-center rounded-full px-5 py-3 font-medium text-vintago-ink-soft">
+              {t("upload.add_more")}
+            </button>
+          </div>
+        </section>
+      )}
+
       <div
         onDragOver={(e) => {
           e.preventDefault();

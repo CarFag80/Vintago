@@ -128,3 +128,52 @@ test("associating a DINO stop links the group and preserves photo GPS", () => {
   expect(reused.stops[0].id).toBe("stop_dino");
   expect(reused.stops[0].photoIds).toEqual(["p1", "p2"]);
 });
+
+test("choosing a street updates the existing place instead of duplicating pin/stop", () => {
+  const state = {
+    ...initialJourneyState,
+    hydrated: true,
+    photos: [photo({ gps: null, status: "confirmed", linkedStopIds: ["manual1"] })],
+    stops: [{ id: "manual1", name: "Tappa del 7 apr 2011", lat: 42.153, lng: 12.649, photoIds: ["p1"], source: "manual", confirmed: true }],
+  };
+  const next = journeyReducer(state, {
+    type: "ADD_STOP",
+    stop: { id: "street1", name: "Via XXIV Maggio", lat: 42.1534, lng: 12.6492, photoIds: ["p1"], source: "manual", confirmed: true },
+  });
+  expect(next.stops).toHaveLength(1);
+  expect(next.stops[0].name).toBe("Via XXIV Maggio");
+  expect(next.photos[0].linkedStopIds).toHaveLength(1);
+  expect(next.photos[0].status).toBe("confirmed");
+});
+
+test("hydration migrates duplicate saved stops for the same photo", () => {
+  const next = journeyReducer(initialJourneyState, {
+    type: "HYDRATE",
+    payload: {
+      photos: [photo({ gps: null, status: "confirmed", linkedStopIds: ["a", "b"] })],
+      stops: [
+        { id: "a", name: "Tappa manuale", lat: 42.153, lng: 12.649, photoIds: ["p1"], source: "manual", confirmed: true },
+        { id: "b", name: "Via XXIV Maggio", lat: 42.1534, lng: 12.6492, photoIds: ["p1"], source: "manual", confirmed: true },
+      ],
+    },
+  });
+  expect(next.stops).toHaveLength(1);
+  expect(next.stops[0].name).toBe("Via XXIV Maggio");
+  expect(next.photos[0].linkedStopIds).toHaveLength(1);
+});
+
+test("changing place keeps one stop and one link", () => {
+  const state = {
+    ...initialJourneyState,
+    hydrated: true,
+    photos: [photo({ gps: null, status: "confirmed", linkedStopIds: ["a"] })],
+    stops: [{ id: "a", name: "Passo Corese", lat: 42.156, lng: 12.652, photoIds: ["p1"], source: "manual", confirmed: true }],
+  };
+  const next = journeyReducer(state, {
+    type: "UPDATE_STOP",
+    stop: { id: "a", name: "Via XXIV Maggio", lat: 42.1534, lng: 12.6492, photoIds: ["p1"], source: "manual", confirmed: true },
+  });
+  expect(next.stops).toHaveLength(1);
+  expect(next.stops[0].name).toBe("Via XXIV Maggio");
+  expect(next.photos[0].linkedStopIds).toEqual(["a"]);
+});

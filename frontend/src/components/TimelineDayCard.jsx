@@ -22,7 +22,7 @@ export default function TimelineDayCard({ dayKey, photos, defaultOpen = true }) 
     let gps = 0;
     let confirmed = 0;
     photos.forEach((p) => {
-      if (p.gps) gps += 1;
+      if (p.gps || (p.linkedStopIds || []).length > 0) gps += 1;
       if (p.status === "confirmed") confirmed += 1;
     });
     return { gps, confirmed };

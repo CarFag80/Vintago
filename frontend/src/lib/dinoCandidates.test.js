@@ -328,3 +328,57 @@ test("foreign landmark hotels and buildings are candidates in Dubai and Paris", 
   });
   expect(paris.candidates.map((c) => c.name)).toContain("Torre Eiffel");
 });
+
+test("Rome centre 5 and 30 km: split queries keep Altare della Patria candidate", async () => {
+  const rome = { lat: 41.9, lng: 12.5 };
+  for (const radiusKm of [5, 30]) {
+    const calls = [];
+    global.fetch = jest.fn(async (url, options = {}) => {
+      const href = String(url);
+      calls.push(href);
+      if (href.includes("query.wikidata.org")) {
+        const query = decodeURIComponent(href);
+        const isMuseum = query.includes("wd:Q33506");
+        return { ok: true, status: 200, json: async () => wikidataPayload(isMuseum ? [
+          // No label in SPARQL rows: labels are fetched in batches so the
+          // dense-city query stays fast enough to finish.
+          { place: { value: "http://www.wikidata.org/entity/Q506234" },
+            coord: { value: "Point(12.4823 41.8955)" },
+            image: { value: "http://commons.wikimedia.org/wiki/Special:FilePath/Altare_della_Patria.jpg" },
+            commons: { value: "Vittoriano (Rome)" }, sitelinks: { value: "43" },
+            type: { value: "http://www.wikidata.org/entity/Q33506" } },
+        ] : []) };
+      }
+      if (href.includes("wbgetentities")) {
+        return { ok: true, status: 200, json: async () => ({ entities: {
+          Q506234: { labels: { it: { value: "Altare della Patria" }, en: { value: "Altare della Patria" } },
+            aliases: { it: [{ value: "Vittoriano" }] } },
+        } }) };
+      }
+      return { ok: true, status: 200, json: async () => ({ query: { pages: {} }, entities: {} }) };
+    });
+    const set = await findDinoCandidateSet({ center: rome, radiusKm, locale: "it" });
+    expect(set.candidates.map((c) => c.name)).toContain("Altare della Patria");
+    expect(set.candidates.find((c) => c.name === "Altare della Patria"))
+      .toMatchObject({ sourceRef: "Q506234", hasReferences: true, requiresManualConfirmation: true });
+    // Split by kind instead of one all-types query that timed out in Rome.
+    expect(calls.filter((url) => url.includes("query.wikidata.org")).length).toBeGreaterThan(5);
+    expect(calls.some((url) => decodeURIComponent(url).includes("wikibase:language"))).toBe(false);
+    if (radiusKm > 15) {
+      // No huge Overpass sweep around a capital at 30 km.
+      expect(calls.some((url) => url.includes("overpass"))).toBe(false);
+    }
+  }
+});
+
+test("Altare della Patria and Vittoriano variants merge into one candidate", () => {
+  const base = { lat: 41.8955, lng: 12.4823, distanceKm: 1.4, sitelinks: 43,
+    kind: "museum", categories: ["museum", "cultural"], commonsCategory: "Vittoriano (Rome)",
+    references: [{ url: "https://example.test/a.jpg", title: "a.jpg" }], sources: ["Wikidata"] };
+  const merged = mergeCandidates([[
+    { ...base, id: "Q506234", sourceRef: "Q506234", name: "Altare della Patria" },
+    { ...base, id: "osm-way-1", sourceRef: "osm-way-1", name: "Vittoriano", sources: ["OpenStreetMap"] },
+  ]]);
+  expect(merged).toHaveLength(1);
+  expect(merged[0].aliasNames).toContain("Vittoriano");
+});

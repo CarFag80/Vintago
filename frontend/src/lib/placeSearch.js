@@ -35,7 +35,45 @@ const LOCALITY_TYPES = new Set([
   "city", "town", "village", "hamlet", "locality", "suburb", "district",
   "municipality", "borough", "quarter", "neighbourhood", "isolated_dwelling",
   "county", "state", "province", "region", "country", "island", "archipelago",
+  "administrative",
 ]);
+
+// Well-known city names differ by language. Searching only the typed form
+// made "Roma" unreliable in some sources and "Rome" point first to small
+// US towns; search the equivalent forms too and rank them as the same city.
+const CITY_ALIAS_GROUPS = [
+  ["roma", "rome"],
+  ["milano", "milan"],
+  ["firenze", "florence"],
+  ["venezia", "venice"],
+  ["londra", "london"],
+  ["parigi", "paris"],
+  ["napoli", "naples"],
+  ["torino", "turin"],
+  ["genova", "genoa"],
+  ["vienna", "wien"],
+  ["praga", "prague", "praha"],
+  ["varsavia", "warsaw", "warszawa"],
+  ["lisbona", "lisbon", "lisboa"],
+  ["atene", "athens", "athina"],
+  ["mosca", "moscow", "moskva"],
+  ["pechino", "beijing"],
+  ["tokio", "tokyo"],
+  ["dubai", "دبي"],
+];
+const CITY_ALIASES = new Map(
+  CITY_ALIAS_GROUPS.flatMap((group) => group.map((name) => [name, group]))
+);
+
+export function placeSearchQueries(query) {
+  const trimmed = clean(query);
+  const aliases = CITY_ALIASES.get(normalizePlaceText(trimmed)) || [];
+  return [...new Set([trimmed, ...aliases].filter(Boolean))];
+}
+
+function aliasNamesFor(value) {
+  return CITY_ALIASES.get(normalizePlaceText(value)) || [];
+}
 const STREET_TYPES = new Set([
   "street", "house", "residential", "primary", "secondary", "tertiary",
   "unclassified", "living_street", "pedestrian", "path", "footway", "road",
@@ -53,11 +91,11 @@ function kindFromType(type, osmKey) {
   const value = clean(type).toLowerCase();
   if (LOCALITY_TYPES.has(value)) return "locality";
   if (STREET_TYPES.has(value) || osmKey === "highway") return "street";
-  if (osmKey === "place") return "locality";
+  if (osmKey === "place" || osmKey === "boundary") return "locality";
   return "place";
 }
 
-export function rankPlaceResults(results, query) {
+export function rankPlaceResults(results, query, locale = "it") {
   const q = normalizePlaceText(query);
   const tokens = q.split(" ").filter(Boolean);
   // A number alone is not an address ("Studio 54", "Route 66" as a place
@@ -69,7 +107,9 @@ export function rankPlaceResults(results, query) {
     const detail = normalizePlaceText(result.detail);
     const locality = normalizePlaceText(result.locality);
     let value = -index; // keep source order as a gentle tie-breaker
-    if (name === q) value += 1000;
+    const aliases = aliasNamesFor(q);
+    if (aliases.length && aliases.includes(name)) value += 1000;
+    else if (name === q) value += 1000;
     else if (name.startsWith(q)) value += 500;
     else if (q && name.includes(q)) value += 250;
     // Every extra query word found in the context helps, e.g.
@@ -78,6 +118,13 @@ export function rankPlaceResults(results, query) {
       if (name.split(" ").includes(token)) value += 40;
       if (detail.split(" ").includes(token) || locality.split(" ").includes(token)) value += 35;
     });
+    // For an Italian user, Roma/Milano/Firenze in Italia must beat the
+    // many same-named towns abroad; likewise the canonical capital for
+    // Londra/Parigi. Detail carries the country from both sources.
+    if (aliases.length && result.kind === "locality") {
+      if (/(^| )italia($| )/.test(detail) || /(^| )italy($| )/.test(detail)) value += locale === "it" ? 450 : 150;
+      if (/(regno unito|united kingdom|francia|france|emirati arabi uniti|united arab emirates)/.test(detail)) value += 300;
+    }
     if (streetQuery) {
       if (result.kind === "street") value += 300;
       if (result.kind === "locality") value += 40;
@@ -97,16 +144,41 @@ export function rankPlaceResults(results, query) {
 }
 
 function dedupeResults(results) {
-  const seen = new Set();
-  return results.filter((result) => {
-    const key = `${normalizePlaceText(result.name)}|${normalizePlaceText(result.detail)}|${result.lat.toFixed(3)}|${result.lng.toFixed(3)}`;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
+  const kept = [];
+  results.forEach((result) => {
+    const name = normalizePlaceText(result.name);
+    const aliases = aliasNamesFor(name);
+    const duplicate = kept.some((item) => {
+      const itemName = normalizePlaceText(item.name);
+      const tolerance = aliases.length && item.kind === "locality" && result.kind === "locality" ? 0.25 : 0.03;
+      const samePlace =
+        Math.abs(item.lat - result.lat) < tolerance && Math.abs(item.lng - result.lng) < tolerance;
+      return samePlace && (itemName === name || (aliases.length && aliases.includes(itemName)));
+    });
+    if (!duplicate) {
+      kept.push(result);
+      return;
+    }
+    // Keep the richer context (region + country) when sources duplicate
+    // the same city, e.g. Photon "Roma · Italia" vs Nominatim
+    // "Roma · Lazio, Italia".
+    const existing = kept.find((item) => {
+      const tolerance = aliases.length && item.kind === "locality" && result.kind === "locality" ? 0.25 : 0.03;
+      return Math.abs(item.lat - result.lat) < tolerance && Math.abs(item.lng - result.lng) < tolerance;
+    });
+    if (existing) {
+      const detailScore = (detail) => {
+        const parts = detail.split(",").filter(Boolean).length;
+        return (parts >= 2 ? 100 : 0) - Math.abs(parts - 2) * 20 - detail.length / 100;
+      };
+      if (detailScore(result.detail) > detailScore(existing.detail)) existing.detail = result.detail;
+    }
+    if (existing && result.kind === "locality") existing.kind = "locality";
   });
+  return kept;
 }
 
-export function parsePlaceResults(payload, query = "") {
+export function parsePlaceResults(payload, query = "", locale = "it") {
   const features = payload?.features || [];
   const results = features
     .map((f) => {
@@ -131,10 +203,10 @@ export function parsePlaceResults(payload, query = "") {
       return { name, detail, locality: locality || name, lat, lng, kind };
     })
     .filter(Boolean);
-  return rankPlaceResults(dedupeResults(results), query);
+  return rankPlaceResults(dedupeResults(results), query, locale);
 }
 
-export function parseFallbackPlaceResults(payload, query = "") {
+export function parseFallbackPlaceResults(payload, query = "", locale = "it") {
   if (!Array.isArray(payload)) return [];
   const results = payload
     .map((item) => {
@@ -162,30 +234,34 @@ export function parseFallbackPlaceResults(payload, query = "") {
       return { name, detail, locality: locality || name, lat, lng, kind };
     })
     .filter(Boolean);
-  return rankPlaceResults(dedupeResults(results), query);
+  return rankPlaceResults(dedupeResults(results), query, locale);
 }
 
 export async function searchPlaces(query, locale, fetchImpl = fetch) {
   const trimmed = (query || "").trim();
   if (trimmed.length < 2) return [];
-  // Ask both public map searches with only the typed text, then merge and
-  // rank: one source may return only streets for a village query while the
-  // other returns the village itself.
-  const attempts = await Promise.allSettled([
-    fetchImpl(buildPlaceSearchUrl(trimmed, locale)).then(async (response) => {
-      if (!response.ok) throw new Error(`Place search failed (${response.status})`);
-      return parsePlaceResults(await response.json(), trimmed);
-    }),
-    fetchImpl(buildFallbackPlaceSearchUrl(trimmed, locale)).then(async (response) => {
-      if (!response.ok) throw new Error(`Place search failed (${response.status})`);
-      return parseFallbackPlaceResults(await response.json(), trimmed);
-    }),
-  ]);
+  // Ask both public map searches with only the typed text (plus the
+  // equivalent city name in another language, e.g. Roma/Rome), then
+  // merge and rank: one source may return only streets or foreign
+  // same-named towns while the other returns the city itself.
+  const queries = placeSearchQueries(trimmed);
+  const attempts = await Promise.allSettled(
+    queries.flatMap((variant) => [
+      fetchImpl(buildPlaceSearchUrl(variant, locale)).then(async (response) => {
+        if (!response.ok) throw new Error(`Place search failed (${response.status})`);
+        return parsePlaceResults(await response.json(), trimmed, locale);
+      }),
+      fetchImpl(buildFallbackPlaceSearchUrl(variant, locale)).then(async (response) => {
+        if (!response.ok) throw new Error(`Place search failed (${response.status})`);
+        return parseFallbackPlaceResults(await response.json(), trimmed, locale);
+      }),
+    ])
+  );
   const merged = attempts.flatMap((attempt) =>
     attempt.status === "fulfilled" ? attempt.value : []
   );
   if (!merged.length && attempts.every((attempt) => attempt.status === "rejected")) {
     throw attempts[0].reason;
   }
-  return rankPlaceResults(dedupeResults(merged), trimmed).slice(0, 10);
+  return rankPlaceResults(dedupeResults(merged), trimmed, locale).slice(0, 10);
 }

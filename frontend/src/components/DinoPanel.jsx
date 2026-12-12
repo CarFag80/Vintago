@@ -78,6 +78,18 @@ export default function DinoPanel({ photo, allPhotos = [], buttonLabel = null, s
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
+  const chooseArea = (area) => {
+    setSelectedArea(area);
+    // Sensible starting point for a city/area: famous central places
+    // are usually within a few kilometres of the centre. The user can
+    // widen it before recognising; widening is offered again on no match.
+    setRadiusKm(5);
+    setResults([]);
+    setNearbyProposals([]);
+    setError(null);
+    setSelectedId(null);
+  };
+
   const runPlaceSearch = async (event) => {
     event.preventDefault();
     setSearchStatus("searching");
@@ -111,6 +123,11 @@ export default function DinoPanel({ photo, allPhotos = [], buttonLabel = null, s
     try {
       const genericFallback = photo.placeMunicipality ? {
         name: genericNatureLabel(placeType === "beach" ? "beach" : "place", photo.placeMunicipality),
+        lat: center.lat, lng: center.lng,
+      } : selectedArea ? {
+        // Even if every candidate source fails, the area the user chose
+        // stays selectable by name: never a dead end.
+        name: selectedArea.name,
         lat: center.lat, lng: center.lng,
       } : null;
       const candidateSet = await findDinoCandidateSet({
@@ -332,7 +349,7 @@ export default function DinoPanel({ photo, allPhotos = [], buttonLabel = null, s
         {proposedArea?.center && !selectedArea && (
           <button
             type="button"
-            onClick={() => setSelectedArea({ name: proposedArea.name || t("dino.photo_area"), center: proposedArea.center })}
+            onClick={() => chooseArea({ name: proposedArea.name || t("dino.photo_area"), center: proposedArea.center })}
             className="mt-2 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full border border-vintago-moss bg-white px-5 py-3 font-medium text-vintago-ink"
           >
             <MapPin size={18} className="text-vintago-moss" />
@@ -375,7 +392,7 @@ export default function DinoPanel({ photo, allPhotos = [], buttonLabel = null, s
                   key={`${place.lat}-${place.lng}-${index}`}
                   type="button"
                   onClick={() => {
-                    setSelectedArea({ name: place.name, center: roundSearchCenter(place) });
+                    chooseArea({ name: place.name, center: roundSearchCenter(place) });
                     setQuery(place.name);
                     setPlaceResults([]);
                   }}
@@ -416,26 +433,40 @@ export default function DinoPanel({ photo, allPhotos = [], buttonLabel = null, s
           </select></label>
         {placeType === "beach" && <p className="mt-2 text-sm text-vintago-ink-soft">{t("trips.limitation_natural")}</p>}
       </details>}
-      {selectedArea && <div className="mt-3 flex flex-wrap items-center gap-2" role="radiogroup" aria-label={t("dino.radius")}>
-        <span className="text-sm text-vintago-ink-soft">{t("dino.radius")}</span>
-        {DINO_RADIUS_OPTIONS_KM.map((radius) => (
-          <button
-            key={radius}
-            type="button"
-            role="radio"
-            aria-checked={radiusKm === radius}
-            disabled={!selectedArea}
-            onClick={() => setRadiusKm(radius)}
-            className={`min-h-[44px] rounded-full px-4 py-2 text-sm font-medium ${
-              radiusKm === radius
-                ? "bg-vintago-moss text-white"
-                : "border border-vintago-border bg-white text-vintago-ink-soft"
-            } disabled:opacity-40`}
+      {selectedArea && (
+        <div className="mt-4">
+          <p className="text-base font-semibold text-vintago-ink">
+            {t("dino.radius_from_center", selectedArea.name)}
+          </p>
+          <div
+            className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4"
+            role="radiogroup"
+            aria-label={t("dino.radius_from_center", selectedArea.name)}
           >
-            {radius} km
-          </button>
-        ))}
-      </div>}
+            {DINO_RADIUS_OPTIONS_KM.map((radius) => (
+              <button
+                key={radius}
+                type="button"
+                role="radio"
+                aria-checked={radiusKm === radius}
+                onClick={() => setRadiusKm(radius)}
+                className={`min-h-[52px] rounded-full px-4 py-3 text-base font-medium ${
+                  radiusKm === radius
+                    ? "bg-vintago-moss text-white"
+                    : "border border-vintago-border bg-white text-vintago-ink-soft"
+                }`}
+              >
+                {radius} km
+              </button>
+            ))}
+          </div>
+          {radiusKm && (
+            <p className="mt-2 text-sm text-vintago-ink-soft">
+              {t("dino.radius_explain", radiusKm, selectedArea.name)}
+            </p>
+          )}
+        </div>
+      )}
 
       {selectedArea && radiusKm && <button
         type="button"

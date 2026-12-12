@@ -81,6 +81,15 @@ h6 {
 .text-vintago-ink-soft {
     color: var(--vintago-ink-soft);
 }
+.bg-vintago-ink {
+    background-color: var(--vintago-ink);
+}
+.bg-vintago-ink-soft {
+    background-color: var(--vintago-ink-soft);
+}
+.bg-vintago-border {
+    background-color: var(--vintago-border);
+}
 .bg-vintago-sand {
     background-color: var(--vintago-sand);
 }
@@ -105,6 +114,9 @@ h6 {
 .text-vintago-terracotta {
     color: var(--vintago-terracotta);
 }
+.text-vintago-terracotta-light {
+    color: var(--vintago-terracotta-light);
+}
 .text-vintago-moss {
     color: var(--vintago-moss);
 }
@@ -113,6 +125,15 @@ h6 {
 }
 .border-vintago-terracotta {
     border-color: var(--vintago-terracotta);
+}
+.border-vintago-ink {
+    border-color: var(--vintago-ink);
+}
+.border-vintago-moss {
+    border-color: var(--vintago-moss);
+}
+.border-vintago-surface {
+    border-color: var(--vintago-surface);
 }
 
 /* Leaflet popup override to align with M3 surface cards */

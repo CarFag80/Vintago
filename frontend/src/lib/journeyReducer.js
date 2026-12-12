@@ -27,6 +27,14 @@ export function mergePhoto(existing, incoming) {
   return {
     ...existing,
     ...incoming,
+    // A stripped copy must not erase facts read from an earlier original.
+    dateTaken: incoming.dateTaken || existing.dateTaken || null,
+    dayKey: incoming.dateTaken ? incoming.dayKey : existing.dayKey || incoming.dayKey || "unknown",
+    cameraModel: incoming.cameraModel || existing.cameraModel || null,
+    placeName: existing.placeName || incoming.placeName,
+    placeLocality: existing.placeLocality || incoming.placeLocality,
+    placeMunicipality: existing.placeMunicipality || incoming.placeMunicipality,
+    placeNameVersion: existing.placeNameVersion || incoming.placeNameVersion,
     previewUrl: keepPreview ? existing.previewUrl : incoming.previewUrl,
     previewStatus: keepPreview ? existing.previewStatus : incoming.previewStatus,
     previewError: keepPreview ? existing.previewError || null : incoming.previewError || null,
@@ -195,8 +203,9 @@ export function journeyReducer(state, action) {
         (stop) =>
           (incoming.sourceRef && stop.sourceRef === incoming.sourceRef) ||
           (stop.name?.trim().toLowerCase() === incoming.name?.trim().toLowerCase() &&
-            Math.abs((stop.lat || 0) - incoming.lat) < 0.002 &&
-            Math.abs((stop.lng || 0) - incoming.lng) < 0.002)
+            Number.isFinite(stop.lat) && Number.isFinite(stop.lng) &&
+            Math.abs(stop.lat - incoming.lat) < 0.002 &&
+            Math.abs(((stop.lng - incoming.lng + 540) % 360) - 180) < 0.002)
       );
       const stop = existing
         ? {

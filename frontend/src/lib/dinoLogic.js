@@ -489,7 +489,13 @@ export function resolveDinoSearchContext({
   let source = "none";
   let scope = normalizeSearchScope(null, area);
 
-  if (photo?.gps && roundSearchCenter(photo.gps)) {
+  // An area explicitly chosen by the user always wins over photo GPS or
+  // trip context: that choice is how a wrong/generic position is corrected.
+  if (area?.center && roundSearchCenter(area.center)) {
+    center = roundSearchCenter(area.center);
+    source = "area";
+    scope = scope || "city";
+  } else if (photo?.gps && roundSearchCenter(photo.gps)) {
     center = roundSearchCenter(photo.gps);
     source = "photo_gps";
     scope = scope || "nearby";

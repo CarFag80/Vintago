@@ -10,7 +10,7 @@ import { searchPlaces } from "@/lib/placeSearch";
 import PhotoPreview from "@/components/PhotoPreview";
 
 export default function ManualStopForm({ pendingLatLng, onClose, editingStop = null }) {
-  const { state, dispatch } = useJourney();
+  const { state, dispatch, activeTrip } = useJourney();
   const { t, locale } = useI18n();
   const [name, setName] = useState("");
   const [date, setDate] = useState("");
@@ -23,6 +23,7 @@ export default function ManualStopForm({ pendingLatLng, onClose, editingStop = n
 
   const runPlaceSearch = async () => {
     setPlaceStatus("searching");
+    setPlaceResults([]);
     try {
       const found = await searchPlaces(placeQuery, locale);
       setPlaceResults(found);
@@ -48,12 +49,14 @@ export default function ManualStopForm({ pendingLatLng, onClose, editingStop = n
 
   // Suggest photos from the same date as the stop
   const photoCandidates = useMemo(() => {
-    if (!date) return state.photos;
+    const tripIds = new Set(activeTrip?.photoIds || []);
+    const pool = activeTrip ? state.photos.filter((p) => tripIds.has(p.id)) : [];
+    if (!date) return pool;
     return [
-      ...state.photos.filter((p) => p.dayKey === date),
-      ...state.photos.filter((p) => p.dayKey !== date),
+      ...pool.filter((p) => p.dayKey === date),
+      ...pool.filter((p) => p.dayKey !== date),
     ];
-  }, [state.photos, date]);
+  }, [state.photos, date, activeTrip]);
 
   const togglePhoto = (id) => {
     setSelectedPhotoIds((prev) =>
@@ -70,7 +73,7 @@ export default function ManualStopForm({ pendingLatLng, onClose, editingStop = n
       toast.error(t("stop_form.err_name"));
       return;
     }
-    if (!Number.isFinite(parsedLat) || !Number.isFinite(parsedLng)) {
+    if (!Number.isFinite(parsedLat) || !Number.isFinite(parsedLng) || Math.abs(parsedLat) > 90 || Math.abs(parsedLng) > 180) {
       toast.error(t("stop_form.err_coords"));
       return;
     }
@@ -252,7 +255,7 @@ export default function ManualStopForm({ pendingLatLng, onClose, editingStop = n
           </details>
         </div>
 
-        {state.photos.length > 0 && (
+        {photoCandidates.length > 0 && (
           <div>
             <Label className="text-sm font-medium text-vintago-ink-soft mb-2 block">
               {t("stop_form.link_photos", selectedPhotoIds.length)}
@@ -308,7 +311,7 @@ export default function ManualStopForm({ pendingLatLng, onClose, editingStop = n
         )}
         <button
           type="submit"
-          disabled={!name.trim() || !Number.isFinite(parseFloat(lat)) || !Number.isFinite(parseFloat(lng))}
+          disabled={!name.trim() || !Number.isFinite(parseFloat(lat)) || !Number.isFinite(parseFloat(lng)) || Math.abs(parseFloat(lat)) > 90 || Math.abs(parseFloat(lng)) > 180}
           data-testid="stop-form-submit"
           className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full bg-vintago-terracotta hover:bg-vintago-terracotta-light text-white px-6 py-3 font-medium shadow-sm hover:shadow-md transition-all disabled:opacity-50"
         >

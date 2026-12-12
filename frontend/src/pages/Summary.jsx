@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { BarChart3 } from "lucide-react";
+import { BarChart3, MapPin } from "lucide-react";
 import EmptyState from "@/components/EmptyState";
 import SummaryStats from "@/components/SummaryStats";
 import JourneyMap from "@/components/JourneyMap";
@@ -30,11 +30,11 @@ export default function Summary() {
     const withGps = tripPhotos.filter((p) => p.gps || (p.linkedStopIds || []).length > 0).length;
     return {
       days: dayKeys.size,
-      stops: tripStops.length,
+      stops: Math.max(tripStops.length, (activeTrip?.visits || []).filter((visit) => visit.name || visit.confirmed).length),
       photos: tripPhotos.length,
       withGps,
     };
-  }, [tripPhotos, tripStops]);
+  }, [tripPhotos, tripStops, activeTrip]);
 
   const dateRange = useMemo(() => {
     const dates = tripPhotos
@@ -49,6 +49,13 @@ export default function Summary() {
     };
   }, [tripPhotos]);
 
+  if (!activeTrip && state.photos.length > 0) {
+    return (
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12 pb-28 lg:pb-12">
+        <EmptyState icon={MapPin} title={t("trips.no_trip_title")} description={t("trips.no_trip_body")} actionLabel={t("trips.check_photos")} actionTo="/photos" testId="no-trip-empty" />
+      </div>
+    );
+  }
   if (state.photos.length === 0 && state.stops.length === 0) {
     return (
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12" data-testid="summary-page">

@@ -3,9 +3,9 @@
 // for the photos in another screen.
 export function summarizeUpload(photos = [], { existingCount = 0, updatedCount = 0 } = {}) {
   const added = photos.length;
-  const withPlace = photos.filter((p) => p.gps || (p.linkedStopIds || []).length).length;
+  const withPlace = photos.filter((p) => (p.gps && Number.isFinite(p.gps.lat) && Number.isFinite(p.gps.lng) && Math.abs(p.gps.lat) <= 90 && Math.abs(p.gps.lng) <= 180) || (p.linkedStopIds || []).length).length;
   const withoutPlace = added - withPlace;
-  const withoutDate = photos.filter((p) => !p.dateTaken && !p.dayKey).length;
+  const withoutDate = photos.filter((p) => !p.dateTaken || !p.dayKey || p.dayKey === "unknown").length;
   const isNewTrip = existingCount === 0 && added > 0;
 
   let primary = { key: "view_trip", to: "/photos" };

@@ -6,13 +6,13 @@ export function activeTripPhotoIds(activeTrip) {
 }
 
 export function photosForActiveTrip(photos = [], activeTrip) {
-  if (!activeTrip) return photos;
+  if (!activeTrip) return [];
   const ids = activeTripPhotoIds(activeTrip);
   return photos.filter((photo) => ids.has(photo.id));
 }
 
 export function stopsForActiveTrip(stops = [], photos = [], activeTrip) {
-  if (!activeTrip) return stops;
+  if (!activeTrip) return [];
   const ids = activeTripPhotoIds(activeTrip);
   const linkedStopIds = new Set(
     photos
@@ -27,7 +27,8 @@ export function stopsForActiveTrip(stops = [], photos = [], activeTrip) {
 }
 
 function validPoint(point) {
-  return Number.isFinite(point?.lat) && Number.isFinite(point?.lng);
+  return Number.isFinite(point?.lat) && Number.isFinite(point?.lng) &&
+    Math.abs(point.lat) <= 90 && Math.abs(point.lng) <= 180;
 }
 
 // Unique visible points for framing: one pin per place, route points

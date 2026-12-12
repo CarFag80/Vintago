@@ -17,7 +17,7 @@ export default function Home() {
   const question = aggregation.questions[0];
 
   return (
-    <div data-testid="home-page" className="mx-auto w-full max-w-6xl px-4 pb-24 pt-8 sm:px-6 md:pb-12 lg:px-8 lg:pt-10">
+    <div data-testid="home-page" className="mx-auto w-full max-w-7xl px-4 pb-28 pt-8 sm:px-6 lg:pb-12 lg:px-8 lg:pt-10">
       <h1 className="text-3xl font-medium tracking-tight text-vintago-ink sm:text-5xl" style={{ fontFamily: "Outfit, sans-serif" }}>
         {hasData && !adding ? t("trips.your_trips") : t("home.title")}
       </h1>
@@ -27,7 +27,7 @@ export default function Home() {
           <a href="#upload" className="mt-6 inline-flex min-h-[52px] items-center gap-2 rounded-full bg-vintago-terracotta px-6 py-3 font-medium text-white shadow-sm transition-colors hover:bg-vintago-terracotta-light">
             {t("home.cta_add")} <ArrowRight size={18} aria-hidden="true" />
           </a>
-          <div className="mt-8 grid gap-3 sm:grid-cols-3">
+          <div className="mt-8 grid gap-3 md:grid-cols-3">
             {[
               [CalendarRange, t("home.benefit_trips_title"), t("home.benefit_trips_body")],
               [MapIcon, t("home.benefit_map_title"), t("home.benefit_map_body")],
@@ -54,7 +54,7 @@ export default function Home() {
       )}
 
       {hasData && !adding && (
-        <section className="mt-6 grid gap-3 lg:grid-cols-2">
+        <section className="mt-6 grid gap-3 xl:grid-cols-2">
           {aggregation.trips.map((trip) => {
             const active = activeTrip?.key === trip.key;
             return (

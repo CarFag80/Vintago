@@ -12,7 +12,7 @@ import L from "leaflet";
 import { MapPin } from "lucide-react";
 import { useJourney } from "@/context/JourneyContext";
 import { useI18n } from "@/i18n/I18nContext";
-import { formatShortDate, formatCoords, uid } from "@/lib/format";
+import { formatShortDate, uid } from "@/lib/format";
 import { stopFromPhoto } from "@/lib/journeyReducer";
 import { toast } from "sonner";
 import PhotoPreview from "@/components/PhotoPreview";
@@ -107,18 +107,15 @@ export default function JourneyMap({ onMapClick, drawRoute = false, selectedStop
             icon={p.status === "confirmed" ? ICONS.confirmed : ICONS.unconfirmed}
           >
             <Popup>
-              <div className="p-3 w-[220px]">
+              <div className="w-[min(220px,calc(100vw-4rem))] p-3">
                 <div className="aspect-video w-full overflow-hidden rounded-xl mb-3 bg-vintago-surface-container">
                   <PhotoPreview photo={p} />
                 </div>
-                <div className="text-sm font-medium text-vintago-ink truncate" title={p.fileName}>
+                <div className="break-words text-sm font-medium text-vintago-ink" title={p.fileName}>
                   {p.fileName}
                 </div>
                 <div className="text-xs text-vintago-ink-soft mt-1">
                   {formatShortDate(p.dateTaken)}
-                </div>
-                <div className="text-[11px] text-vintago-ink-soft font-mono mt-1">
-                  {formatCoords(p.gps.lat, p.gps.lng)}
                 </div>
                 <div
                   className={`mt-2 inline-flex items-center gap-1 text-[11px] font-medium rounded-full px-2 py-0.5 ${
@@ -166,7 +163,7 @@ export default function JourneyMap({ onMapClick, drawRoute = false, selectedStop
             icon={ICONS.stop}
           >
             <Popup>
-              <div className="p-3 w-[240px]">
+              <div className="w-[min(240px,calc(100vw-4rem))] p-3">
                 <div className="text-xs uppercase tracking-[0.18em] text-vintago-terracotta font-semibold mb-1">
                   {t("map.popup_stop")} · {s.source === "manual" ? t("map.popup_manual") : t("map.popup_exif")}
                 </div>
@@ -177,7 +174,7 @@ export default function JourneyMap({ onMapClick, drawRoute = false, selectedStop
                   {s.name}
                 </div>
                 <div className="text-xs text-vintago-ink-soft mt-1">
-                  {formatShortDate(s.date, locale)} · {formatCoords(s.lat, s.lng)}
+                  {formatShortDate(s.date, locale)}
                 </div>
                 <div className="text-xs text-vintago-ink-soft mt-2 flex items-center gap-1">
                   <MapPin size={12} /> {t("map.popup_linked_photos", s.photoIds?.length || 0)}

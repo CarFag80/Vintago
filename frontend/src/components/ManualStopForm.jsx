@@ -109,10 +109,10 @@ export default function ManualStopForm({ pendingLatLng, onClose, editingStop = n
     <form
       onSubmit={handleSubmit}
       data-testid="manual-stop-form"
-      className="bg-vintago-surface rounded-3xl border border-vintago-border/60 shadow-xl p-6 sm:p-7"
+      className="min-w-0 bg-vintago-surface rounded-3xl border border-vintago-border/60 shadow-xl p-5 sm:p-6"
     >
-      <div className="flex items-center justify-between mb-5">
-        <div>
+      <div className="mb-5 flex items-start justify-between gap-3">
+        <div className="min-w-0">
           <div className="text-xs uppercase tracking-[0.18em] text-vintago-terracotta font-semibold">
             {editingStop ? t("stop_form.edit_eyebrow") : t("stop_form.new_eyebrow")}
           </div>
@@ -141,14 +141,14 @@ export default function ManualStopForm({ pendingLatLng, onClose, editingStop = n
           <Label htmlFor="stop-place-search" className="text-sm font-medium text-vintago-ink-soft mb-1.5 block">
             {t("assign.search_label")}
           </Label>
-          <div className="flex flex-col gap-2 sm:flex-row">
+          <div className="flex flex-col gap-2 min-[560px]:flex-row">
             <Input
               id="stop-place-search"
               data-testid="stop-place-search-input"
               value={placeQuery}
               onChange={(e) => setPlaceQuery(e.target.value)}
               placeholder={t("assign.search_placeholder")}
-              className="min-h-[44px] flex-1 bg-vintago-surface-container border-transparent focus-visible:ring-vintago-terracotta rounded-xl px-4 py-3 h-auto text-base"
+              className="min-h-[44px] min-w-0 flex-1 bg-vintago-surface-container border-transparent focus-visible:ring-vintago-terracotta rounded-xl px-4 py-3 h-auto text-base"
             />
             <button
               type="button"
@@ -202,11 +202,11 @@ export default function ManualStopForm({ pendingLatLng, onClose, editingStop = n
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder={t("stop_form.name_placeholder")}
-            className="bg-vintago-surface-container border-transparent focus-visible:ring-vintago-terracotta rounded-xl px-4 py-3 h-auto"
+            className="min-h-[48px] w-full min-w-0 bg-vintago-surface-container border-transparent focus-visible:ring-vintago-terracotta rounded-xl px-4 py-3 h-auto text-base"
           />
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div>
+        <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
+          <div className="min-[420px]:col-span-2">
             <Label htmlFor="stop-date" className="text-sm font-medium text-vintago-ink-soft mb-1.5 block">
               {t("stop_form.date_label")}
             </Label>
@@ -216,9 +216,12 @@ export default function ManualStopForm({ pendingLatLng, onClose, editingStop = n
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="bg-vintago-surface-container border-transparent focus-visible:ring-vintago-terracotta rounded-xl px-4 py-3 h-auto"
+              className="min-h-[48px] w-full min-w-0 bg-vintago-surface-container border-transparent focus-visible:ring-vintago-terracotta rounded-xl px-4 py-3 h-auto text-base"
             />
           </div>
+          <details className="min-[420px]:col-span-2">
+            <summary className="flex min-h-[44px] cursor-pointer items-center text-sm font-medium text-vintago-ink-soft">{t("common.details")}</summary>
+            <div className="grid grid-cols-1 gap-3 pt-2 min-[420px]:grid-cols-2">
           <div>
             <Label htmlFor="stop-lat" className="text-sm font-medium text-vintago-ink-soft mb-1.5 block">
               {t("stop_form.lat_label")}
@@ -229,7 +232,7 @@ export default function ManualStopForm({ pendingLatLng, onClose, editingStop = n
               value={lat}
               onChange={(e) => setLat(e.target.value)}
               placeholder="38.7223"
-              className="bg-vintago-surface-container border-transparent focus-visible:ring-vintago-terracotta rounded-xl px-4 py-3 h-auto font-mono text-sm"
+              className="min-h-[48px] w-full min-w-0 bg-vintago-surface-container border-transparent focus-visible:ring-vintago-terracotta rounded-xl px-3 py-3 h-auto font-mono text-base"
             />
           </div>
           <div>
@@ -242,9 +245,11 @@ export default function ManualStopForm({ pendingLatLng, onClose, editingStop = n
               value={lng}
               onChange={(e) => setLng(e.target.value)}
               placeholder="-9.1393"
-              className="bg-vintago-surface-container border-transparent focus-visible:ring-vintago-terracotta rounded-xl px-4 py-3 h-auto font-mono text-sm"
+              className="min-h-[48px] w-full min-w-0 bg-vintago-surface-container border-transparent focus-visible:ring-vintago-terracotta rounded-xl px-3 py-3 h-auto font-mono text-base"
             />
           </div>
+            </div>
+          </details>
         </div>
 
         {state.photos.length > 0 && (
@@ -253,7 +258,7 @@ export default function ManualStopForm({ pendingLatLng, onClose, editingStop = n
               {t("stop_form.link_photos", selectedPhotoIds.length)}
             </Label>
             <div className="bg-vintago-surface-container rounded-2xl p-3 max-h-56 overflow-y-auto">
-              <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
+              <div className="grid grid-cols-3 gap-2 min-[420px]:grid-cols-4 xl:grid-cols-5">
                 {photoCandidates.slice(0, 60).map((p) => {
                   const selected = selectedPhotoIds.includes(p.id);
                   return (
@@ -290,7 +295,7 @@ export default function ManualStopForm({ pendingLatLng, onClose, editingStop = n
         )}
       </div>
 
-      <div className="flex flex-wrap items-center justify-end gap-3 mt-6">
+      <div className="mt-6 flex flex-col-reverse gap-3 min-[420px]:flex-row min-[420px]:flex-wrap min-[420px]:items-center min-[420px]:justify-end">
         {onClose && (
           <button
             type="button"

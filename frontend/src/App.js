@@ -1,5 +1,5 @@
 import "@/App.css";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { Toaster } from "sonner";
 import { JourneyProvider } from "@/context/JourneyContext";
 import { I18nProvider } from "@/i18n/I18nContext";
@@ -22,6 +22,7 @@ function App() {
             <Route path="/timeline" element={<Timeline />} />
             <Route path="/map" element={<MapPage />} />
             <Route path="/summary" element={<Summary />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </AppShell>
         <Toaster

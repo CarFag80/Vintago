@@ -56,7 +56,7 @@ export default function Summary() {
   }
 
   return (
-    <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8 pb-24 md:pb-12 space-y-6" data-testid="summary-page">
+    <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-28 lg:py-8 lg:pb-12 space-y-6" data-testid="summary-page">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <div className="text-xs uppercase tracking-[0.22em] text-vintago-terracotta font-semibold">
@@ -79,13 +79,13 @@ export default function Summary() {
 
       <TripBar /><SummaryStats {...stats} />
 
-      <div className="grid lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-8">
+      <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_24rem]">
+        <div className="min-w-0">
           <div className="bg-vintago-surface rounded-3xl border border-vintago-border/60 p-3 sm:p-4">
-            <JourneyMap drawRoute height="min(58vh, 520px)" />
+            <JourneyMap drawRoute height="clamp(20rem, 55vh, 34rem)" />
           </div>
         </div>
-        <div className="lg:col-span-4">
+        <div className="min-w-0">
           <h2
             className="text-xl font-medium text-vintago-ink mb-3"
             style={{ fontFamily: "Outfit, sans-serif", letterSpacing: "-0.02em" }}

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { MapPin, Plus, X } from "lucide-react";
+import { MapPin } from "lucide-react";
 import EmptyState from "@/components/EmptyState";
 import JourneyMap from "@/components/JourneyMap";
 import ManualStopForm from "@/components/ManualStopForm";
@@ -14,7 +14,6 @@ export default function MapPage() {
   const { t } = useI18n();
   const [pendingLatLng, setPendingLatLng] = useState(null);
   const [editingStop, setEditingStop] = useState(null);
-  const [drawerOpen, setDrawerOpen] = useState(false);
   const [showRoute, setShowRoute] = useState(true);
 
   const formOpen = Boolean(pendingLatLng) || Boolean(editingStop);
@@ -22,13 +21,11 @@ export default function MapPage() {
   const handleMapClick = (latlng) => {
     setEditingStop(null);
     setPendingLatLng(latlng);
-    setDrawerOpen(true);
   };
 
   const handleEdit = (stop) => {
     setPendingLatLng(null);
     setEditingStop(stop);
-    setDrawerOpen(true);
   };
 
   const closeForm = () => {
@@ -52,7 +49,7 @@ export default function MapPage() {
   }
 
   return (
-    <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8 pb-24 md:pb-12" data-testid="map-page">
+    <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8 pb-28 lg:pb-12" data-testid="map-page">
       <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
         <div>
           <div className="text-xs uppercase tracking-[0.22em] text-vintago-terracotta font-semibold">
@@ -68,38 +65,35 @@ export default function MapPage() {
             {t("map.subtitle")}
           </p>
         </div>
-        <button
-          onClick={() => setDrawerOpen((v) => !v)}
-          className="lg:hidden inline-flex min-h-[44px] items-center gap-2 rounded-full bg-vintago-terracotta hover:bg-vintago-terracotta-light text-white px-5 py-2.5 text-sm font-medium shadow-sm"
-          data-testid="toggle-stops-drawer"
-        >
-          <Plus size={16} />
-          {drawerOpen ? t("map.hide_stops") : t("map.toggle_stops")}
-        </button>
       </div>
 
-      <div className="grid lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-8 relative">
-          <TripBar /><JourneyMap onMapClick={handleMapClick} drawRoute={showRoute} height="min(68vh, 640px)" /><div className="mt-3 flex flex-wrap items-center justify-between gap-2"><p className="text-sm text-vintago-ink-soft">{t("trips.route_legend")}</p><button type="button" onClick={()=>setShowRoute((v)=>!v)} className="min-h-[44px] rounded-full border border-vintago-border px-4 py-2 text-sm font-medium">{showRoute ? t("trips.route_hide") : t("trips.route_show")}</button></div>
-          <div className="absolute top-4 left-4 right-4 lg:right-auto flex flex-wrap gap-2 z-[400] pointer-events-none">
-            <span className="pointer-events-auto inline-flex items-center gap-2 text-xs font-medium bg-vintago-sand/95 backdrop-blur rounded-full px-3 py-1.5 border border-vintago-border/60 shadow-sm">
-              <span className="vintago-marker-pin confirmed" style={{ width: 12, height: 12, borderWidth: 2 }} />
-              {t("map.legend_confirmed")}
+      <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_24rem]">
+        <div className="min-w-0">
+          <TripBar />
+          <div className="mb-3 flex flex-wrap items-center gap-2" aria-label={t("map.legend_confirmed")}>
+            <span className="inline-flex max-w-full items-center gap-2 rounded-full border border-vintago-border/60 bg-vintago-surface px-3 py-1.5 text-xs font-medium leading-tight">
+              <span className="vintago-marker-pin confirmed shrink-0" style={{ width: 12, height: 12, borderWidth: 2 }} />
+              <span className="min-w-0">{t("map.legend_confirmed")}</span>
             </span>
-            <span className="pointer-events-auto inline-flex items-center gap-2 text-xs font-medium bg-vintago-sand/95 backdrop-blur rounded-full px-3 py-1.5 border border-vintago-border/60 shadow-sm">
-              <span className="vintago-marker-pin unconfirmed" style={{ width: 12, height: 12, borderWidth: 2 }} />
-              {t("map.legend_unconfirmed")}
+            <span className="inline-flex max-w-full items-center gap-2 rounded-full border border-vintago-border/60 bg-vintago-surface px-3 py-1.5 text-xs font-medium leading-tight">
+              <span className="vintago-marker-pin unconfirmed shrink-0" style={{ width: 12, height: 12, borderWidth: 2 }} />
+              <span className="min-w-0">{t("map.legend_unconfirmed")}</span>
             </span>
-            <span className="pointer-events-auto inline-flex items-center gap-2 text-xs font-medium bg-vintago-sand/95 backdrop-blur rounded-full px-3 py-1.5 border border-vintago-border/60 shadow-sm">
-              <span className="vintago-marker-pin stop" style={{ width: 12, height: 12, borderWidth: 2 }} />
-              {t("map.legend_stop")}
+            <span className="inline-flex max-w-full items-center gap-2 rounded-full border border-vintago-border/60 bg-vintago-surface px-3 py-1.5 text-xs font-medium leading-tight">
+              <span className="vintago-marker-pin stop shrink-0" style={{ width: 12, height: 12, borderWidth: 2 }} />
+              <span className="min-w-0">{t("map.legend_stop")}</span>
             </span>
+          </div>
+          <JourneyMap onMapClick={handleMapClick} drawRoute={showRoute} height="clamp(22rem, 62vh, 42rem)" />
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <p className="min-w-0 flex-1 text-sm text-vintago-ink-soft">{t("trips.route_legend")}</p>
+            <button type="button" onClick={() => setShowRoute((v) => !v)} className="min-h-[44px] shrink-0 rounded-full border border-vintago-border px-4 py-2 text-sm font-medium">{showRoute ? t("trips.route_hide") : t("trips.route_show")}</button>
           </div>
           <ConfirmStopsList />
         </div>
 
         <aside
-          className="lg:col-span-4 block"
+          className="min-w-0"
           data-testid="stops-panel"
         >
           {formOpen ? (

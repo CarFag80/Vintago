@@ -18,7 +18,7 @@ test("parses Photon results into tappable places", () => {
     ],
   };
   expect(parsePlaceResults(payload)).toEqual([
-    { name: "Coltodino", detail: "Fara in Sabina, Italia", lat: 42.2, lng: 12.71 },
+    { name: "Coltodino", detail: "Fara in Sabina, Italia", locality: "Coltodino", lat: 42.2, lng: 12.71 },
   ]);
 });
 
@@ -29,6 +29,17 @@ test("searchPlaces sends only the query text", async () => {
     return { ok: true, json: async () => ({ features: [] }) };
   };
   await searchPlaces("Chiesa", "it", fetchImpl);
-  expect(calls).toHaveLength(1);
-  expect(calls[0]).toContain("q=Chiesa");
+  expect(calls).toHaveLength(2);
+  expect(calls.every((url) => url.includes("q=Chiesa"))).toBe(true);
+});
+
+test("Italian search does not send an unsupported language", () => {
+  expect(buildPlaceSearchUrl("Coltodino", "it")).not.toContain("lang=it");
+  expect(buildPlaceSearchUrl("Coltodino", "en")).toContain("lang=en");
+});
+
+test("parses a street result with locality context", () => {
+  const results = parsePlaceResults({ features: [{ geometry: { coordinates: [12.7, 42.2] }, properties: { street: "Via Farense", district: "Coltodino", city: "Fara in Sabina", county: "Rieti", state: "Lazio", country: "Italia" } }] });
+  expect(results[0]).toMatchObject({ name: "Via Farense", locality: "Coltodino" });
+  expect(results[0].detail).toContain("Fara in Sabina");
 });

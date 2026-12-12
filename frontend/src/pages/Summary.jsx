@@ -18,7 +18,7 @@ export default function Summary() {
     const dayKeys = new Set(
       state.photos.map((p) => p.dayKey).filter((k) => k && k !== "unknown")
     );
-    const withGps = state.photos.filter((p) => p.gps).length;
+    const withGps = state.photos.filter((p) => p.gps || (p.linkedStopIds || []).length > 0).length;
     return {
       days: dayKeys.size,
       stops: state.stops.length,

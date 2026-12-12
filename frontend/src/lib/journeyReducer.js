@@ -42,6 +42,72 @@ export function mergePhoto(existing, incoming) {
   };
 }
 
+
+// One photo has one place. Merge duplicate stops that share a photo, or
+// have the same name nearby, preserving the most specific confirmed name.
+// This also migrates saved duplicates created by older flows.
+const normalizeStopName = (name) => String(name || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+function stopDistanceKm(a, b) {
+  if (![a?.lat, a?.lng, b?.lat, b?.lng].every(Number.isFinite)) return Infinity;
+  const rad = (v) => (v * Math.PI) / 180;
+  const dLat = rad(b.lat - a.lat); const dLng = rad(b.lng - a.lng);
+  const h = Math.sin(dLat/2)**2 + Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dLng/2)**2;
+  return 6371 * 2 * Math.asin(Math.sqrt(h));
+}
+function preferredStop(a, b) {
+  const score = (stop) => {
+    let value = 0;
+    if (stop.confirmed) value += 10;
+    if (stop.source === "manual" || stop.source === "dino") value += 5;
+    const name = normalizeStopName(stop.name);
+    if (name && !/^(tappa|stop|luogo|place)\b/.test(name)) value += Math.min(name.length, 40) / 10;
+    return value;
+  };
+  return score(b) > score(a) ? b : a;
+}
+export function dedupeStops(photos = [], stops = []) {
+  const merged = [];
+  (stops || []).filter(Boolean).forEach((stop) => {
+    const photoIds = Array.from(new Set(stop.photoIds || []));
+    const index = merged.findIndex((existing) => {
+      const sharedPhoto = photoIds.some((id) => (existing.photoIds || []).includes(id));
+      const sameNameNearby = normalizeStopName(existing.name) === normalizeStopName(stop.name) && stopDistanceKm(existing, stop) <= 0.25;
+      return sharedPhoto || sameNameNearby;
+    });
+    if (index === -1) { merged.push({ ...stop, photoIds }); return; }
+    const existing = merged[index];
+    const preferred = preferredStop(existing, stop);
+    merged[index] = {
+      ...existing, ...preferred,
+      id: existing.id,
+      name: preferred.name || existing.name,
+      lat: preferred.lat, lng: preferred.lng,
+      confirmed: Boolean(existing.confirmed || stop.confirmed),
+      photoIds: Array.from(new Set([...(existing.photoIds || []), ...photoIds])),
+      _mergedIds: Array.from(new Set([...(existing._mergedIds || [existing.id]), stop.id])),
+    };
+  });
+  const canonical = new Map();
+  merged.forEach((stop) => (stop._mergedIds || [stop.id]).forEach((id) => canonical.set(id, stop.id)));
+  const cleanStops = merged.map(({ _mergedIds, ...stop }) => stop);
+  const nextPhotos = (photos || []).map((photo) => {
+    const linked = Array.from(new Set((photo.linkedStopIds || []).map((id) => canonical.get(id) || id).filter((id) => cleanStops.some((s) => s.id === id))));
+    // Also link from stop.photoIds, then keep a single place per photo.
+    cleanStops.forEach((stop) => { if ((stop.photoIds || []).includes(photo.id) && !linked.includes(stop.id)) linked.push(stop.id); });
+    const chosen = linked[0] ? [linked[0]] : [];
+    return { ...photo, linkedStopIds: chosen, status: chosen.length ? "confirmed" : photo.gps ? "needs_confirmation" : "unknown_location" };
+  });
+  const finalStops = cleanStops.map((stop) => ({
+    ...stop,
+    photoIds: nextPhotos.filter((photo) => (photo.linkedStopIds || []).includes(stop.id)).map((photo) => photo.id),
+  })).filter((stop) => stop.photoIds.length > 0 || stop.source === "manual");
+  return { photos: nextPhotos, stops: finalStops };
+}
+function withDedupedStops(state, photos, stops) {
+  const deduped = dedupeStops(photos, stops);
+  return { ...state, photos: deduped.photos, stops: deduped.stops, updatedAt: new Date().toISOString() };
+}
+
 function cleanupAfterPhotoRemoval(state, photos, stops) {
   const ids = new Set(photos.map((p) => p.id));
   const corrections = state.corrections || { mergePairs: [], splitAt: [], movePhoto: {} };
@@ -60,10 +126,11 @@ export function journeyReducer(state, action) {
   switch (action.type) {
     case "HYDRATE": {
       const payload = action.payload || {};
+      const deduped = dedupeStops(payload.photos || [], payload.stops || []);
       return {
         ...state,
-        photos: payload.photos || [],
-        stops: payload.stops || [],
+        photos: deduped.photos,
+        stops: deduped.stops,
         home: payload.home || null,
         corrections: payload.corrections || { mergePairs: [], splitAt: [], movePhoto: {} },
         titles: payload.titles || {},
@@ -155,7 +222,7 @@ export function journeyReducer(state, action) {
             }
           : photo
       );
-      return { ...state, stops, photos, updatedAt: new Date().toISOString() };
+      return withDedupedStops(state, photos, stops);
     }
     case "ADD_STOP": {
       const stop = action.stop;
@@ -168,12 +235,7 @@ export function journeyReducer(state, action) {
             }
           : p
       );
-      return {
-        ...state,
-        stops: [...state.stops, stop],
-        photos,
-        updatedAt: new Date().toISOString(),
-      };
+      return withDedupedStops(state, photos, [...state.stops, stop]);
     }
     case "UPDATE_STOP": {
       const updated = action.stop;
@@ -198,7 +260,7 @@ export function journeyReducer(state, action) {
         }
         return p;
       });
-      return { ...state, stops, photos, updatedAt: new Date().toISOString() };
+      return withDedupedStops(state, photos, stops);
     }
     case "DELETE_STOP": {
       const stops = state.stops.filter((s) => s.id !== action.id);

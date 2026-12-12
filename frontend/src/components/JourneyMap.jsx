@@ -61,8 +61,17 @@ export default function JourneyMap({ onMapClick, drawRoute = false, selectedStop
   const { t, locale } = useI18n();
   const mapRef = useRef(null);
 
-  const photosWithGps = useMemo(() => state.photos.filter((p) => p.gps), [state.photos]);
   const stops = state.stops;
+  const linkedPhotoIds = useMemo(
+    () => new Set(stops.flatMap((stop) => stop.photoIds || [])),
+    [stops]
+  );
+  // One place, one pin: a photo already linked to a saved place is shown
+  // by that place pin, not by a second photo pin at nearly the same spot.
+  const photosWithGps = useMemo(
+    () => state.photos.filter((p) => p.gps && !(p.linkedStopIds || []).length && !linkedPhotoIds.has(p.id)),
+    [state.photos, linkedPhotoIds]
+  );
 
   const routePoints = useMemo(() => {
     if (!drawRoute) return [];
@@ -100,7 +109,7 @@ export default function JourneyMap({ onMapClick, drawRoute = false, selectedStop
         <FitToBounds points={allPoints} />
         {onMapClick && <MapClickHandler onClick={onMapClick} />}
 
-        {photosWithGps.map((p) => (
+        {photosWithGps.filter((p) => !(drawRoute && routePoints.length >= 2 && routePoints.some((point) => point.photoId === p.id))).map((p) => (
           <Marker
             key={p.id}
             position={[p.gps.lat, p.gps.lng]}
@@ -156,7 +165,7 @@ export default function JourneyMap({ onMapClick, drawRoute = false, selectedStop
           </Marker>
         ))}
 
-        {stops.map((s) => (
+        {stops.filter((s) => !(drawRoute && routePoints.length >= 2 && routePoints.some((point) => point.stopId === s.id))).map((s) => (
           <Marker
             key={s.id}
             position={[s.lat, s.lng]}
@@ -196,7 +205,7 @@ export default function JourneyMap({ onMapClick, drawRoute = false, selectedStop
             }}
           />
         )}
-        {drawRoute && routePoints.map((point, index) => (
+        {drawRoute && routePoints.length >= 2 && routePoints.map((point, index) => (
           <Marker key={`${point.photoId || point.stopId || index}-${index}`} position={[point.lat, point.lng]} icon={L.divIcon({ className: "vintago-route-marker", html: `<div style="width:26px;height:26px;border-radius:999px;background:#B95C3E;color:white;display:flex;align-items:center;justify-content:center;font-weight:700;border:2px solid white;box-shadow:0 1px 6px rgba(0,0,0,.35)">${index + 1}</div>`, iconSize: [26,26], iconAnchor: [13,13] })}>
             <Popup>{point.name || `${index + 1}`}</Popup>
           </Marker>

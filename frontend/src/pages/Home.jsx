@@ -36,7 +36,7 @@ export default function Home() {
           ? t("trips.home_photos")
           : "";
     return (
-      <div data-testid="add-page" className="mx-auto w-full max-w-4xl px-4 pb-28 pt-8 sm:px-6 lg:pb-12 lg:pt-10">
+      <div data-testid="add-page" className="mx-auto w-full max-w-4xl px-4 pb-6 pt-8 sm:px-6 lg:pb-10 lg:pt-10">
         <h1 className="text-3xl font-medium tracking-tight text-vintago-ink sm:text-5xl" style={{ fontFamily: "Outfit, sans-serif" }}>
           {t("context.add_title")}
         </h1>
@@ -53,7 +53,7 @@ export default function Home() {
   }
 
   return (
-    <div data-testid="home-page" className="mx-auto w-full max-w-7xl px-4 pb-28 pt-8 sm:px-6 lg:pb-12 lg:px-8 lg:pt-10">
+    <div data-testid="home-page" className="mx-auto w-full max-w-7xl px-4 pb-6 pt-8 sm:px-6 lg:pb-10 lg:px-8 lg:pt-10">
       {!hasData ? (
         <>
           <h1 className="text-3xl font-medium tracking-tight text-vintago-ink sm:text-5xl" style={{ fontFamily: "Outfit, sans-serif" }}>

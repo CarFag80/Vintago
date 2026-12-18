@@ -5,7 +5,7 @@ export default function EmptyState({ icon: Icon, title, description, actionLabel
   return (
     <div
       data-testid={testId}
-      className="bg-vintago-surface border border-vintago-border/60 rounded-3xl p-10 sm:p-16 text-center flex flex-col items-center max-w-2xl mx-auto"
+      className="bg-vintago-surface border border-vintago-border/60 rounded-3xl p-6 sm:p-10 text-center flex flex-col items-center max-w-2xl mx-auto"
     >
       {Icon && (
         <div className="w-16 h-16 rounded-2xl bg-vintago-surface-container flex items-center justify-center text-vintago-ink-soft mb-6">
@@ -20,7 +20,7 @@ export default function EmptyState({ icon: Icon, title, description, actionLabel
       </h3>
       <p className="text-vintago-ink-soft text-base leading-relaxed max-w-md mb-6">{description}</p>
       {actionLabel && actionTo && (
-        <Button asChild className="rounded-full bg-vintago-terracotta hover:bg-vintago-terracotta-light text-white px-6 py-2.5">
+        <Button asChild className="min-h-[48px] rounded-full bg-vintago-terracotta hover:bg-vintago-terracotta-light text-white px-6 py-3">
           <Link to={actionTo} data-testid={`${testId}-action`}>{actionLabel}</Link>
         </Button>
       )}

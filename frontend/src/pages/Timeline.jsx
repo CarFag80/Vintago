@@ -65,7 +65,7 @@ export default function Timeline() {
     (photo) => photo.placeProposal || !(photo.linkedStopIds || []).length
   );
 
-  if (!state.photos.length) return <div className="mx-auto max-w-4xl px-4 py-12 pb-28 lg:pb-12"><EmptyState icon={Compass} title={t("timeline.empty_title")} description={t("timeline.empty_body")} actionLabel={t("trips.add_photos")} actionTo="/add" testId="timeline-empty" /></div>;
+  if (!state.photos.length) return <div className="empty-state-page mx-auto w-full max-w-4xl px-4 py-8 pb-6 sm:px-6 lg:pb-10"><EmptyState icon={Compass} title={t("timeline.empty_title")} description={t("timeline.empty_body")} actionLabel={t("trips.add_photos")} actionTo="/add" testId="timeline-empty" /></div>;
 
   const merge = () => {
     const target = aggregation.trips.find((trip) => trip.key === mergeKey);
@@ -82,7 +82,7 @@ export default function Timeline() {
       : t("context.home_photos_title");
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 py-6 pb-28 sm:px-6 lg:pb-12 lg:px-8 lg:py-8" data-testid="timeline-page">
+    <div className="mx-auto w-full max-w-7xl px-4 py-6 pb-6 sm:px-6 lg:pb-10 lg:px-8 lg:py-8" data-testid="timeline-page">
       <TripBar />
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-medium text-vintago-ink sm:text-3xl" style={{ fontFamily: "Outfit, sans-serif" }}>{pageTitle}</h1>

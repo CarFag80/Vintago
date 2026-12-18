@@ -36,7 +36,7 @@ export default function Summary() {
 
   if (state.photos.length === 0 && state.stops.length === 0) {
     return (
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12 pb-28 lg:pb-12" data-testid="summary-page">
+      <div className="empty-state-page max-w-4xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 pb-6 lg:pb-10" data-testid="summary-page">
         <EmptyState icon={BarChart3} title={t("summary.empty_title")} description={t("summary.empty_body")} actionLabel={t("trips.add_photos")} actionTo="/add" testId="summary-empty" />
       </div>
     );
@@ -50,7 +50,7 @@ export default function Summary() {
       : t("context.home_photos_title");
 
   return (
-    <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-28 lg:py-8 lg:pb-12 space-y-6" data-testid="summary-page">
+    <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-6 lg:py-8 lg:pb-10 space-y-6" data-testid="summary-page">
       <TripBar />
       <div>
         <h1 className="text-2xl font-medium tracking-tight text-vintago-ink sm:text-3xl" style={{ fontFamily: "Outfit, sans-serif" }}>
@@ -74,7 +74,7 @@ export default function Summary() {
         <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_24rem]">
           <div className="min-w-0">
             <div className="bg-vintago-surface rounded-3xl border border-vintago-border/60 p-3 sm:p-4">
-              <JourneyMap drawRoute height="clamp(20rem, 55vh, 34rem)" />
+              <JourneyMap drawRoute heightClassName="summary-map-frame" />
             </div>
           </div>
           <div className="min-w-0">

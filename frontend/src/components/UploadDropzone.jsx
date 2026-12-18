@@ -9,6 +9,8 @@ import { IMAGE_KINDS, extractZipImages, readFileKind } from "@/lib/photoFiles";
 import DeletePhotosButton from "@/components/DeletePhotosButton";
 import { buildUploadSummary } from "@/lib/uploadNextStep";
 import { formatShortDate } from "@/lib/format";
+import { specialContext } from "@/lib/currentContext";
+import { formatTripSubtitle, formatTripTitle } from "@/lib/tripPresentation";
 
 export default function UploadDropzone({ compact = false }) {
   const [isDragging, setIsDragging] = useState(false);
@@ -170,6 +172,7 @@ export default function UploadDropzone({ compact = false }) {
       : "";
     return end ? `${start} – ${end}` : start;
   };
+  const destinationName = (destination) => formatTripTitle(destination, t) || destination.title;
   const destinationLine = (destination) => {
     const date = destinationDate(destination);
     if (destination.kind === "inbox") {
@@ -182,19 +185,27 @@ export default function UploadDropzone({ compact = false }) {
       if (destination.updatedCount) return t("upload.destination_home_updated", destination.updatedCount);
       return t("upload.destination_home_added", destination.freshCount);
     }
-    if (destination.freshCount && destination.updatedCount) return t("upload.destination_trip_mixed", destination.freshCount, destination.updatedCount, destination.title, date);
-    if (destination.updatedCount) return t("upload.destination_trip_updated", destination.updatedCount, destination.title, date);
-    if (destination.isNewTrip) return t("upload.destination_trip_new", destination.freshCount, destination.title, date);
-    return t("upload.destination_trip_added", destination.freshCount, destination.title, date);
+    if (destination.freshCount && destination.updatedCount) return t("upload.destination_trip_mixed", destination.freshCount, destination.updatedCount, destinationName(destination), date);
+    if (destination.updatedCount) return t("upload.destination_trip_updated", destination.updatedCount, destinationName(destination), date);
+    if (destination.isNewTrip) return t("upload.destination_trip_new", destination.freshCount, destinationName(destination), date);
+    return t("upload.destination_trip_added", destination.freshCount, destinationName(destination), date);
   };
   const destinationCta = (destination) => {
     if (destination.count === 1) return t("upload.go_to_photo");
     if (destination.kind === "inbox") return t("upload.see_photos_inbox");
     if (destination.kind === "home") return t("upload.see_photos_home");
-    return t("upload.see_photos_in_trip", destination.title);
+    return t("upload.see_photos_in_trip", destinationName(destination));
   };
   const selectDestination = (destination) => {
-    if (destination?.tripKey) dispatch({ type: "SET_ACTIVE_TRIP", key: destination.tripKey });
+    if (!destination) return;
+    if (destination.tripKey) {
+      dispatch({
+        type: "SET_CURRENT_CONTEXT",
+        context: { kind: "trip", key: destination.tripKey, photoIds: destination.photoIds || [] },
+      });
+    } else if (destination.kind === "inbox" || destination.kind === "home") {
+      dispatch({ type: "SET_CURRENT_CONTEXT", context: specialContext(destination.kind) });
+    }
   };
 
   if (compact) {
@@ -235,7 +246,12 @@ export default function UploadDropzone({ compact = false }) {
               <h2 className="text-xl font-semibold text-vintago-ink">{t("upload.done_title")}</h2>
               <ul className="mt-1 space-y-1 text-base leading-relaxed text-vintago-ink-soft">
                 {lastUpload.destinations.map((destination) => (
-                  <li key={destination.key}>{destinationLine(destination)}</li>
+                  <li key={destination.key}>
+                    {destinationLine(destination)}
+                    {formatTripSubtitle(destination, t) && (
+                      <span className="block text-sm">{formatTripSubtitle(destination, t)}</span>
+                    )}
+                  </li>
                 ))}
               </ul>
               {lastUpload.withoutPlace > 0 && (

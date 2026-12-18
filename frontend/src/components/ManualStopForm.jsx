@@ -11,7 +11,7 @@ import { isRealPlaceName } from "@/lib/placeProposal";
 import PhotoPreview from "@/components/PhotoPreview";
 
 export default function ManualStopForm({ pendingLatLng, onClose, editingStop = null }) {
-  const { state, dispatch, activeTrip } = useJourney();
+  const { state, dispatch, activeTrip, currentContextPhotos } = useJourney();
   const { t, locale } = useI18n();
   const [name, setName] = useState("");
   const [date, setDate] = useState("");
@@ -21,6 +21,7 @@ export default function ManualStopForm({ pendingLatLng, onClose, editingStop = n
   const [placeQuery, setPlaceQuery] = useState("");
   const [placeResults, setPlaceResults] = useState([]);
   const [placeStatus, setPlaceStatus] = useState("idle");
+  const [selectedPlace, setSelectedPlace] = useState(null);
 
   const runPlaceSearch = async () => {
     setPlaceStatus("searching");
@@ -50,14 +51,13 @@ export default function ManualStopForm({ pendingLatLng, onClose, editingStop = n
 
   // Suggest photos from the same date as the stop
   const photoCandidates = useMemo(() => {
-    const tripIds = new Set(activeTrip?.photoIds || []);
-    const pool = activeTrip ? state.photos.filter((p) => tripIds.has(p.id)) : [];
+    const pool = currentContextPhotos || [];
     if (!date) return pool;
     return [
       ...pool.filter((p) => p.dayKey === date),
       ...pool.filter((p) => p.dayKey !== date),
     ];
-  }, [state.photos, date, activeTrip]);
+  }, [currentContextPhotos, date]);
 
   const togglePhoto = (id) => {
     setSelectedPhotoIds((prev) =>
@@ -87,6 +87,10 @@ export default function ManualStopForm({ pendingLatLng, onClose, editingStop = n
         lat: parsedLat,
         lng: parsedLng,
         photoIds: selectedPhotoIds,
+        locality: selectedPlace?.locality || editingStop.locality || null,
+        municipality: selectedPlace?.municipality || editingStop.municipality || null,
+        kind: selectedPlace?.kind || editingStop.kind || null,
+        placeScope: selectedPlace ? (selectedPlace.kind === "locality" ? "area" : "specific") : editingStop.placeScope || null,
         confirmed: true,
       };
       dispatch({ type: "UPDATE_STOP", stop: updated });
@@ -99,6 +103,10 @@ export default function ManualStopForm({ pendingLatLng, onClose, editingStop = n
         lat: parsedLat,
         lng: parsedLng,
         photoIds: selectedPhotoIds,
+        locality: selectedPlace?.locality || null,
+        municipality: selectedPlace?.municipality || selectedPlace?.locality || null,
+        kind: selectedPlace?.kind || null,
+        placeScope: selectedPlace ? (selectedPlace.kind === "locality" ? "area" : "specific") : null,
         source: "manual",
         confirmed: true,
         createdAt: new Date().toISOString(),
@@ -180,6 +188,7 @@ export default function ManualStopForm({ pendingLatLng, onClose, editingStop = n
                   type="button"
                   onClick={() => {
                     setName(r.name);
+                    setSelectedPlace(r);
                     setLat(String(r.lat));
                     setLng(String(r.lng));
                     setPlaceResults([]);

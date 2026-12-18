@@ -174,6 +174,8 @@ function dedupeResults(results) {
       if (detailScore(result.detail) > detailScore(existing.detail)) existing.detail = result.detail;
     }
     if (existing && result.kind === "locality") existing.kind = "locality";
+    if (existing && !existing.municipality && result.municipality) existing.municipality = result.municipality;
+    if (existing && (!existing.locality || existing.locality === existing.name) && result.locality) existing.locality = result.locality;
   });
   return kept;
 }
@@ -191,6 +193,7 @@ export function parsePlaceResults(payload, query = "", locale = "it") {
       const kind = kindFromType(props.type || props.osm_value, props.osm_key);
       const name = clean(props.name) || street || clean(props.city) || clean(props.locality);
       const locality = clean(props.district || props.locality || (street ? props.city : name) || props.city || props.county);
+      const municipality = clean(props.city || props.county || locality || name);
       const detail = uniqueJoin([
         props.district,
         props.locality,
@@ -200,7 +203,7 @@ export function parsePlaceResults(payload, query = "", locale = "it") {
         props.country,
       ]).replace(new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(, )?`), "");
       if (!name) return null;
-      return { name, detail, locality: locality || name, lat, lng, kind };
+      return { name, detail, locality: locality || name, municipality: municipality || locality || name, lat, lng, kind };
     })
     .filter(Boolean);
   return rankPlaceResults(dedupeResults(results), query, locale);
@@ -217,7 +220,10 @@ export function parseFallbackPlaceResults(payload, query = "", locale = "it") {
       const street = uniqueJoin([address.road, address.house_number]).replace(", ", " ");
       const kind = kindFromType(item.type, item.class);
       const locality = clean(
-        address.village || address.town || address.city || address.municipality || address.county
+        address.village || address.hamlet || address.suburb || address.town || address.city || address.municipality || address.county
+      );
+      const municipality = clean(
+        address.city || address.town || address.municipality || address.county || locality
       );
       const name = clean(item.name) || street || locality;
       const detail = uniqueJoin([
@@ -231,7 +237,7 @@ export function parseFallbackPlaceResults(payload, query = "", locale = "it") {
         address.country,
       ]).replace(new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(, )?`), "");
       if (!name) return null;
-      return { name, detail, locality: locality || name, lat, lng, kind };
+      return { name, detail, locality: locality || name, municipality: municipality || locality || name, lat, lng, kind };
     })
     .filter(Boolean);
   return rankPlaceResults(dedupeResults(results), query, locale);

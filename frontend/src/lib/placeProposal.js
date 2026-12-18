@@ -74,6 +74,9 @@ export function proposalReasonCode(candidate, context = {}) {
 }
 
 function serializeCandidate(candidate, context) {
+  if (candidate.matchBasis === "generic_fallback" && !candidate.locality && !candidate.municipality) {
+    candidate = { ...candidate, locality: candidate.name, municipality: candidate.name };
+  }
   const thumbnailUrl =
     candidate.thumbnailUrl ||
     candidate.references?.find((reference) => reference?.url)?.url ||
@@ -92,6 +95,15 @@ function serializeCandidate(candidate, context) {
       ? candidate.referenceCount
       : candidate.references?.length || 0,
     thumbnailUrl,
+    locality: typeof candidate.locality === "string" && candidate.locality.trim()
+      ? candidate.locality.trim()
+      : typeof context.areaLocality === "string" && context.areaLocality.trim()
+        ? context.areaLocality.trim() : null,
+    municipality: typeof candidate.municipality === "string" && candidate.municipality.trim()
+      ? candidate.municipality.trim()
+      : typeof context.areaMunicipality === "string" && context.areaMunicipality.trim()
+        ? context.areaMunicipality.trim() : null,
+    kind: candidate.kind || null,
   };
 }
 

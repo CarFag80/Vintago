@@ -3,19 +3,19 @@ import { useJourney } from "@/context/JourneyContext";
 import { useI18n } from "@/i18n/I18nContext";
 import { formatShortDate } from "@/lib/format";
 import PhotoPreview from "@/components/PhotoPreview";
-import { photosForActiveTrip, proposalPointsForActiveTrip, stopsForActiveTrip } from "@/lib/activeTripMap";
+import { photosForContext, proposalPointsForActiveTrip, stopsForContext } from "@/lib/activeTripMap";
 import PlaceProposalCard from "@/components/PlaceProposalCard";
 
 export default function StopsList({ onEdit, onFocus, compact = false }) {
-  const { state, dispatch, activeTrip } = useJourney();
+  const { state, dispatch, aggregation, currentContext } = useJourney();
   const { t, locale } = useI18n();
-  const stops = [...stopsForActiveTrip(state.stops, state.photos, activeTrip)].sort((a, b) => {
+  const stops = [...stopsForContext(state.stops, state.photos, currentContext, aggregation)].sort((a, b) => {
     const da = a.date ? new Date(a.date).getTime() : 0;
     const db = b.date ? new Date(b.date).getTime() : 0;
     return da - db;
   });
 
-  const tripPhotos = photosForActiveTrip(state.photos, activeTrip);
+  const tripPhotos = photosForContext(state.photos, currentContext, aggregation);
   const proposals = proposalPointsForActiveTrip(tripPhotos);
 
   if (stops.length === 0 && proposals.length === 0) {

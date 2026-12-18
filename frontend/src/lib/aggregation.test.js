@@ -185,7 +185,7 @@ test("movePhoto moves a photo between trips, home and inbox; clearing restores",
   expect(result.trips[0].photoIds).toEqual(["a", "x"]);
 });
 
-test("trip titles: last stop for several photos, position for one, manual rename wins", () => {
+test("trip titles: provisional specific place on tie, position for one, manual rename wins", () => {
   const photos = [
     photo("a", 0, PLACE_A, { linkedStopIds: ["s1"] }),
     photo("b", 3, PLACE_B, { linkedStopIds: ["s2"] }),
@@ -196,7 +196,7 @@ test("trip titles: last stop for several photos, position for one, manual rename
     stop("s2", "Ultima tappa", PLACE_B, ["b", "solo"]),
   ];
   const { trips } = aggregateJourney({ photos, stops });
-  expect(trips[0]).toMatchObject({ title: "Ultima tappa", titleSource: "last-stop" });
+  expect(trips[0]).toMatchObject({ title: "Prima tappa", titleSource: "position" });
   expect(trips[1]).toMatchObject({ title: "Ultima tappa", titleSource: "position" });
 
   const titles = renameTrip({}, trips[0].key, "Weekend lungo");
@@ -211,7 +211,7 @@ test("trip titles: last stop for several photos, position for one, manual rename
     stops,
     titles: renameTrip(titles, trips[0].key, ""),
   });
-  expect(cleared.trips[0].title).toBe("Ultima tappa");
+  expect(cleared.trips[0].title).toBe("Prima tappa");
 });
 
 test("visits cluster by distance/permanence; returning later is a separate visit", () => {
@@ -296,4 +296,121 @@ test("aggregateJourney tolerates empty and ghost-laden input", () => {
   });
   expect(result.trips).toHaveLength(1);
   expect(result.trips[0].photoIds).toEqual(["a"]);
+});
+
+const placePhoto = (id, hours, stopId, overrides = {}) =>
+  photo(id, hours, PLACE_A, { linkedStopIds: [stopId], ...overrides });
+const placeStop = (id, name, photoIds, locality, municipality = locality, extra = {}) => ({
+  id, name, lat: PLACE_A.lat, lng: PLACE_A.lng, photoIds, confirmed: true,
+  locality, municipality, kind: "specific", placeScope: "specific", ...extra,
+});
+
+test("automatic title is prevailing locality with specific stops as subtitle", () => {
+  const photos = [placePhoto("a", 0, "vittoriano"), placePhoto("b", 2, "galleria")];
+  const stops = [
+    placeStop("vittoriano", "Vittoriano", ["a"], "Roma"),
+    placeStop("galleria", "Galleria Alberto Sordi", ["b"], "Roma"),
+  ];
+  const trip = aggregateJourney({ photos, stops }).trips[0];
+  expect(trip).toMatchObject({
+    title: "Roma",
+    subtitle: "Vittoriano · Galleria Alberto Sordi",
+    titleSource: "locality",
+  });
+  const reversed = aggregateJourney({
+    photos: [placePhoto("a", 0, "galleria"), placePhoto("b", 2, "vittoriano")],
+    stops,
+  }).trips[0];
+  expect(reversed.title).toBe("Roma");
+  expect(reversed.subtitle).toBe("Galleria Alberto Sordi · Vittoriano");
+
+  const solo = aggregateJourney({ photos: [photos[0]], stops }).trips[0];
+  expect(solo).toMatchObject({ title: "Roma", subtitle: "Vittoriano" });
+});
+
+test("adding same-city stops is stable and one passing photo does not rename", () => {
+  const romePhotos = Array.from({ length: 20 }, (_, i) => placePhoto(`r${i}`, i, "vittoriano"));
+  const stops = [
+    placeStop("vittoriano", "Vittoriano", romePhotos.map((p) => p.id), "Roma"),
+    placeStop("napoli", "Lungomare", ["n"], "Napoli"),
+  ];
+  const trip = aggregateJourney({
+    photos: [...romePhotos, placePhoto("n", 21, "napoli")],
+    stops,
+  }).trips[0];
+  expect(trip.title).toBe("Roma");
+  expect(trip.subtitle).toContain("Vittoriano");
+});
+
+test("substantial multi-city title is chronological; tie keeps first locality", () => {
+  const photos = [
+    placePhoto("r1", 0, "roma"), placePhoto("r2", 1, "roma"),
+    placePhoto("n1", 5, "napoli"), placePhoto("n2", 6, "napoli"),
+  ];
+  const stops = [
+    placeStop("roma", "Vittoriano", ["r1", "r2"], "Roma"),
+    placeStop("napoli", "Lungomare", ["n1", "n2"], "Napoli"),
+  ];
+  const trip = aggregateJourney({ photos, stops }).trips[0];
+  expect(trip.titleNames).toEqual(["Roma", "Napoli"]);
+  expect(trip.titleSource).toBe("multi-locality");
+});
+
+test("locality examples: Farfa, Fara in Sabina, Montepaone, Vatican, Dubai", () => {
+  const one = (name, locality, municipality, extra = {}) => aggregateJourney({
+    photos: [placePhoto("a", 0, "s")],
+    stops: [placeStop("s", name, ["a"], locality, municipality, extra)],
+  }).trips[0];
+  expect(one("Farfa", "Farfa", "Fara in Sabina").title).toBe("Farfa");
+  expect(one("Spiaggia di Montepaone", "Montepaone", "Montepaone", {
+    kind: "natural", placeScope: "generic",
+  })).toMatchObject({ title: "Montepaone", subtitle: "" });
+  expect(one("Piazza San Pietro", "Città del Vaticano", "Città del Vaticano"))
+    .toMatchObject({ title: "Città del Vaticano", subtitle: "Piazza San Pietro" });
+  expect(one("Burj Al Arab", "Dubai", "Dubai"))
+    .toMatchObject({ title: "Dubai", subtitle: "Burj Al Arab" });
+
+  const farfaPasso = aggregateJourney({
+    photos: [placePhoto("a", 0, "farfa"), placePhoto("b", 2, "passo")],
+    stops: [
+      placeStop("farfa", "Farfa", ["a"], "Farfa", "Fara in Sabina", { kind: "locality", placeScope: "generic" }),
+      placeStop("passo", "Passo Corese", ["b"], "Passo Corese", "Fara in Sabina", { kind: "locality", placeScope: "generic" }),
+    ],
+  }).trips[0];
+  expect(farfaPasso.title).toBe("Fara in Sabina");
+});
+
+test("unconfirmed proposals never title; manual title is absolute", () => {
+  const photos = [photo("a", 0, null, {
+    status: "unknown_location",
+    placeProposal: { name: "Galleria Alberto Sordi", locality: "Roma", municipality: "Roma" },
+  })];
+  const trip = aggregateJourney({ photos }).trips[0];
+  expect(trip.title).not.toBe("Roma");
+  expect(trip.subtitle || "").not.toContain("Galleria");
+
+  const rome = aggregateJourney({
+    photos: [placePhoto("a", 0, "s")],
+    stops: [placeStop("s", "Vittoriano", ["a"], "Roma")],
+    titles: { a: "Il nostro weekend" },
+  }).trips[0];
+  expect(rome).toMatchObject({ title: "Il nostro weekend", titleSource: "manual" });
+  expect(rome.subtitle).toContain("Roma");
+  expect(rome.subtitle).toContain("Vittoriano");
+});
+
+test("old stop without locality infers from linked GPS photo or stays provisional", () => {
+  const gpsPhoto = photo("a", 0, PLACE_A, {
+    linkedStopIds: ["s"], placeName: "Vittoriano, Roma",
+    placeLocality: "Roma", placeMunicipality: "Roma",
+  });
+  const oldStop = { id: "s", name: "Vittoriano", lat: 1, lng: 2, photoIds: ["a"], confirmed: true };
+  expect(aggregateJourney({ photos: [gpsPhoto], stops: [oldStop] }).trips[0])
+    .toMatchObject({ title: "Roma", subtitle: "Vittoriano" });
+
+  const noLocality = aggregateJourney({
+    photos: [photo("a", 0, null, { linkedStopIds: ["s"], status: "unknown_location" })],
+    stops: [oldStop],
+  }).trips[0];
+  expect(noLocality.title).toBe("Vittoriano");
 });

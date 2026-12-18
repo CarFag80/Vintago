@@ -229,6 +229,7 @@ test("undated foreign photo proposes its known city, never an unrelated stop nea
   ];
   expect(recognitionAreaProposal(dubai, [dubai], stops)).toEqual({
     name: "Dubai", center: { lat: 25.2, lng: 55.27 }, source: "linked_place",
+    locality: "Dubai", municipality: "Dubai",
   });
   const unknown = { id: "unknown", dateTaken: null, gps: null };
   expect(contextSearchCenter(unknown, [unknown], stops)).toBeNull();
@@ -248,6 +249,7 @@ test("generic foreign place name is proposed for manual search without inventing
   const photo = { id: "p", dateTaken: null, gps: null, placeName: "Dubai" };
   expect(recognitionAreaProposal(photo, [photo], [])).toEqual({
     name: "Dubai", center: null, source: "photo_place",
+    locality: "Dubai", municipality: "Dubai",
   });
 });
 

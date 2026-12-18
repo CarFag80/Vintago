@@ -21,10 +21,10 @@ import {
   focusedPhotoMapData,
   mapFitSignature,
   mapPointsForActiveTrip,
-  photosForActiveTrip,
+  photosForContext,
   proposalPointsForActiveTrip,
-  routePointsForActiveTrip,
-  stopsForActiveTrip,
+  routePointsForContext,
+  stopsForContext,
 } from "@/lib/activeTripMap";
 
 function buildIcon(kind) {
@@ -75,23 +75,23 @@ function FitToBounds({ points, signature }) {
 }
 
 export default function JourneyMap({ onMapClick, drawRoute = false, selectedStopId = null, height = "calc(100vh - 160px)", fitRequest = 0, focusPhotoId = null }) {
-  const { state, dispatch, aggregation, activeTrip } = useJourney();
+  const { state, dispatch, aggregation, activeTrip, currentContext } = useJourney();
   const { t, locale } = useI18n();
   const mapRef = useRef(null);
 
-  // Only the viewed trip: switching "Stai guardando" must move the
-  // pins, route and framing to that trip, never mix in other trips.
+  // Only the open context: switching it must move pins, route and
+  // framing there, never mix in another trip or section.
   const focused = useMemo(
-    () => focusedPhotoMapData({ photos: state.photos, stops: state.stops, aggregation, activeTrip, photoId: focusPhotoId }),
-    [state.photos, state.stops, aggregation, activeTrip, focusPhotoId]
+    () => focusedPhotoMapData({ photos: state.photos, stops: state.stops, aggregation, activeTrip, currentContext, photoId: focusPhotoId }),
+    [state.photos, state.stops, aggregation, activeTrip, currentContext, focusPhotoId]
   );
   const tripPhotos = useMemo(
-    () => focused ? focused.photos : photosForActiveTrip(state.photos, activeTrip),
-    [focused, state.photos, activeTrip]
+    () => focused ? focused.photos : photosForContext(state.photos, currentContext, aggregation),
+    [focused, state.photos, currentContext, aggregation]
   );
   const stops = useMemo(
-    () => focused ? focused.stops : stopsForActiveTrip(state.stops, state.photos, activeTrip),
-    [focused, state.stops, state.photos, activeTrip]
+    () => focused ? focused.stops : stopsForContext(state.stops, state.photos, currentContext, aggregation),
+    [focused, state.stops, state.photos, currentContext, aggregation]
   );
   const linkedPhotoIds = useMemo(
     () => new Set(stops.flatMap((stop) => stop.photoIds || [])),
@@ -111,14 +111,14 @@ export default function JourneyMap({ onMapClick, drawRoute = false, selectedStop
 
   const routePoints = useMemo(() => {
     if (!drawRoute || (focused && !focused.isActiveTrip)) return [];
-    return focused?.routePoints || routePointsForActiveTrip(activeTrip, stops);
-  }, [focused, stops, drawRoute, activeTrip]);
+    return focused?.routePoints || routePointsForContext(currentContext, aggregation, stops);
+  }, [focused, stops, drawRoute, currentContext, aggregation]);
 
   const allPoints = useMemo(
     () => mapPointsForActiveTrip({ photos: tripPhotos, stops, routePoints }),
     [tripPhotos, stops, routePoints]
   );
-  const fitSignature = mapFitSignature(focused ? `photo:${focusPhotoId}` : activeTrip?.key, focused?.point ? [focused.point] : allPoints, fitRequest);
+  const fitSignature = mapFitSignature(focused ? `photo:${focusPhotoId}` : currentContext?.kind === "trip" ? currentContext.key : currentContext?.kind, focused?.point ? [focused.point] : allPoints, fitRequest);
 
   const initialCenter = allPoints.length > 0 ? [allPoints[0].lat, allPoints[0].lng] : [20, 0];
   const initialZoom = allPoints.length > 0 ? 4 : 2;
@@ -228,6 +228,10 @@ export default function JourneyMap({ onMapClick, drawRoute = false, selectedStop
                         lng: point.candidate.lng,
                         date: tripPhotos.find((photo) => photo.id === point.photoIds[0])?.dateTaken || null,
                         source: "manual",
+                        locality: point.candidate.locality || null,
+                        municipality: point.candidate.municipality || point.candidate.locality || null,
+                        kind: point.candidate.kind || null,
+                        placeScope: point.candidate.matchBasis === "generic_fallback" ? "area" : "specific",
                         confirmed: true,
                         photoIds: point.photoIds,
                       },

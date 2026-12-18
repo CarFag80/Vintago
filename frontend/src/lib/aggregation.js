@@ -10,7 +10,8 @@
 //   dateTaken may be an ISO string, a Date, epoch ms, or null/invalid.
 //   An optional place name (placeName / locationName / locality string)
 //   is used for titles and labels when present.
-// stops:  [{ id, name, lat, lng, photoIds, confirmed }]
+// stops:  [{ id, name, lat, lng, photoIds, confirmed, locality,
+//            municipality, kind, placeScope }]
 // home:   { name, lat, lng, radiusKm: 1 | 3 } | null   (optional)
 // titles: { [anchorPhotoId]: "Manual trip title" }
 //
@@ -140,6 +141,10 @@ function photoPlaceName(photo) {
 // A photo's effective position: a confirmed linked stop wins over raw
 // GPS (the user confirmed that place); otherwise the GPS fix; otherwise
 // null. Returns { lat, lng, name, stopId, source: "stop" | "gps" }.
+function cleanPlaceField(value) {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
 export function resolvePhotoPosition(photo, stopsById) {
   if (!photo) return null;
   const linked = Array.isArray(photo.linkedStopIds) ? photo.linkedStopIds : [];
@@ -152,6 +157,14 @@ export function resolvePhotoPosition(photo, stopsById) {
         name: stop.name || photoPlaceName(photo),
         stopId: stop.id,
         source: "stop",
+        // Locality/municipality are what trip titles are built from.
+        // Older stops may not carry them: fall back to the linked
+        // photo's reverse-geocoded locality, never invent a city.
+        locality: cleanPlaceField(stop.locality) || cleanPlaceField(photo.placeLocality),
+        municipality: cleanPlaceField(stop.municipality) || cleanPlaceField(photo.placeMunicipality),
+        kind: stop.kind || null,
+        placeScope: stop.placeScope || (stop.source === "generic_fallback" ? "area" : null),
+        stopSource: stop.source || null,
       };
     }
   }
@@ -162,6 +175,11 @@ export function resolvePhotoPosition(photo, stopsById) {
       name: photoPlaceName(photo),
       stopId: null,
       source: "gps",
+      locality: cleanPlaceField(photo.placeLocality),
+      municipality: cleanPlaceField(photo.placeMunicipality),
+      kind: photo.placeKind || null,
+      placeScope: null,
+      stopSource: null,
     };
   }
   return null;
@@ -217,6 +235,10 @@ export function buildVisits(photos, stops, options = {}) {
     const visit = {
       id: `visit:${photo.id}`,
       name: pos ? pos.name : null,
+      locality: pos ? pos.locality : null,
+      municipality: pos ? pos.municipality : null,
+      kind: pos ? pos.kind : null,
+      placeScope: pos ? pos.placeScope : null,
       stopId: pos ? pos.stopId : null,
       confirmed: !!(pos && pos.stopId),
       lat: pos ? pos.lat : null,
@@ -262,6 +284,10 @@ export function buildVisits(photos, stops, options = {}) {
       current._photos.push(photo);
       current._positions.push(pos);
       if (!current.name && pos.name) current.name = pos.name;
+      if (!current.locality && pos.locality) current.locality = pos.locality;
+      if (!current.municipality && pos.municipality) current.municipality = pos.municipality;
+      if (!current.kind && pos.kind) current.kind = pos.kind;
+      if (!current.placeScope && pos.placeScope) current.placeScope = pos.placeScope;
       if (!current.stopId && pos.stopId) {
         current.stopId = pos.stopId;
         current.confirmed = true;
@@ -314,6 +340,10 @@ export function buildVisits(photos, stops, options = {}) {
     return {
       id: visit.id,
       name: visit.name,
+      locality: visit.locality || null,
+      municipality: visit.municipality || null,
+      kind: visit.kind || null,
+      placeScope: visit.placeScope || null,
       stopId: visit.stopId,
       confirmed: visit.confirmed,
       lat: visit.lat,
@@ -362,25 +392,226 @@ export function buildRoutePoints(photos, stops, options = {}) {
 
 // --- titles ---------------------------------------------------------------
 
-function tripTitle(tripPhotos, visits, titles) {
-  // Manual rename wins; keyed by anchor but resolved via any member.
-  for (const photo of tripPhotos) {
-    const manual = titles ? titles[photo.id] : null;
-    if (typeof manual === "string" && manual.trim()) {
-      return { title: manual.trim(), titleSource: "manual" };
+function normalizeTitleName(value) {
+  return String(value || "")
+    .trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+function sameTitleName(a, b) {
+  return Boolean(a && b && normalizeTitleName(a) === normalizeTitleName(b));
+}
+
+// A generic nature/area label ("Spiaggia di Montepaone") carries its
+// locality in the name; a dated placeholder stop name does not.
+function localityFromGenericName(name) {
+  const match = String(name || "").trim().match(
+    /^(?:spiaggia|beach|lago|lake|monte|mount|baia|bay)\s+(?:di|del|della|dei|delle|of)\s+(.+)$/i
+  );
+  return match ? match[1].trim() : null;
+}
+
+function isPlaceholderStopName(name) {
+  return /^(tappa|stop|luogo|place)\b/i.test(String(name || "").trim());
+}
+
+// Evidence for the automatic title, one entry per photo. Only confirmed
+// stops and GPS positions count: an unconfirmed recognition proposal
+// never titles a trip. Specific places become the subtitle; the title
+// itself is the prevailing locality/municipality, so adding another
+// photo in the same city cannot rename the trip after its last stop.
+function titleEvidence(tripPhotos, visits, stopsById) {
+  const visitByPhotoId = new Map();
+  visits.forEach((visit) => visit.photoIds.forEach((id) => visitByPhotoId.set(id, visit.id)));
+  const evidence = [];
+  tripPhotos.forEach((photo, index) => {
+    const pos = resolvePhotoPosition(photo, stopsById);
+    if (!pos) return;
+    let locality = cleanPlaceField(pos.locality);
+    let municipality = cleanPlaceField(pos.municipality);
+    const isArea = pos.placeScope === "area" || pos.placeScope === "generic" || pos.stopSource === "generic_fallback";
+    let specificName = null;
+    if (pos.source === "stop") {
+      if (isArea) {
+        locality = locality || localityFromGenericName(pos.name) || cleanPlaceField(pos.name);
+        municipality = municipality || locality;
+      } else if (pos.name && !isPlaceholderStopName(pos.name)) {
+        specificName = pos.name.trim();
+      }
+    } else if (pos.name) {
+      // GPS label: "Piazza Venezia, Roma" -> specific + municipality;
+      // "Farfa, Fara in Sabina" -> locality + municipality, no specific.
+      let head = pos.name.trim();
+      if (municipality && head.toLowerCase().endsWith(`, ${municipality.toLowerCase()}`)) {
+        head = head.slice(0, head.length - municipality.length - 2).trim();
+      }
+      if (head && !sameTitleName(head, locality) && !sameTitleName(head, municipality) &&
+          !isPlaceholderStopName(head)) {
+        specificName = head;
+      }
     }
-  }
-  const namedVisits = visits.filter((v) => v.name);
-  if (tripPhotos.length > 1 && namedVisits.length > 0) {
-    // Several photos: title is the last named stop/visit.
+    if (specificName && (sameTitleName(specificName, locality) || sameTitleName(specificName, municipality))) {
+      specificName = null;
+    }
+    if (!locality && !municipality && !specificName) return;
+    const time = parsePhotoDate(photo);
+    evidence.push({
+      photoId: photo.id,
+      index,
+      time,
+      day: photo.dayKey && photo.dayKey !== "unknown"
+        ? photo.dayKey
+        : time != null ? new Date(time).toISOString().slice(0, 10) : null,
+      visitId: visitByPhotoId.get(photo.id) || null,
+      locality,
+      municipality,
+      specificName,
+      confirmed: pos.source === "stop",
+    });
+  });
+  return evidence;
+}
+
+function groupTitleEvidence(evidence) {
+  const groups = new Map();
+  evidence.forEach((item) => {
+    if (!item.locality && !item.municipality) return;
+    const key = normalizeTitleName(item.municipality || item.locality);
+    if (!groups.has(key)) {
+      groups.set(key, {
+        key,
+        municipality: item.municipality || null,
+        items: [],
+        localities: new Map(),
+        days: new Set(),
+        visits: new Set(),
+        firstIndex: item.index,
+        firstTime: item.time,
+      });
+    }
+    const group = groups.get(key);
+    group.items.push(item);
+    if (!group.municipality && item.municipality) group.municipality = item.municipality;
+    if (item.locality) {
+      const localityKey = normalizeTitleName(item.locality);
+      const entry = group.localities.get(localityKey) || { name: item.locality, count: 0, firstIndex: item.index };
+      entry.count += 1;
+      group.localities.set(localityKey, entry);
+    }
+    if (item.day) group.days.add(item.day);
+    if (item.visitId) group.visits.add(item.visitId);
+    group.firstIndex = Math.min(group.firstIndex, item.index);
+    if (item.time != null && (group.firstTime == null || item.time < group.firstTime)) {
+      group.firstTime = item.time;
+    }
+  });
+  return [...groups.values()].map((group) => {
+    const localities = [...group.localities.values()]
+      .sort((a, b) => b.count - a.count || a.firstIndex - b.firstIndex);
+    // One inhabited locality (Farfa alone) titles the trip; several
+    // substantial localities of one comune (Farfa + Passo Corese)
+    // title it with the comune (Fara in Sabina).
+    const substantialLocalities = localities.filter(
+      (entry) => entry.count >= 2 || entry.count / group.items.length >= 0.25
+    );
+    let displayName;
+    if (!localities.length) displayName = group.municipality;
+    else if (substantialLocalities.length <= 1) displayName = localities[0].name;
+    else displayName = group.municipality || localities[0].name;
     return {
-      title: namedVisits[namedVisits.length - 1].name,
-      titleSource: "last-stop",
+      ...group,
+      displayName,
+      photoCount: group.items.length,
+      dayCount: group.days.size,
+      visitCount: group.visits.size,
+    };
+  });
+}
+
+function compareTitleGroups(a, b) {
+  // Prevalence: distinct days, then photos, then visits. A later
+  // locality must exceed the earlier one, not merely tie it, so the
+  // title does not flip when a same-city photo is added.
+  return b.dayCount - a.dayCount ||
+    b.photoCount - a.photoCount ||
+    b.visitCount - a.visitCount ||
+    a.firstIndex - b.firstIndex;
+}
+
+function joinTitleNames(names) {
+  if (names.length <= 1) return names[0] || "";
+  if (names.length === 2) return `${names[0]} e ${names[1]}`;
+  return `${names.slice(0, -1).join(", ")} e ${names[names.length - 1]}`;
+}
+
+function automaticTripTitle(tripPhotos, visits, stopsById) {
+  const evidence = titleEvidence(tripPhotos, visits, stopsById);
+  const specifics = [];
+  const seenSpecifics = new Set();
+  evidence.forEach((item) => {
+    if (!item.specificName) return;
+    const key = normalizeTitleName(item.specificName);
+    if (seenSpecifics.has(key)) return;
+    seenSpecifics.add(key);
+    specifics.push(item.specificName);
+  });
+  const subtitleStops = specifics.slice(0, 3);
+  const subtitleHasMore = specifics.length > 3;
+
+  const groups = groupTitleEvidence(evidence);
+  if (groups.length) {
+    const totalEvidence = groups.reduce((sum, group) => sum + group.photoCount, 0);
+    const ranked = [...groups].sort(compareTitleGroups);
+    const substantial = groups
+      .filter((group) =>
+        group === ranked[0] ||
+        group.photoCount >= 2 ||
+        group.dayCount >= 2 ||
+        group.photoCount / totalEvidence >= 0.25
+      )
+      .sort((a, b) => a.firstIndex - b.firstIndex);
+    const shown = substantial.slice(0, 3);
+    const title = substantial.length > 3
+      ? `${shown[0].displayName} e altre città`
+      : joinTitleNames(shown.map((group) => group.displayName));
+    return {
+      title,
+      titleSource: substantial.length > 1 ? "multi-locality" : "locality",
+      subtitle: subtitleStops.join(" · "),
+      subtitleStops,
+      subtitleHasMore,
+      localityTitle: title,
+      titleNames: shown.map((group) => group.displayName),
+      titleHasMoreCities: substantial.length > 3,
     };
   }
-  if (tripPhotos.length === 1 && namedVisits.length > 0) {
-    return { title: namedVisits[0].name, titleSource: "position" };
+
+  if (specifics.length) {
+    // Old stop without locality evidence: keep the most frequent
+    // specific name provisionally (first on a tie), never invent a city.
+    const counts = new Map();
+    evidence.forEach((item) => {
+      if (!item.specificName) return;
+      const key = normalizeTitleName(item.specificName);
+      const entry = counts.get(key) || { name: item.specificName, count: 0, firstIndex: item.index };
+      entry.count += 1;
+      counts.set(key, entry);
+    });
+    const chosen = [...counts.values()]
+      .sort((a, b) => b.count - a.count || a.firstIndex - b.firstIndex)[0];
+    const rest = specifics.filter((name) => !sameTitleName(name, chosen.name)).slice(0, 3);
+    return {
+      title: chosen.name,
+      titleSource: "position",
+      subtitle: rest.join(" · "),
+      subtitleStops: rest,
+      subtitleHasMore: specifics.length > rest.length + 1,
+      localityTitle: null,
+      titleNames: [chosen.name],
+      titleHasMoreCities: false,
+    };
   }
+
   const firstTime = tripPhotos
     .map(parsePhotoDate)
     .filter((t) => t != null)
@@ -389,9 +620,54 @@ function tripTitle(tripPhotos, visits, titles) {
     return {
       title: `Viaggio del ${new Date(firstTime).toISOString().slice(0, 10)}`,
       titleSource: "date",
+      subtitle: "",
+      subtitleStops: [],
+      subtitleHasMore: false,
+      localityTitle: null,
+      titleNames: [],
+      titleHasMoreCities: false,
     };
   }
-  return { title: "Viaggio", titleSource: "fallback" };
+  return {
+    title: "Viaggio",
+    titleSource: "fallback",
+    subtitle: "",
+    subtitleStops: [],
+    subtitleHasMore: false,
+    localityTitle: null,
+    titleNames: [],
+    titleHasMoreCities: false,
+  };
+}
+
+function tripTitle(tripPhotos, visits, titles, stopsById) {
+  const automatic = automaticTripTitle(tripPhotos, visits, stopsById);
+  // Manual rename wins absolutely; keyed by anchor but resolved via
+  // any member, so it survives merges/splits and new photos.
+  for (const photo of tripPhotos) {
+    const manual = titles ? titles[photo.id] : null;
+    if (typeof manual === "string" && manual.trim()) {
+      const subtitleParts = [];
+      if (automatic.localityTitle && !sameTitleName(automatic.localityTitle, manual)) {
+        subtitleParts.push(automatic.localityTitle);
+      }
+      automatic.subtitleStops.forEach((name) => {
+        if (!subtitleParts.some((part) => sameTitleName(part, name))) subtitleParts.push(name);
+      });
+      const subtitleStops = subtitleParts.slice(0, 3);
+      return {
+        title: manual.trim(),
+        titleSource: "manual",
+        subtitle: subtitleStops.join(" · "),
+        subtitleStops,
+        subtitleHasMore: automatic.subtitleHasMore || subtitleParts.length > 3,
+        automaticTitle: automatic.title,
+        titleNames: [manual.trim()],
+        titleHasMoreCities: false,
+      };
+    }
+  }
+  return { ...automatic, automaticTitle: automatic.title };
 }
 
 // --- main aggregation ------------------------------------------------------
@@ -574,12 +850,18 @@ export function aggregateJourney({
       );
       const anchor = datedInTrip[0] || tripPhotos[0];
       const visits = buildVisits(tripPhotos, stops, o);
-      const { title, titleSource } = tripTitle(tripPhotos, visits, titles);
+      const { title, titleSource, subtitle, subtitleStops, subtitleHasMore, automaticTitle, titleNames, titleHasMoreCities } = tripTitle(tripPhotos, visits, titles, stopsById);
       return {
         key: `trip:${anchor.id}`,
         anchorPhotoId: anchor.id,
         title,
-        titleSource, // manual | last-stop | position | date | fallback
+        titleSource, // manual | locality | multi-locality | position | date | fallback
+        subtitle,
+        subtitleStops,
+        subtitleHasMore,
+        automaticTitle,
+        titleNames,
+        titleHasMoreCities,
         photoIds: tripPhotos.map((p) => p.id),
         photos: tripPhotos,
         startAt: isoOrNull(

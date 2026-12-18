@@ -5,6 +5,8 @@ import { useJourney } from "@/context/JourneyContext";
 import { useI18n } from "@/i18n/I18nContext";
 import { movePhotoToTrip } from "@/lib/aggregation";
 import { buildManualPhotoDate } from "@/lib/datelessPhoto";
+import { tripContext } from "@/lib/currentContext";
+import { formatTripSubtitle, formatTripTitle } from "@/lib/tripPresentation";
 
 // One explicit correction for a dateless photo: choose its trip, set
 // its date, or consciously leave it in "Da sistemare". Nothing is
@@ -26,8 +28,8 @@ export default function DatelessPhotoActions({ photo, primary = true }) {
       type: "SET_CORRECTIONS",
       corrections: movePhotoToTrip(state.corrections, photo.id, trip.key),
     });
-    dispatch({ type: "SET_ACTIVE_TRIP", key: trip.key });
-    toast.success(t("photo.saved_in_trip", trip.title));
+    dispatch({ type: "SET_CURRENT_CONTEXT", context: tripContext(trip) });
+    toast.success(t("photo.saved_in_trip", formatTripTitle(trip, t)));
     setOpen(false);
   };
 
@@ -111,7 +113,7 @@ export default function DatelessPhotoActions({ photo, primary = true }) {
               >
                 <option value="">{t("trips.choose_trip")}</option>
                 {aggregation.trips.map((trip) => (
-                  <option key={trip.key} value={trip.key}>{trip.title}</option>
+                  <option key={trip.key} value={trip.key}>{formatTripTitle(trip, t)}{formatTripSubtitle(trip, t) ? ` · ${formatTripSubtitle(trip, t)}` : ""}</option>
                 ))}
               </select>
               <button

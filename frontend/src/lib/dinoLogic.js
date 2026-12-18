@@ -448,21 +448,31 @@ export function recognitionAreaProposal(photo, group, stops) {
   );
   const rawPhotoName = String(photo?.placeName || photo?.placeMunicipality || "").trim();
   const photoName = isRealPlaceName(rawPhotoName) ? rawPhotoName : null;
+  const photoLocality = isRealPlaceName(photo?.placeLocality) ? photo.placeLocality.trim() : null;
+  const photoMunicipality = isRealPlaceName(photo?.placeMunicipality) ? photo.placeMunicipality.trim() : null;
   if (linkedStop) {
     const center = roundSearchCenter(linkedStop);
-    if (center) return { name: isRealPlaceName(linkedStop.name) ? linkedStop.name.trim() : photoName, center, source: "linked_place" };
-    if (isRealPlaceName(linkedStop.name)) return { name: linkedStop.name.trim(), center: null, source: "linked_place" };
+    const locality = isRealPlaceName(linkedStop.locality) ? linkedStop.locality.trim() : photoLocality || photoName;
+    const municipality = isRealPlaceName(linkedStop.municipality) ? linkedStop.municipality.trim() : photoMunicipality || photoName;
+    if (center) return { name: isRealPlaceName(linkedStop.name) ? linkedStop.name.trim() : photoName, locality, municipality, center, source: "linked_place" };
+    if (isRealPlaceName(linkedStop.name)) return { name: linkedStop.name.trim(), locality, municipality, center: null, source: "linked_place" };
   }
   if (photo?.gps && roundSearchCenter(photo.gps)) {
-    return { name: photoName, center: roundSearchCenter(photo.gps), source: "photo_place" };
+    return { name: photoName, locality: photoLocality, municipality: photoMunicipality, center: roundSearchCenter(photo.gps), source: "photo_place" };
   }
-  const groupGps = (group || []).find((item) => item.id !== photo?.id && item.gps)?.gps;
+  const groupPhoto = (group || []).find((item) => item.id !== photo?.id && item.gps);
+  const groupGps = groupPhoto?.gps;
   if (groupGps && roundSearchCenter(groupGps)) {
-    return { name: photoName, center: roundSearchCenter(groupGps), source: "trip_context" };
+    return {
+      name: photoName,
+      locality: photoLocality || (isRealPlaceName(groupPhoto.placeLocality) ? groupPhoto.placeLocality.trim() : null),
+      municipality: photoMunicipality || (isRealPlaceName(groupPhoto.placeMunicipality) ? groupPhoto.placeMunicipality.trim() : null),
+      center: roundSearchCenter(groupGps), source: "trip_context",
+    };
   }
   const center = contextSearchCenter(photo, group, stops, { includePhotoGps: false });
-  if (center) return { name: photoName, center, source: "trip_context" };
-  if (photoName) return { name: photoName, center: null, source: "photo_place" };
+  if (center) return { name: photoName, locality: photoLocality, municipality: photoMunicipality, center, source: "trip_context" };
+  if (photoName) return { name: photoName, locality: photoLocality || photoName, municipality: photoMunicipality || photoName, center: null, source: "photo_place" };
   return null;
 }
 

@@ -5,14 +5,14 @@ import { useI18n } from "@/i18n/I18nContext";
 import { formatShortDate, formatTime, uid } from "@/lib/format";
 import { stopFromPhoto } from "@/lib/journeyReducer";
 import PhotoPreview from "@/components/PhotoPreview";
-import { photosForActiveTrip } from "@/lib/activeTripMap";
+import { photosForContext } from "@/lib/activeTripMap";
 
 // Photos whose GPS pin is still grey, with a one-tap confirmation that
 // does not depend on precisely tapping the pin on the map.
 export default function ConfirmStopsList() {
-  const { state, dispatch, activeTrip } = useJourney();
+  const { state, dispatch, aggregation, currentContext } = useJourney();
   const { t, locale } = useI18n();
-  const pending = photosForActiveTrip(state.photos, activeTrip).filter(
+  const pending = photosForContext(state.photos, currentContext, aggregation).filter(
     (p) => p.gps && !(p.linkedStopIds || []).length
   );
   if (pending.length === 0) return null;

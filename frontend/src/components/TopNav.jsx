@@ -15,9 +15,10 @@ const LOCALE_LABEL = { en: "EN", it: "IT" };
 
 export default function TopNav() {
   const location = useLocation();
-  const { state } = useJourney();
+  const { state, aggregation } = useJourney();
   const { t, locale, setLocale, locales } = useI18n();
   const photoCount = state.photos.length;
+  const inboxCount = aggregation?.inbox?.photos?.length || 0;
   const links = buildLinks(t);
 
   return (
@@ -59,7 +60,12 @@ export default function TopNav() {
                 }`
               }
             >
-              <l.icon size={16} />
+              <span className="relative inline-flex">
+                <l.icon size={16} />
+                {l.to === "/photos" && inboxCount > 0 && (
+                  <span aria-label={t("context.inbox_strip", inboxCount)} className="absolute -right-2.5 -top-2.5 flex min-h-[18px] min-w-[18px] items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-bold text-white">{inboxCount}</span>
+                )}
+              </span>
               {l.label}
             </NavLink>
           ))}
@@ -106,9 +112,15 @@ export default function TopNav() {
         {links.map((l) => {
           const isActive = l.end ? location.pathname === l.to : location.pathname.startsWith(l.to);
           return (
-            <NavLink key={l.to} to={l.to} end={l.end} data-testid={`${l.testId}-mobile`}
+            <NavLink key={l.to} to={l.to} end={l.end} aria-current={isActive ? "page" : undefined} data-testid={`${l.testId}-mobile`}
               className={`flex min-h-[56px] min-w-0 flex-col items-center justify-center gap-0.5 px-1 py-1 text-[11px] font-medium ${isActive ? "text-vintago-terracotta" : "text-vintago-ink-soft"}`}>
-              <l.icon size={19} /><span className="max-w-full truncate">{l.label}</span>
+              <span className="relative inline-flex">
+                <l.icon size={19} />
+                {l.to === "/photos" && inboxCount > 0 && (
+                  <span aria-label={t("context.inbox_strip", inboxCount)} className="absolute -right-3 -top-2 flex min-h-[18px] min-w-[18px] items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-bold text-white">{inboxCount}</span>
+                )}
+              </span>
+              <span className="max-w-full truncate">{l.label}</span>
             </NavLink>
           );
         })}

@@ -4,6 +4,8 @@ import { loadJourney, saveJourney, clearJourney } from "@/lib/storage";
 import { useI18n } from "@/i18n/I18nContext";
 import { initialJourneyState as initialState, journeyReducer as reducer } from "@/lib/journeyReducer";
 import { aggregateJourney } from "@/lib/aggregation";
+import { contextPhotos, normalizeStoredContext, resolveCurrentContext, sameContext } from "@/lib/currentContext";
+import { formatTripTitle } from "@/lib/tripPresentation";
 import { buildReverseGeocodeUrl, placeLabelFromNominatim } from "@/lib/placeNaming";
 
 const STORAGE_KEY = "vintago_journey_v1";
@@ -25,6 +27,7 @@ export function JourneyProvider({ children }) {
       photos: state.photos, stops: state.stops, home: state.home,
       corrections: state.corrections, titles: state.titles,
       activeTripKey: state.activeTripKey,
+      currentContext: state.currentContext,
       createdAt: state.createdAt, updatedAt: state.updatedAt,
     });
     if (!saved && !saveFailedRef.current) {
@@ -74,16 +77,58 @@ export function JourneyProvider({ children }) {
     corrections: state.corrections, titles: state.titles,
   }), [state.photos, state.stops, state.home, state.corrections, state.titles]);
 
-  const activeTrip = useMemo(() => (
-    aggregation.trips.find((trip) => trip.key === state.activeTripKey) || aggregation.trips[aggregation.trips.length - 1] || null
-  ), [aggregation.trips, state.activeTripKey]);
+  const storedContext = useMemo(
+    () => normalizeStoredContext(state.currentContext, state.activeTripKey, aggregation),
+    [state.currentContext, state.activeTripKey, aggregation]
+  );
+  const resolvedContext = useMemo(
+    () => resolveCurrentContext(storedContext, aggregation),
+    [storedContext, aggregation]
+  );
+  const currentContext = resolvedContext.context;
+  const activeTrip = resolvedContext.trip;
+  const currentContextPhotos = useMemo(
+    () => contextPhotos(currentContext, aggregation),
+    [currentContext, aggregation]
+  );
+
+  // Persist the resolved context. If the stored one disappeared
+  // (merge/split/delete/home change) the switch is announced, never
+  // silent; ordinary key changes following the same photos are not.
+  const announcedContextRef = useRef(null);
+  useEffect(() => {
+    if (!state.hydrated) return;
+    if (!sameContext(storedContext, currentContext)) {
+      dispatch({ type: "SET_CURRENT_CONTEXT", context: currentContext });
+      const identity = currentContext
+        ? currentContext.kind === "trip" ? currentContext.key : currentContext.kind
+        : "none";
+      const samePhotos = storedContext?.kind === "trip" && currentContext?.kind === "trip" &&
+        (storedContext.photoIds || []).length === (currentContext.photoIds || []).length &&
+        (storedContext.photoIds || []).every((id) => (currentContext.photoIds || []).includes(id));
+      if (resolvedContext.changed && storedContext && !samePhotos && announcedContextRef.current !== identity) {
+        announcedContextRef.current = identity;
+        const label = currentContext?.kind === "trip"
+          ? formatTripTitle(activeTrip, t)
+          : currentContext?.kind === "inbox"
+            ? t("trips.inbox")
+            : currentContext?.kind === "home"
+              ? t("trips.home_photos")
+              : null;
+        if (label) toast.info(t("context.changed_announce", label));
+      }
+    }
+  }, [state.hydrated, storedContext, currentContext, resolvedContext.changed, activeTrip, t]);
 
   const clearAll = useCallback(() => {
     clearJourney(STORAGE_KEY);
     dispatch({ type: "CLEAR_ALL" });
   }, []);
 
-  const value = useMemo(() => ({ state, dispatch, clearAll, aggregation, activeTrip }), [state, clearAll, aggregation, activeTrip]);
+  const value = useMemo(() => ({
+    state, dispatch, clearAll, aggregation, activeTrip,
+    currentContext, currentContextPhotos,
+  }), [state, clearAll, aggregation, activeTrip, currentContext, currentContextPhotos]);
   return <JourneyContext.Provider value={value}>{children}</JourneyContext.Provider>;
 }
 

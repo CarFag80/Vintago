@@ -124,6 +124,8 @@ export default function DinoPanel({ photo, allPhotos = [], buttonLabel = null, s
       [...ordered.results, ...ordered.nearbyProposals],
       {
         areaName: selectedArea?.name || null,
+        areaLocality: selectedArea?.locality || photo.placeLocality || null,
+        areaMunicipality: selectedArea?.municipality || photo.placeMunicipality || null,
         areaSource: selectedAreaSource,
         photoHasGps: Boolean(photo.gps),
       }
@@ -160,11 +162,15 @@ export default function DinoPanel({ photo, allPhotos = [], buttonLabel = null, s
     try {
       const genericFallback = isRealPlaceName(photo.placeMunicipality) ? {
         name: genericNatureLabel(placeType === "beach" ? "beach" : "place", photo.placeMunicipality.trim()),
+        locality: photo.placeLocality || photo.placeMunicipality.trim(),
+        municipality: photo.placeMunicipality.trim(),
         lat: center.lat, lng: center.lng,
       } : isRealPlaceName(selectedArea?.name) ? {
         // A real area name chosen by the user stays selectable. An
         // unnamed trip-context centre never becomes a fake place name.
         name: selectedArea.name.trim(),
+        locality: selectedArea.locality || selectedArea.name.trim(),
+        municipality: selectedArea.municipality || selectedArea.locality || selectedArea.name.trim(),
         lat: center.lat, lng: center.lng,
       } : null;
       const candidateSet = await findDinoCandidateSet({
@@ -376,7 +382,7 @@ export default function DinoPanel({ photo, allPhotos = [], buttonLabel = null, s
         {proposedArea?.center && !selectedArea && (
           <button
             type="button"
-            onClick={() => chooseArea({ name: isRealPlaceName(proposedArea.name) ? proposedArea.name.trim() : null, center: proposedArea.center }, proposedArea.source || "trip_context")}
+            onClick={() => chooseArea({ name: isRealPlaceName(proposedArea.name) ? proposedArea.name.trim() : null, locality: proposedArea.locality || null, municipality: proposedArea.municipality || null, center: proposedArea.center }, proposedArea.source || "trip_context")}
             className="mt-2 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full border border-vintago-moss bg-white px-5 py-3 font-medium text-vintago-ink"
           >
             <MapPin size={18} className="text-vintago-moss" />
@@ -419,7 +425,7 @@ export default function DinoPanel({ photo, allPhotos = [], buttonLabel = null, s
                   key={`${place.lat}-${place.lng}-${index}`}
                   type="button"
                   onClick={() => {
-                    chooseArea({ name: isRealPlaceName(place.name) ? place.name.trim() : null, center: roundSearchCenter(place) });
+                    chooseArea({ name: isRealPlaceName(place.name) ? place.name.trim() : null, locality: place.locality || null, municipality: place.municipality || place.locality || null, kind: place.kind || null, center: roundSearchCenter(place) });
                     setQuery(place.name);
                     setPlaceResults([]);
                   }}

@@ -264,3 +264,39 @@ test("placeholder cannot be persisted as proposal or saved stop", () => {
   expect(journeyReducer(state, { type: "ADD_STOP", stop: badStop })).toBe(state);
   expect(journeyReducer(state, { type: "ASSOCIATE_STOP", photoIds: ["p1"], stop: badStop })).toBe(state);
 });
+
+test("hydrate migrates legacy activeTripKey and context selection syncs it", () => {
+  const hydrated = journeyReducer(initialJourneyState, {
+    type: "HYDRATE",
+    payload: { photos: [photo()], stops: [], activeTripKey: "trip:p1" },
+  });
+  expect(hydrated.currentContext).toMatchObject({ kind: "trip", key: "trip:p1" });
+  const inbox = journeyReducer(hydrated, {
+    type: "SET_CURRENT_CONTEXT", context: { kind: "inbox" },
+  });
+  expect(inbox.currentContext).toEqual({ kind: "inbox" });
+  expect(inbox.activeTripKey).toBeNull();
+  const cleared = journeyReducer(inbox, { type: "CLEAR_ALL" });
+  expect(cleared.currentContext).toBeNull();
+});
+
+test("locality survives stop association, dedupe and GPS re-import", () => {
+  const state = { ...initialJourneyState, hydrated: true, photos: [photo()] };
+  const stop = {
+    id: "s1", name: "Vittoriano", lat: 41.8955, lng: 12.4823,
+    photoIds: ["p1"], source: "manual", confirmed: true,
+    locality: "Roma", municipality: "Roma", kind: "specific", placeScope: "specific",
+  };
+  const next = journeyReducer(state, { type: "ADD_STOP", stop });
+  expect(next.stops[0]).toMatchObject({ locality: "Roma", municipality: "Roma", kind: "specific" });
+
+  const merged = mergePhoto(
+    photo({ placeLocality: "Roma", placeMunicipality: "Roma" }),
+    photo({ gps: null, exifStatus: "no_gps" })
+  );
+  expect(merged).toMatchObject({ placeLocality: "Roma", placeMunicipality: "Roma" });
+  const corrected = mergePhoto(merged, photo({
+    gps: { lat: 40.8518, lng: 14.2681 }, placeLocality: "Napoli", placeMunicipality: "Napoli",
+  }));
+  expect(corrected).toMatchObject({ placeLocality: "Napoli", placeMunicipality: "Napoli" });
+});

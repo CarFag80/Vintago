@@ -59,7 +59,8 @@ export default function ExportActions() {
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-3" data-testid="export-actions">
+    <div data-testid="export-actions">
+      <div className="flex flex-wrap items-center gap-3">
       <button
         onClick={handleExport}
         disabled={busy || state.photos.length === 0}
@@ -69,13 +70,17 @@ export default function ExportActions() {
         <Download size={16} />
         {t("export.export")}
       </button>
-
+      <p className="text-sm text-vintago-ink-soft">{t("export.scope")}</p>
+      </div>
+      <details className="mt-4 rounded-3xl border border-vintago-border/60 bg-vintago-surface p-4">
+        <summary className="flex min-h-[44px] cursor-pointer items-center font-medium text-vintago-ink">{t("trips.other_options")}</summary>
+        <p className="mt-2 text-sm leading-relaxed text-vintago-ink-soft">{t("export.confirm_body")}</p>
       <AlertDialog>
         <AlertDialogTrigger asChild>
           <button
             data-testid="clear-all-button"
             disabled={state.photos.length === 0 && state.stops.length === 0}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-transparent border border-vintago-border hover:bg-vintago-surface-container disabled:opacity-50 disabled:cursor-not-allowed text-vintago-ink-soft px-6 py-2.5 font-medium transition-colors"
+            className="mt-3 inline-flex min-h-[44px] items-center gap-2 rounded-full bg-transparent border border-vintago-border hover:bg-vintago-surface-container disabled:opacity-50 disabled:cursor-not-allowed text-vintago-ink-soft px-6 py-2.5 font-medium transition-colors"
           >
             <Trash2 size={16} />
             {t("export.clear")}
@@ -116,6 +121,7 @@ export default function ExportActions() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      </details>
     </div>
   );
 }

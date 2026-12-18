@@ -28,6 +28,7 @@ test("parses Photon results into tappable places", () => {
       name: "Coltodino",
       detail: "Fara in Sabina, Italia",
       locality: "Coltodino",
+      municipality: "Fara in Sabina",
       lat: 42.2,
       lng: 12.71,
       kind: "locality",
@@ -71,7 +72,7 @@ test("parses a street result with locality context", () => {
     },
     "Via Farense Coltodino"
   );
-  expect(results[0]).toMatchObject({ name: "Via Farense", locality: "Coltodino", kind: "street" });
+  expect(results[0]).toMatchObject({ name: "Via Farense", locality: "Coltodino", municipality: "Fara in Sabina", kind: "street" });
   expect(results[0].detail).toContain("Fara in Sabina");
 });
 

@@ -54,8 +54,10 @@ export default function HomeSettings() {
 
   return (
     <details className="rounded-3xl border border-vintago-border/60 bg-vintago-surface p-5">
-      <summary className="flex min-h-[44px] cursor-pointer items-center gap-2 font-medium text-vintago-ink">
-        <Home size={18} /> {state.home ? t("trips.home_saved", state.home.name) : t("trips.home_title")}
+      <summary className="flex min-h-[48px] cursor-pointer items-center gap-2 font-medium text-vintago-ink">
+        <Home size={18} aria-hidden="true" />
+        <span className="min-w-0 flex-1 break-words">{t("trips.home_row", state.home?.name || "")}</span>
+        <span className="shrink-0 text-sm font-medium text-vintago-terracotta">{t("trips.home_edit")}</span>
       </summary>
       <p className="mt-2 text-sm text-vintago-ink-soft">{t("trips.home_body")}</p>
       {!proposal && (

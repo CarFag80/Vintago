@@ -8,6 +8,7 @@ export const initialJourneyState = {
   corrections: { mergePairs: [], splitAt: [], movePhoto: {} },
   titles: {},
   activeTripKey: null,
+  currentContext: null,
   createdAt: null,
   updatedAt: null,
   hydrated: false,
@@ -40,9 +41,11 @@ export function mergePhoto(existing, incoming) {
     manualDayKey: manualDate ? existing.manualDayKey || existing.dayKey : existing.manualDayKey || null,
     manualTimeKnown: manualDate ? Boolean(existing.manualTimeKnown) : Boolean(existing.manualTimeKnown),
     cameraModel: incoming.cameraModel || existing.cameraModel || null,
-    placeName: existing.placeName || incoming.placeName,
-    placeLocality: existing.placeLocality || incoming.placeLocality,
-    placeMunicipality: existing.placeMunicipality || incoming.placeMunicipality,
+    // A re-import with a corrected GPS position brings its own locality;
+    // a stripped copy without GPS must not erase the known one.
+    placeName: incoming.gps && incoming.placeName ? incoming.placeName : existing.placeName || incoming.placeName,
+    placeLocality: incoming.gps && incoming.placeLocality ? incoming.placeLocality : existing.placeLocality || incoming.placeLocality,
+    placeMunicipality: incoming.gps && incoming.placeMunicipality ? incoming.placeMunicipality : existing.placeMunicipality || incoming.placeMunicipality,
     placeNameVersion: existing.placeNameVersion || incoming.placeNameVersion,
     previewUrl: keepPreview ? existing.previewUrl : incoming.previewUrl,
     previewStatus: keepPreview ? existing.previewStatus : incoming.previewStatus,
@@ -109,6 +112,10 @@ export function dedupeStops(photos = [], stops = []) {
       ...existing, ...preferred,
       id: existing.id,
       name: preferred.name || existing.name,
+      locality: preferred.locality || existing.locality || stop.locality || null,
+      municipality: preferred.municipality || existing.municipality || stop.municipality || null,
+      kind: preferred.kind || existing.kind || stop.kind || null,
+      placeScope: preferred.placeScope || existing.placeScope || stop.placeScope || null,
       lat: preferred.lat, lng: preferred.lng,
       confirmed: Boolean(existing.confirmed || stop.confirmed),
       photoIds: Array.from(new Set([...(existing.photoIds || []), ...photoIds])),
@@ -171,7 +178,8 @@ export function journeyReducer(state, action) {
         home: payload.home || null,
         corrections: payload.corrections || { mergePairs: [], splitAt: [], movePhoto: {} },
         titles: payload.titles || {},
-        activeTripKey: payload.activeTripKey || null,
+        activeTripKey: payload.currentContext?.kind === "trip" ? payload.currentContext.key : payload.activeTripKey || null,
+        currentContext: payload.currentContext || (payload.activeTripKey ? { kind: "trip", key: payload.activeTripKey, photoIds: [] } : null),
         createdAt: payload.createdAt || null,
         updatedAt: payload.updatedAt || null,
         hydrated: true,
@@ -219,7 +227,7 @@ export function journeyReducer(state, action) {
     case "REMOVE_ALL_PHOTOS": {
       // Manual stops stay, simply unlinked from the deleted photos.
       const stops = state.stops.filter((s) => s.source === "manual").map((s)=>({ ...s, photoIds: [] }));
-      return { ...state, photos: [], stops, corrections: { mergePairs: [], splitAt: [], movePhoto: {} }, titles: {}, activeTripKey: null, updatedAt: new Date().toISOString() };
+      return { ...state, photos: [], stops, corrections: { mergePairs: [], splitAt: [], movePhoto: {} }, titles: {}, activeTripKey: null, currentContext: null, updatedAt: new Date().toISOString() };
     }
     case "ASSOCIATE_STOP": {
       // Recognition/manual association reuses an existing stop for the
@@ -244,6 +252,10 @@ export function journeyReducer(state, action) {
             lat: incoming.lat,
             lng: incoming.lng,
             source: incoming.source || existing.source,
+            locality: incoming.locality || existing.locality || null,
+            municipality: incoming.municipality || existing.municipality || null,
+            kind: incoming.kind || existing.kind || null,
+            placeScope: incoming.placeScope || existing.placeScope || null,
             sourceRef: incoming.sourceRef || existing.sourceRef,
             confirmed: true,
             photoIds: Array.from(new Set([...(existing.photoIds || []), ...photoIds])),
@@ -358,7 +370,21 @@ export function journeyReducer(state, action) {
     case "SET_TITLES":
       return { ...state, titles: action.titles || {}, updatedAt: new Date().toISOString() };
     case "SET_ACTIVE_TRIP":
-      return { ...state, activeTripKey: action.key || null };
+      return {
+        ...state,
+        activeTripKey: action.key || null,
+        currentContext: action.key
+          ? { kind: "trip", key: action.key, photoIds: action.photoIds || state.currentContext?.photoIds || [] }
+          : null,
+      };
+    case "SET_CURRENT_CONTEXT": {
+      const context = action.context || null;
+      return {
+        ...state,
+        currentContext: context,
+        activeTripKey: context?.kind === "trip" ? context.key : null,
+      };
+    }
     case "UPDATE_PHOTO_DATE": {
       const photos = state.photos.map((photo) =>
         photo.id === action.id && action.date?.dateTaken
@@ -390,6 +416,10 @@ export function stopFromPhoto(photo, name, uid) {
     lat: photo.gps.lat,
     lng: photo.gps.lng,
     photoIds: [photo.id],
+    locality: photo.placeLocality || null,
+    municipality: photo.placeMunicipality || null,
+    kind: photo.placeKind || null,
+    placeScope: "specific",
     source: "exif",
     confirmed: true,
     createdAt: new Date().toISOString(),

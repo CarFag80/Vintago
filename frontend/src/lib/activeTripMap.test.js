@@ -112,14 +112,14 @@ test("route legend is full width above the buttons, never squeezed beside them",
 test("map components are scoped to the active trip and frame with padding", () => {
   const read = (rel) => fs.readFileSync(path.join(__dirname, rel), "utf8");
   const map = read("../components/JourneyMap.jsx");
-  expect(map).toContain("photosForActiveTrip");
-  expect(map).toContain("stopsForActiveTrip");
+  expect(map).toContain("photosForContext");
+  expect(map).toContain("stopsForContext");
   expect(map).toContain("mapFitSignature");
   expect(map).toContain("flyToBounds");
   expect(map).toContain("padding");
-  expect(read("../components/StopsList.jsx")).toContain("stopsForActiveTrip");
-  expect(read("../components/ConfirmStopsList.jsx")).toContain("photosForActiveTrip");
-  expect(read("../pages/MapPage.jsx")).toContain('t("trips.fit_trip")');
+  expect(read("../components/StopsList.jsx")).toContain("stopsForContext");
+  expect(read("../components/ConfirmStopsList.jsx")).toContain("photosForContext");
+  expect(read("../pages/MapPage.jsx")).toContain('t("context.fit_context")');
 });
 
 

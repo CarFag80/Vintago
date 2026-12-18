@@ -1,6 +1,6 @@
-// Everything shown on the Map page belongs to the trip the user is
-// viewing ("Stai guardando: …"): pins, route, side panel and counts.
-// Photos/stops from other trips must never leak into that view.
+// Everything shown on the Map page belongs to the open context (a trip,
+// To sort out, or Photos at home): pins, route, side panel and counts.
+// Photos/stops from another context must never leak into that view.
 export function activeTripPhotoIds(activeTrip) {
   return new Set(activeTrip?.photoIds || (activeTrip?.photos || []).map((p) => p.id));
 }
@@ -123,6 +123,7 @@ export function focusedPhotoMapData({
   stops = [],
   aggregation = null,
   activeTrip = null,
+  currentContext = null,
   photoId = null,
 } = {}) {
   if (!photoId) return null;
@@ -150,17 +151,26 @@ export function focusedPhotoMapData({
       ? { lat: photo.gps.lat, lng: photo.gps.lng, name: photo.placeName || "", stopId: null, photoId: photo.id }
       : null;
 
-  if (trip && activeTrip && trip.key === activeTrip.key) {
-    const tripPhotos = photosForActiveTrip(photos, activeTrip);
-    const tripStops = stopsForActiveTrip(stops, photos, activeTrip);
+  const focusedContext = trip
+    ? { kind: "trip", key: trip.key }
+    : { kind: bucket };
+  const openContext = currentContext || (activeTrip ? { kind: "trip", key: activeTrip.key } : null);
+  const isCurrentContext = Boolean(openContext) &&
+    openContext.kind === focusedContext.kind &&
+    (focusedContext.kind !== "trip" || openContext.key === focusedContext.key);
+  if (isCurrentContext) {
+    const contextPhotos = photosForContext(photos, openContext, aggregation);
+    const contextStops = stopsForContext(stops, photos, openContext, aggregation);
     return {
       photo,
       bucket,
       trip,
+      context: focusedContext,
       isActiveTrip: true,
-      photos: tripPhotos,
-      stops: tripStops,
-      routePoints: routePointsForActiveTrip(activeTrip, tripStops),
+      isCurrentContext: true,
+      photos: contextPhotos,
+      stops: contextStops,
+      routePoints: routePointsForContext(openContext, aggregation, contextStops),
       point,
       stop,
     };
@@ -170,11 +180,43 @@ export function focusedPhotoMapData({
     photo,
     bucket,
     trip,
+    context: focusedContext,
     isActiveTrip: false,
+    isCurrentContext: false,
     photos: [photo],
     stops: linkedStops,
     routePoints: [],
     point,
     stop,
   };
+}
+
+
+export function contextPhotoIds(context, aggregation) {
+  if (!context) return new Set();
+  if (context.kind === "inbox") return new Set(aggregation?.inbox?.photoIds || []);
+  if (context.kind === "home") return new Set(aggregation?.home?.photoIds || []);
+  const trip = (aggregation?.trips || []).find((item) => item.key === context.key);
+  return new Set(trip?.photoIds || []);
+}
+
+export function photosForContext(photos = [], context, aggregation) {
+  const ids = contextPhotoIds(context, aggregation);
+  return photos.filter((photo) => ids.has(photo.id));
+}
+
+export function stopsForContext(stops = [], photos = [], context, aggregation) {
+  const ids = contextPhotoIds(context, aggregation);
+  const linkedStopIds = new Set(
+    photos.filter((photo) => ids.has(photo.id)).flatMap((photo) => photo.linkedStopIds || [])
+  );
+  return stops.filter(
+    (stop) => linkedStopIds.has(stop.id) || (stop.photoIds || []).some((photoId) => ids.has(photoId))
+  );
+}
+
+export function routePointsForContext(context, aggregation, stops = []) {
+  if (context?.kind !== "trip") return [];
+  const trip = (aggregation?.trips || []).find((item) => item.key === context.key);
+  return routePointsForActiveTrip(trip, stops);
 }

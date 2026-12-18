@@ -177,3 +177,30 @@ test("changing place keeps one stop and one link", () => {
   expect(next.stops[0].name).toBe("Via XXIV Maggio");
   expect(next.photos[0].linkedStopIds).toEqual(["a"]);
 });
+
+test("manual date survives stripped re-import and prevails", () => {
+  const manual = {
+    id: "v", fileName: "v.jpg", dateTaken: "2026-06-15T08:30:00.000Z", dayKey: "2026-06-15",
+    dateSource: "manual", manualDateTaken: "2026-06-15T08:30:00.000Z", manualDayKey: "2026-06-15",
+    gps: { lat: 41.9022, lng: 12.4539 }, linkedStopIds: ["area"], status: "confirmed",
+  };
+  const stripped = { ...manual, dateTaken: null, dayKey: "unknown", dateSource: null, gps: null, linkedStopIds: [] };
+  let state = journeyReducer({ ...initialJourneyState, photos: [manual], stops: [{ id: "area", name: "Città del Vaticano", lat: 41.9022, lng: 12.4539, confirmed: true, photoIds: ["v"] }] }, { type: "ADD_PHOTOS", photos: [stripped] });
+  expect(state.photos[0]).toMatchObject({ dateTaken: manual.dateTaken, dayKey: "2026-06-15", dateSource: "manual" });
+});
+
+test("specific proposal can replace generic area with one linked stop", () => {
+  const photo = { id: "v", linkedStopIds: ["area"], placeMunicipality: "Città del Vaticano", gps: { lat: 41.9022, lng: 12.4539 }, status: "confirmed" };
+  const area = { id: "area", name: "Città del Vaticano", placeScope: "area", lat: 41.9022, lng: 12.4539, confirmed: true, photoIds: ["v"] };
+  let state = { ...initialJourneyState, photos: [photo], stops: [area] };
+  state = journeyReducer(state, { type: "SET_PLACE_PROPOSAL", photoIds: ["v"], proposal: { status: "needs_confirmation", candidates: [{ name: "Piazza San Pietro", lat: 41.9022, lng: 12.4568 }], primaryIndex: 0 } });
+  expect(state.photos[0].placeProposal.candidates[0].name).toBe("Piazza San Pietro");
+  expect(state.photos[0].status).toBe("needs_confirmation");
+
+  const specific = { id: "specific", name: "Piazza San Pietro", placeScope: "specific", source: "dino", lat: 41.9022, lng: 12.4568, confirmed: true, photoIds: ["v"] };
+  state = journeyReducer(state, { type: "ADD_STOP", stop: specific });
+  expect(state.photos[0].linkedStopIds).toHaveLength(1);
+  expect(state.stops[0]).toMatchObject({ name: "Piazza San Pietro", placeScope: "specific" });
+  expect(state.photos[0].placeProposal).toBeNull();
+  expect(state.stops.filter((stop) => (stop.photoIds || []).includes("v"))).toHaveLength(1);
+});

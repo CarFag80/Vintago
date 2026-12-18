@@ -24,3 +24,16 @@ test("tablet uses bottom navigation before the desktop header can crowd", () => 
   expect(nav).toContain("lg:flex");
   expect(nav).toContain("lg:hidden");
 });
+
+test("dateless actions and focused map stay usable on phone and desktop", () => {
+  const actions = read("src/components/DatelessPhotoActions.jsx");
+  const card = read("src/components/TimelineDayCard.jsx");
+  const map = read("src/pages/MapPage.jsx");
+  expect(actions).toContain("min-h-[52px]");
+  expect(actions).toContain("sm:grid-cols-2");
+  expect(actions).toContain("w-full");
+  expect(card).toContain("DatelessPhotoActions");
+  expect(card).toContain("/map?photo=");
+  expect(map).toContain("focused-photo-banner");
+  expect(map).toContain("lg:grid-cols-[minmax(0,1fr)_22rem]");
+});

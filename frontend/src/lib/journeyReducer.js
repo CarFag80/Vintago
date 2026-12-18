@@ -24,12 +24,19 @@ export function mergePhoto(existing, incoming) {
   const linkedStopIds = existing.linkedStopIds || [];
   const keepPreview =
     incoming.previewStatus === "unavailable" && existing.previewUrl;
+  const manualDate = existing.dateSource === "manual" && existing.dateTaken;
   return {
     ...existing,
     ...incoming,
-    // A stripped copy must not erase facts read from an earlier original.
-    dateTaken: incoming.dateTaken || existing.dateTaken || null,
-    dayKey: incoming.dateTaken ? incoming.dayKey : existing.dayKey || incoming.dayKey || "unknown",
+    // A manual date correction prevails over every re-import, including
+    // a stripped copy with no date. Otherwise a stripped copy must not
+    // erase facts read from an earlier original.
+    dateTaken: manualDate ? existing.dateTaken : incoming.dateTaken || existing.dateTaken || null,
+    dayKey: manualDate ? existing.dayKey : incoming.dateTaken ? incoming.dayKey : existing.dayKey || incoming.dayKey || "unknown",
+    dateSource: manualDate ? "manual" : incoming.dateSource || existing.dateSource || null,
+    manualDateTaken: manualDate ? existing.manualDateTaken || existing.dateTaken : existing.manualDateTaken || null,
+    manualDayKey: manualDate ? existing.manualDayKey || existing.dayKey : existing.manualDayKey || null,
+    manualTimeKnown: manualDate ? Boolean(existing.manualTimeKnown) : Boolean(existing.manualTimeKnown),
     cameraModel: incoming.cameraModel || existing.cameraModel || null,
     placeName: existing.placeName || incoming.placeName,
     placeLocality: existing.placeLocality || incoming.placeLocality,
@@ -69,6 +76,8 @@ function preferredStop(a, b) {
   const score = (stop) => {
     let value = 0;
     if (stop.confirmed) value += 10;
+    if (stop.placeScope === "specific") value += 8;
+    if (stop.placeScope === "area" || stop.source === "generic_fallback") value -= 8;
     if (stop.source === "manual" || stop.source === "dino") value += 5;
     const name = normalizeStopName(stop.name);
     if (name && !/^(tappa|stop|luogo|place)\b/.test(name)) value += Math.min(name.length, 40) / 10;
@@ -108,11 +117,13 @@ export function dedupeStops(photos = [], stops = []) {
     const chosen = linked[0] ? [linked[0]] : [];
     const chosenStop = chosen[0] ? cleanStops.find((stop) => stop.id === chosen[0]) : null;
     const confirmed = Boolean(chosenStop && chosenStop.confirmed !== false);
+    const genericArea = Boolean(chosenStop && (chosenStop.placeScope === "area" || chosenStop.source === "generic_fallback"));
+    const proposal = confirmed && !genericArea ? null : photo.placeProposal || null;
     return {
       ...photo,
       linkedStopIds: chosen,
-      placeProposal: confirmed ? null : photo.placeProposal || null,
-      status: confirmed ? "confirmed" : photo.gps || photo.placeProposal || chosen.length ? "needs_confirmation" : "unknown_location",
+      placeProposal: proposal,
+      status: proposal ? "needs_confirmation" : confirmed ? "confirmed" : photo.gps || chosen.length ? "needs_confirmation" : "unknown_location",
     };
   });
   const finalStops = cleanStops.map((stop) => ({
@@ -299,9 +310,21 @@ export function journeyReducer(state, action) {
     }
     case "SET_PLACE_PROPOSAL": {
       const photoIds = new Set(action.photoIds || []);
+      const normalize = (name) => String(name || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+      const canPropose = (photo) => {
+        const linked = state.stops.filter((stop) => (photo.linkedStopIds || []).includes(stop.id));
+        if (!linked.length) return true;
+        // A generic saved area can still receive a specific-place
+        // hypothesis; a specific saved place always wins.
+        return linked.every((stop) =>
+          stop.placeScope === "area" ||
+          stop.source === "generic_fallback" ||
+          (photo.placeMunicipality && normalize(stop.name) === normalize(photo.placeMunicipality))
+        );
+      };
       const photos = state.photos.map((photo) =>
-        photoIds.has(photo.id) && !(photo.linkedStopIds || []).length
-          ? { ...photo, placeProposal: action.proposal || null, status: action.proposal ? "needs_confirmation" : photo.gps ? "needs_confirmation" : "unknown_location" }
+        photoIds.has(photo.id) && canPropose(photo)
+          ? { ...photo, placeProposal: action.proposal || null, status: action.proposal ? "needs_confirmation" : (photo.linkedStopIds || []).length ? "confirmed" : photo.gps ? "needs_confirmation" : "unknown_location" }
           : photo
       );
       return { ...state, photos, updatedAt: new Date().toISOString() };
@@ -325,6 +348,19 @@ export function journeyReducer(state, action) {
       return { ...state, titles: action.titles || {}, updatedAt: new Date().toISOString() };
     case "SET_ACTIVE_TRIP":
       return { ...state, activeTripKey: action.key || null };
+    case "UPDATE_PHOTO_DATE": {
+      const photos = state.photos.map((photo) =>
+        photo.id === action.id && action.date?.dateTaken
+          ? { ...photo, ...action.date }
+          : photo
+      );
+      const corrections = { ...(state.corrections || { mergePairs: [], splitAt: [], movePhoto: {} }) };
+      if (corrections.movePhoto?.[action.id] === "inbox") {
+        corrections.movePhoto = { ...corrections.movePhoto };
+        delete corrections.movePhoto[action.id];
+      }
+      return { ...state, photos, corrections, updatedAt: new Date().toISOString() };
+    }
     case "UPDATE_PHOTO_PLACE":
       return { ...state, photos: state.photos.map((p) => p.id === action.id ? { ...p, ...action.place } : p), updatedAt: new Date().toISOString() };
     case "SET_ERROR":

@@ -382,3 +382,29 @@ test("Altare della Patria and Vittoriano variants merge into one candidate", () 
   expect(merged).toHaveLength(1);
   expect(merged[0].aliasNames).toContain("Vittoriano");
 });
+
+test("Vatican generic area nearby proposals include St Peter's Square without auto-saving", async () => {
+  mockFetch({
+    wikidata: wikidataPayload([
+      binding({ id: "Q12512", label: "Basilica di San Pietro", point: "Point(12.4539 41.9022)", type: "Q16970", image: "http://commons.wikimedia.org/wiki/Special:FilePath/Basilica.jpg", sitelinks: "100" }),
+    ]),
+    overpass: {
+      elements: [
+        { type: "way", id: 100, center: { lat: 41.9022, lon: 12.4568 }, tags: { name: "Piazza San Pietro", place: "square" } },
+        { type: "way", id: 101, center: { lat: 41.9022, lon: 12.4539 }, tags: { name: "Basilica di San Pietro", amenity: "place_of_worship", building: "church" } },
+      ],
+    },
+  });
+  const set = await findDinoCandidateSet({
+    center: { lat: 41.9022, lng: 12.4539 },
+    radiusKm: 5,
+    locale: "it",
+    genericFallback: { name: "Città del Vaticano", lat: 41.9022, lng: 12.4539 },
+  });
+  const names = [...set.candidates, ...set.nearbyProposals].map((c) => c.name);
+  expect(names).toContain("Piazza San Pietro");
+  expect(names).toContain("Basilica di San Pietro");
+  [...set.candidates, ...set.nearbyProposals].forEach((candidate) => {
+    expect(candidate.requiresManualConfirmation).toBe(true);
+  });
+});

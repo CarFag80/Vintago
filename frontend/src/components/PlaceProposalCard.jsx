@@ -6,6 +6,7 @@ import { useI18n } from "@/i18n/I18nContext";
 import { uid } from "@/lib/format";
 import {
   alternativeProposalCandidates,
+  isRealPlaceName,
   primaryProposalCandidate,
 } from "@/lib/placeProposal";
 import PlaceAssigner from "@/components/PlaceAssigner";
@@ -43,6 +44,7 @@ export default function PlaceProposalCard({
   if (!primary) return null;
 
   const saveCandidate = (candidate) => {
+    if (!candidate || !isRealPlaceName(candidate.name)) return;
     dispatch({
       type: "ASSOCIATE_STOP",
       photoIds: targetPhotoIds,

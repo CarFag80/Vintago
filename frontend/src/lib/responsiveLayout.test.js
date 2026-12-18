@@ -37,3 +37,16 @@ test("dateless actions and focused map stay usable on phone and desktop", () => 
   expect(map).toContain("focused-photo-banner");
   expect(map).toContain("lg:grid-cols-[minmax(0,1fr)_22rem]");
 });
+
+test("upload destinations and focused photo actions stay touchable and wrap", () => {
+  const upload = read("src/components/UploadDropzone.jsx");
+  const timeline = read("src/pages/Timeline.jsx");
+  const card = read("src/components/TimelineDayCard.jsx");
+  const panel = read("src/components/DinoPanel.jsx");
+  expect(upload).toContain("flex flex-col gap-2 sm:flex-row sm:flex-wrap");
+  expect(upload).toContain("min-h-[52px]");
+  expect(timeline).toContain("rounded-2xl");
+  expect(card).toContain("scroll-mt-24");
+  expect(panel).toContain("sm:grid-cols-2");
+  expect(panel).toContain("min-h-[48px]");
+});

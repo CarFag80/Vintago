@@ -1,4 +1,4 @@
-import { primaryProposalCandidate } from "./placeProposal";
+import { isRealPlaceName, primaryProposalCandidate } from "./placeProposal";
 
 function normalizeName(name) {
   return String(name || "")
@@ -48,7 +48,7 @@ export function isGenericAreaStop(photo, stop) {
 export function photoPlaceState(photo, stops = []) {
   const linkedIds = photo?.linkedStopIds || [];
   const linkedStop =
-    (stops || []).find((stop) => linkedIds.includes(stop.id)) || null;
+    (stops || []).find((stop) => linkedIds.includes(stop.id) && (isRealPlaceName(stop.name) || stop.source === "manual")) || null;
   const candidate = primaryProposalCandidate(photo?.placeProposal);
   const genericArea = isGenericAreaStop(photo, linkedStop);
   const hasValidPosition = isValidPlacePosition(linkedStop) || isValidPlacePosition(photo?.gps);

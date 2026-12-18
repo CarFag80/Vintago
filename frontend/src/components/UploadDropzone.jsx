@@ -7,7 +7,8 @@ import { useI18n } from "@/i18n/I18nContext";
 import { parsePhotosBatch } from "@/lib/exif";
 import { IMAGE_KINDS, extractZipImages, readFileKind } from "@/lib/photoFiles";
 import DeletePhotosButton from "@/components/DeletePhotosButton";
-import { summarizeUpload } from "@/lib/uploadNextStep";
+import { buildUploadSummary } from "@/lib/uploadNextStep";
+import { formatShortDate } from "@/lib/format";
 
 export default function UploadDropzone({ compact = false }) {
   const [isDragging, setIsDragging] = useState(false);
@@ -26,7 +27,7 @@ export default function UploadDropzone({ compact = false }) {
   const galleryId = `upload-gallery-${uid}`;
   const zipId = `upload-zip-${uid}`;
   const { state, dispatch } = useJourney();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
 
   const handleFiles = useCallback(
     async (fileList) => {
@@ -64,22 +65,17 @@ export default function UploadDropzone({ compact = false }) {
         const { results, errors } = await parsePhotosBatch(imageFiles, (current) => {
           dispatch({ type: "PROCESSING_PROGRESS", current });
         });
-        const existingIds = new Set(state.photos.map((p) => p.id));
-        const fresh = results.filter((p) => !existingIds.has(p.id));
-        const updated = results.length - fresh.length;
+        const summary = results.length > 0 ? buildUploadSummary(results, state) : null;
         if (results.length > 0) {
           // Upsert: re-importing a photo refreshes diagnosis/GPS and
           // preserves stop links instead of being skipped as duplicate.
+          // Do not change the viewed trip here: the result panel names
+          // the destination and its CTA selects it explicitly.
           dispatch({ type: "UPSERT_PHOTOS", photos: results });
+          setLastUpload(summary);
         }
-        if (results.length > 0) {
-          setLastUpload(summarizeUpload(results, {
-            existingCount: state.photos.length,
-            updatedCount: updated,
-          }));
-        }
-        if (fresh.length > 0) toast.success(t("upload.toast_imported", fresh.length));
-        if (updated > 0) toast.info(t("upload.toast_updated", updated));
+        if (summary?.added > 0) toast.success(t("upload.toast_imported", summary.added));
+        if (summary?.updated > 0) toast.info(t("upload.toast_updated", summary.updated));
         if (errors.length > 0) toast.error(t("upload.toast_failed", errors.length));
         if (results.length === 0 && errors.length === 0) toast.info(t("upload.toast_no_new"));
       } catch (e) {
@@ -89,7 +85,7 @@ export default function UploadDropzone({ compact = false }) {
         dispatch({ type: "PROCESSING_END" });
       }
     },
-    [dispatch, state.photos, t]
+    [dispatch, state, t]
   );
 
   useEffect(() => {
@@ -166,6 +162,41 @@ export default function UploadDropzone({ compact = false }) {
   const secondaryClass =
     "flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-vintago-border bg-white px-5 py-3 font-medium text-vintago-ink-soft transition-colors hover:bg-vintago-surface-container";
 
+  const destinationDate = (destination) => {
+    if (!destination?.startAt) return "";
+    const start = formatShortDate(destination.startAt, locale);
+    const end = destination.endAt && destination.endAt.slice(0, 10) !== destination.startAt.slice(0, 10)
+      ? formatShortDate(destination.endAt, locale)
+      : "";
+    return end ? `${start} – ${end}` : start;
+  };
+  const destinationLine = (destination) => {
+    const date = destinationDate(destination);
+    if (destination.kind === "inbox") {
+      if (destination.freshCount && destination.updatedCount) return t("upload.destination_inbox_mixed", destination.freshCount, destination.updatedCount);
+      if (destination.updatedCount) return t("upload.destination_inbox_updated", destination.updatedCount);
+      return t("upload.destination_inbox_added", destination.freshCount);
+    }
+    if (destination.kind === "home") {
+      if (destination.freshCount && destination.updatedCount) return t("upload.destination_home_mixed", destination.freshCount, destination.updatedCount);
+      if (destination.updatedCount) return t("upload.destination_home_updated", destination.updatedCount);
+      return t("upload.destination_home_added", destination.freshCount);
+    }
+    if (destination.freshCount && destination.updatedCount) return t("upload.destination_trip_mixed", destination.freshCount, destination.updatedCount, destination.title, date);
+    if (destination.updatedCount) return t("upload.destination_trip_updated", destination.updatedCount, destination.title, date);
+    if (destination.isNewTrip) return t("upload.destination_trip_new", destination.freshCount, destination.title, date);
+    return t("upload.destination_trip_added", destination.freshCount, destination.title, date);
+  };
+  const destinationCta = (destination) => {
+    if (destination.count === 1) return t("upload.go_to_photo");
+    if (destination.kind === "inbox") return t("upload.see_photos_inbox");
+    if (destination.kind === "home") return t("upload.see_photos_home");
+    return t("upload.see_photos_in_trip", destination.title);
+  };
+  const selectDestination = (destination) => {
+    if (destination?.tripKey) dispatch({ type: "SET_ACTIVE_TRIP", key: destination.tripKey });
+  };
+
   if (compact) {
     return (
       <div className="relative flex flex-wrap items-center gap-3">
@@ -201,24 +232,36 @@ export default function UploadDropzone({ compact = false }) {
           <div className="flex items-start gap-3">
             <CheckCircle2 size={26} className="mt-0.5 shrink-0 text-vintago-moss" aria-hidden="true" />
             <div className="min-w-0">
-              <h2 className="text-xl font-semibold text-vintago-ink">
-                {lastUpload.isNewTrip ? t("upload.done_new_trip", lastUpload.added) : t("upload.done_updated_trip", lastUpload.added)}
-              </h2>
-              <p className="mt-1 text-base leading-relaxed text-vintago-ink-soft">
-                {lastUpload.withoutPlace > 0
-                  ? t("upload.done_missing_place", lastUpload.withPlace, lastUpload.withoutPlace)
-                  : t("upload.done_all_places", lastUpload.withPlace)}
-                {lastUpload.withoutDate > 0 ? ` ${t("upload.done_missing_date", lastUpload.withoutDate)}` : ""}
-              </p>
+              <h2 className="text-xl font-semibold text-vintago-ink">{t("upload.done_title")}</h2>
+              <ul className="mt-1 space-y-1 text-base leading-relaxed text-vintago-ink-soft">
+                {lastUpload.destinations.map((destination) => (
+                  <li key={destination.key}>{destinationLine(destination)}</li>
+                ))}
+              </ul>
+              {lastUpload.withoutPlace > 0 && (
+                <p className="mt-2 text-sm leading-relaxed text-vintago-ink-soft">
+                  {t("upload.done_missing_place", lastUpload.withPlace, lastUpload.withoutPlace)}
+                </p>
+              )}
               <p className="mt-1 text-sm text-vintago-ink-soft">{t("upload.done_next")}</p>
             </div>
           </div>
           <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-            <Link to={lastUpload.primary.to} data-testid="upload-next-primary" className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full bg-vintago-terracotta px-6 py-3 font-medium text-white hover:bg-vintago-terracotta-light">
-              {t(`upload.next_${lastUpload.primary.key}`)} <ArrowRight size={18} aria-hidden="true" />
-            </Link>
+            {lastUpload.destinations.map((destination, index) => (
+              <Link
+                key={destination.key}
+                to={destination.to}
+                onClick={() => selectDestination(destination)}
+                data-testid={index === 0 ? "upload-next-primary" : `upload-next-destination-${destination.key}`}
+                className={index === 0
+                  ? "inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full bg-vintago-terracotta px-6 py-3 font-medium text-white hover:bg-vintago-terracotta-light"
+                  : "inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full border border-vintago-border bg-white px-6 py-3 font-medium text-vintago-ink-soft"}
+              >
+                {destinationCta(destination)} <ArrowRight size={18} aria-hidden="true" />
+              </Link>
+            ))}
             {lastUpload.secondary && (
-              <Link to={lastUpload.secondary.to} className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full border border-vintago-border bg-white px-6 py-3 font-medium text-vintago-ink-soft">
+              <Link to={lastUpload.secondary.to} onClick={() => selectDestination(lastUpload.secondary.destination)} className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full border border-vintago-border bg-white px-6 py-3 font-medium text-vintago-ink-soft">
                 <MapIcon size={18} aria-hidden="true" /> {t("upload.next_view_map")}
               </Link>
             )}

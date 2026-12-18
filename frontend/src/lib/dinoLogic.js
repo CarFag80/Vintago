@@ -7,6 +7,8 @@
 // be shown as nearby named proposals (`matchBasis: "nearby_only"`), but
 // they have no visual score and must never be presented as a DINO match.
 
+import { isRealPlaceName } from "./placeProposal";
+
 export const DINO_GROUP_WINDOW_MS = 15 * 60 * 1000;
 
 // Canonical place kinds understood by the candidate search. The UI may
@@ -444,11 +446,12 @@ export function recognitionAreaProposal(photo, group, stops) {
   const linkedStop = (stops || []).find((stop) =>
     linkedIds.has(stop.id) || (stop.photoIds || []).includes(photo?.id)
   );
-  const photoName = String(photo?.placeName || photo?.placeMunicipality || "").trim();
+  const rawPhotoName = String(photo?.placeName || photo?.placeMunicipality || "").trim();
+  const photoName = isRealPlaceName(rawPhotoName) ? rawPhotoName : null;
   if (linkedStop) {
     const center = roundSearchCenter(linkedStop);
-    if (center) return { name: linkedStop.name || photoName, center, source: "linked_place" };
-    if (linkedStop.name) return { name: linkedStop.name, center: null, source: "linked_place" };
+    if (center) return { name: isRealPlaceName(linkedStop.name) ? linkedStop.name.trim() : photoName, center, source: "linked_place" };
+    if (isRealPlaceName(linkedStop.name)) return { name: linkedStop.name.trim(), center: null, source: "linked_place" };
   }
   if (photo?.gps && roundSearchCenter(photo.gps)) {
     return { name: photoName, center: roundSearchCenter(photo.gps), source: "photo_place" };
@@ -465,7 +468,7 @@ export function recognitionAreaProposal(photo, group, stops) {
 
 export function isRecognitionReady(area, radiusKm) {
   return Boolean(
-    area?.name && roundSearchCenter(area.center) &&
+    roundSearchCenter(area?.center) &&
     DINO_RADIUS_OPTIONS_KM.includes(Number(radiusKm))
   );
 }

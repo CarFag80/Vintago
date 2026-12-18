@@ -3,8 +3,10 @@ import path from "path";
 import {
   alternativeProposalCandidates,
   buildPlaceProposal,
+  isRealPlaceName,
   primaryProposalCandidate,
   proposalReasonCode,
+  sanitizePlaceProposal,
 } from "./placeProposal";
 
 const visual = {
@@ -131,4 +133,39 @@ describe("proposal persistence in journey state", () => {
     expect(state.photos[0].placeProposal.primaryId).toBe("wrong");
     expect(state.photos[0].previewUrl).toContain("base64,y");
   });
+});
+
+test("placeholder and Q-id names are never real place proposals", () => {
+  expect(isRealPlaceName("il luogo della foto")).toBe(false);
+  expect(isRealPlaceName(" Il Luogo della Foto ")).toBe(false);
+  expect(isRealPlaceName("the photo's place")).toBe(false);
+  expect(isRealPlaceName("the photo’s place")).toBe(false);
+  expect(isRealPlaceName("Q12345")).toBe(false);
+  expect(isRealPlaceName("Piazza San Pietro")).toBe(true);
+  expect(buildPlaceProposal([
+    { id: "x", name: "il luogo della foto", lat: 41.9, lng: 12.45, matchBasis: "generic_fallback" },
+  ], { areaName: "the photo's place" })).toBeNull();
+  const mixed = buildPlaceProposal([
+    { id: "x", name: "il luogo della foto", lat: 41.9, lng: 12.45, matchBasis: "generic_fallback" },
+    { id: "real", name: "Piazza San Pietro", lat: 41.9022, lng: 12.4568, matchBasis: "nearby_only" },
+  ], { areaName: "il luogo della foto" });
+  expect(primaryProposalCandidate(mixed).name).toBe("Piazza San Pietro");
+  expect(mixed.areaName).toBeNull();
+});
+
+test("sanitizing a stored proposal removes placeholders and promotes a real candidate", () => {
+  expect(sanitizePlaceProposal({
+    status: "needs_confirmation", primaryId: "x", areaName: "il luogo della foto",
+    candidates: [{ id: "x", name: "il luogo della foto", lat: 41.9, lng: 12.45 }],
+  })).toBeNull();
+  const cleaned = sanitizePlaceProposal({
+    status: "needs_confirmation", primaryId: "x", areaName: "il luogo della foto",
+    candidates: [
+      { id: "x", name: "the photo's place", lat: 41.9, lng: 12.45 },
+      { id: "real", name: "Basilica di San Pietro", lat: 41.9022, lng: 12.4539 },
+    ],
+  });
+  expect(cleaned.primaryId).toBe("real");
+  expect(cleaned.candidates.map((c) => c.name)).toEqual(["Basilica di San Pietro"]);
+  expect(cleaned.areaName).toBeNull();
 });

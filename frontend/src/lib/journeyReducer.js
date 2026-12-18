@@ -1,4 +1,5 @@
 // Pure journey state logic, kept free of React so it can be unit tested.
+import { isRealPlaceName, sanitizePlaceProposal } from "./placeProposal";
 
 export const initialJourneyState = {
   photos: [],
@@ -25,6 +26,7 @@ export function mergePhoto(existing, incoming) {
   const keepPreview =
     incoming.previewStatus === "unavailable" && existing.previewUrl;
   const manualDate = existing.dateSource === "manual" && existing.dateTaken;
+  const placeProposal = linkedStopIds.length > 0 ? null : sanitizePlaceProposal(existing.placeProposal) || sanitizePlaceProposal(incoming.placeProposal);
   return {
     ...existing,
     ...incoming,
@@ -50,11 +52,11 @@ export function mergePhoto(existing, incoming) {
     linkedStopIds,
     // A stripped re-import must not erase an unconfirmed recognition
     // proposal; a saved place always wins over that hypothesis.
-    placeProposal: linkedStopIds.length > 0 ? null : existing.placeProposal || incoming.placeProposal || null,
+    placeProposal,
     status:
       linkedStopIds.length > 0
         ? "confirmed"
-        : gps || existing.placeProposal || incoming.placeProposal
+        : gps || placeProposal
           ? "needs_confirmation"
           : "unknown_location",
   };
@@ -87,7 +89,13 @@ function preferredStop(a, b) {
 }
 export function dedupeStops(photos = [], stops = []) {
   const merged = [];
-  (stops || []).filter(Boolean).forEach((stop) => {
+  (stops || []).filter(Boolean).filter((stop) => {
+    // Migration: a placeholder saved by the old generic-fallback bug is
+    // not a user confirmation. Manual stops keep the user's own name.
+    const placeholderGeneric = !isRealPlaceName(stop.name) && stop.source !== "manual" &&
+      (stop.source === "generic_fallback" || stop.placeScope === "area");
+    return !placeholderGeneric;
+  }).forEach((stop) => {
     const photoIds = Array.from(new Set(stop.photoIds || []));
     const index = merged.findIndex((existing) => {
       const sharedPhoto = photoIds.some((id) => (existing.photoIds || []).includes(id));
@@ -118,7 +126,7 @@ export function dedupeStops(photos = [], stops = []) {
     const chosenStop = chosen[0] ? cleanStops.find((stop) => stop.id === chosen[0]) : null;
     const confirmed = Boolean(chosenStop && chosenStop.confirmed !== false);
     const genericArea = Boolean(chosenStop && (chosenStop.placeScope === "area" || chosenStop.source === "generic_fallback"));
-    const proposal = confirmed && !genericArea ? null : photo.placeProposal || null;
+    const proposal = confirmed && !genericArea ? null : sanitizePlaceProposal(photo.placeProposal);
     return {
       ...photo,
       linkedStopIds: chosen,
@@ -219,6 +227,7 @@ export function journeyReducer(state, action) {
       // deliberately preserved: associating a named stop is not a
       // request to overwrite the position read from the file.
       const incoming = action.stop;
+      if (!incoming || !isRealPlaceName(incoming.name)) return state;
       const photoIds = Array.from(new Set(action.photoIds || incoming.photoIds || []));
       const existing = state.stops.find(
         (stop) =>
@@ -257,6 +266,7 @@ export function journeyReducer(state, action) {
     }
     case "ADD_STOP": {
       const stop = action.stop;
+      if (!stop || !isRealPlaceName(stop.name)) return state;
       const photos = state.photos.map((p) =>
         (stop.photoIds || []).includes(p.id)
           ? {
@@ -309,6 +319,7 @@ export function journeyReducer(state, action) {
       return { ...state, stops, photos, updatedAt: new Date().toISOString() };
     }
     case "SET_PLACE_PROPOSAL": {
+      const proposal = sanitizePlaceProposal(action.proposal);
       const photoIds = new Set(action.photoIds || []);
       const normalize = (name) => String(name || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
       const canPropose = (photo) => {
@@ -324,7 +335,7 @@ export function journeyReducer(state, action) {
       };
       const photos = state.photos.map((photo) =>
         photoIds.has(photo.id) && canPropose(photo)
-          ? { ...photo, placeProposal: action.proposal || null, status: action.proposal ? "needs_confirmation" : (photo.linkedStopIds || []).length ? "confirmed" : photo.gps ? "needs_confirmation" : "unknown_location" }
+          ? { ...photo, placeProposal: proposal, status: proposal ? "needs_confirmation" : (photo.linkedStopIds || []).length ? "confirmed" : photo.gps ? "needs_confirmation" : "unknown_location" }
           : photo
       );
       return { ...state, photos, updatedAt: new Date().toISOString() };

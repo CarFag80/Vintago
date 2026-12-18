@@ -250,3 +250,14 @@ test("generic foreign place name is proposed for manual search without inventing
     name: "Dubai", center: null, source: "photo_place",
   });
 });
+
+test("unnamed trip-context area stays unnamed but can gate radius and recognition", () => {
+  const photo = { id: "p", dateTaken: "2026-12-18T17:11:00.000Z", gps: null, linkedStopIds: [] };
+  const nearby = { id: "near", dateTaken: "2026-12-18T17:05:00.000Z", gps: { lat: 41.9028, lng: 12.4964 } };
+  const proposal = recognitionAreaProposal(photo, [photo, nearby], []);
+  expect(proposal).toMatchObject({ name: null, source: "trip_context" });
+  expect(proposal.center).toBeTruthy();
+  expect(isRecognitionReady(proposal, null)).toBe(false);
+  expect(isRecognitionReady(proposal, 5)).toBe(true);
+  expect(recognitionAreaProposal({ ...photo, placeName: "il luogo della foto" }, [photo, nearby], []).name).toBeNull();
+});

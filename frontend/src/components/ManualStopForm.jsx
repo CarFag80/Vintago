@@ -7,6 +7,7 @@ import { useI18n } from "@/i18n/I18nContext";
 import { uid } from "@/lib/format";
 import { toast } from "sonner";
 import { searchPlaces } from "@/lib/placeSearch";
+import { isRealPlaceName } from "@/lib/placeProposal";
 import PhotoPreview from "@/components/PhotoPreview";
 
 export default function ManualStopForm({ pendingLatLng, onClose, editingStop = null }) {
@@ -69,7 +70,7 @@ export default function ManualStopForm({ pendingLatLng, onClose, editingStop = n
     const trimmedName = name.trim();
     const parsedLat = parseFloat(lat);
     const parsedLng = parseFloat(lng);
-    if (!trimmedName) {
+    if (!isRealPlaceName(trimmedName)) {
       toast.error(t("stop_form.err_name"));
       return;
     }

@@ -18,6 +18,7 @@ import { stopFromPhoto } from "@/lib/journeyReducer";
 import { toast } from "sonner";
 import PhotoPreview from "@/components/PhotoPreview";
 import {
+  focusedPhotoMapData,
   mapFitSignature,
   mapPointsForActiveTrip,
   photosForActiveTrip,
@@ -73,20 +74,24 @@ function FitToBounds({ points, signature }) {
   return null;
 }
 
-export default function JourneyMap({ onMapClick, drawRoute = false, selectedStopId = null, height = "calc(100vh - 160px)", fitRequest = 0 }) {
-  const { state, dispatch, activeTrip } = useJourney();
+export default function JourneyMap({ onMapClick, drawRoute = false, selectedStopId = null, height = "calc(100vh - 160px)", fitRequest = 0, focusPhotoId = null }) {
+  const { state, dispatch, aggregation, activeTrip } = useJourney();
   const { t, locale } = useI18n();
   const mapRef = useRef(null);
 
   // Only the viewed trip: switching "Stai guardando" must move the
   // pins, route and framing to that trip, never mix in other trips.
+  const focused = useMemo(
+    () => focusedPhotoMapData({ photos: state.photos, stops: state.stops, aggregation, activeTrip, photoId: focusPhotoId }),
+    [state.photos, state.stops, aggregation, activeTrip, focusPhotoId]
+  );
   const tripPhotos = useMemo(
-    () => photosForActiveTrip(state.photos, activeTrip),
-    [state.photos, activeTrip]
+    () => focused ? focused.photos : photosForActiveTrip(state.photos, activeTrip),
+    [focused, state.photos, activeTrip]
   );
   const stops = useMemo(
-    () => stopsForActiveTrip(state.stops, state.photos, activeTrip),
-    [state.stops, state.photos, activeTrip]
+    () => focused ? focused.stops : stopsForActiveTrip(state.stops, state.photos, activeTrip),
+    [focused, state.stops, state.photos, activeTrip]
   );
   const linkedPhotoIds = useMemo(
     () => new Set(stops.flatMap((stop) => stop.photoIds || [])),
@@ -105,15 +110,15 @@ export default function JourneyMap({ onMapClick, drawRoute = false, selectedStop
   );
 
   const routePoints = useMemo(() => {
-    if (!drawRoute) return [];
-    return routePointsForActiveTrip(activeTrip, stops);
-  }, [stops, drawRoute, activeTrip]);
+    if (!drawRoute || (focused && !focused.isActiveTrip)) return [];
+    return focused?.routePoints || routePointsForActiveTrip(activeTrip, stops);
+  }, [focused, stops, drawRoute, activeTrip]);
 
   const allPoints = useMemo(
     () => mapPointsForActiveTrip({ photos: tripPhotos, stops, routePoints }),
     [tripPhotos, stops, routePoints]
   );
-  const fitSignature = mapFitSignature(activeTrip?.key, allPoints, fitRequest);
+  const fitSignature = mapFitSignature(focused ? `photo:${focusPhotoId}` : activeTrip?.key, focused?.point ? [focused.point] : allPoints, fitRequest);
 
   const initialCenter = allPoints.length > 0 ? [allPoints[0].lat, allPoints[0].lng] : [20, 0];
   const initialZoom = allPoints.length > 0 ? 4 : 2;
@@ -135,7 +140,7 @@ export default function JourneyMap({ onMapClick, drawRoute = false, selectedStop
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
-        <FitToBounds points={allPoints} signature={fitSignature} />
+        <FitToBounds points={focused?.point ? [focused.point] : allPoints} signature={fitSignature} />
         {onMapClick && <MapClickHandler onClick={onMapClick} />}
 
         {photosWithGps.filter((p) => !(drawRoute && routePoints.length >= 2 && routePoints.some((point) => point.photoId === p.id))).map((p) => (
@@ -143,6 +148,7 @@ export default function JourneyMap({ onMapClick, drawRoute = false, selectedStop
             key={p.id}
             position={[p.gps.lat, p.gps.lng]}
             icon={p.status === "confirmed" ? ICONS.confirmed : ICONS.unconfirmed}
+            ref={(marker) => { if (marker && focusPhotoId === p.id) setTimeout(() => marker.openPopup(), 700); }}
           >
             <Popup>
               <div className="w-[min(220px,calc(100vw-4rem))] p-3">
@@ -245,6 +251,7 @@ export default function JourneyMap({ onMapClick, drawRoute = false, selectedStop
             key={s.id}
             position={[s.lat, s.lng]}
             icon={ICONS.stop}
+            ref={(marker) => { if (marker && focused?.photo && (s.photoIds || []).includes(focused.photo.id)) setTimeout(() => marker.openPopup(), 700); }}
           >
             <Popup>
               <div className="w-[min(240px,calc(100vw-4rem))] p-3">

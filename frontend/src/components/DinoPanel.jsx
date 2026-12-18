@@ -546,7 +546,7 @@ export default function DinoPanel({ photo, allPhotos = [], buttonLabel = null, s
           <p className="flex items-center gap-2 font-semibold text-vintago-ink">
             <Check size={20} /> {t("proposal.saved", associatedName)}
           </p>
-          <Link to="/map" className="mt-3 flex min-h-[52px] w-full items-center justify-center rounded-full bg-vintago-moss px-5 py-3 font-medium text-white">
+          <Link to={`/map?photo=${encodeURIComponent(photo.id)}`} className="mt-3 flex min-h-[52px] w-full items-center justify-center rounded-full bg-vintago-moss px-5 py-3 font-medium text-white">
             {t("photo.view_map")}
           </Link>
           <button type="button" onClick={() => setAssociatedName(null)} className="mt-2 min-h-[44px] w-full rounded-full px-4 py-2 text-sm font-medium text-vintago-muted underline">

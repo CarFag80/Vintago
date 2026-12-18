@@ -57,3 +57,21 @@ test("photo card never renders recognise + indicate as two big competing actions
   // Details stay closed by default: no open attribute on details.
   expect(source).not.toMatch(/<details[^>]*\bopen\b/);
 });
+
+test("generic Vatican area is not a specific saved place", () => {
+  const photo = { id: "v", linkedStopIds: ["area"], placeMunicipality: "Città del Vaticano", placeName: "Città del Vaticano", gps: { lat: 41.9022, lng: 12.4539 } };
+  const stop = { id: "area", name: "Città del Vaticano", lat: 41.9022, lng: 12.4539, confirmed: true, photoIds: ["v"] };
+  expect(photoPlaceState(photo, [stop])).toMatchObject({ kind: "saved_area", genericArea: true, primary: "recognise_specific", secondary: "view_map" });
+});
+
+test("specific proposal wins over generic area but remains unconfirmed", () => {
+  const photo = { id: "v", linkedStopIds: ["area"], placeMunicipality: "Città del Vaticano", placeProposal: { status: "needs_confirmation", candidates: [{ name: "Piazza San Pietro", lat: 41.9022, lng: 12.4568 }], primaryIndex: 0 } };
+  const stop = { id: "area", name: "Città del Vaticano", placeScope: "area", lat: 41.9022, lng: 12.4539, confirmed: true };
+  expect(photoPlaceState(photo, [stop])).toMatchObject({ kind: "proposed", placeName: "Piazza San Pietro", primary: "confirm_place" });
+});
+
+test("invalid saved coordinates do not offer map as primary", () => {
+  const photo = { id: "v", linkedStopIds: ["s"], gps: null };
+  const stop = { id: "s", name: "Piazza San Pietro", placeScope: "specific", lat: null, lng: null, confirmed: true };
+  expect(photoPlaceState(photo, [stop])).toMatchObject({ kind: "saved", hasValidPosition: false, primary: "correct_place" });
+});

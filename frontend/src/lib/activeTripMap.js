@@ -114,3 +114,67 @@ export function mapFitSignature(activeTripKey, points = [], fitRequest = 0) {
   const coords = points.map((p) => `${p.lat.toFixed(6)},${p.lng.toFixed(6)}`).join(";");
   return `${activeTripKey || "all"}|${fitRequest}|${coords}`;
 }
+
+// Contextual map for one photo. A photo still in the inbox/home, or in
+// another trip, is shown alone and explicitly: it must never silently
+// borrow the active trip's pins, route or empty state.
+export function focusedPhotoMapData({
+  photos = [],
+  stops = [],
+  aggregation = null,
+  activeTrip = null,
+  photoId = null,
+} = {}) {
+  if (!photoId) return null;
+  const photo = (photos || []).find((item) => item.id === photoId) || null;
+  if (!photo) return { photo: null, bucket: "missing", photos: [], stops: [], routePoints: [], point: null };
+
+  const trip = (aggregation?.trips || []).find((item) =>
+    (item.photoIds || []).includes(photo.id)
+  ) || null;
+  const bucket = trip
+    ? "trip"
+    : (aggregation?.home?.photoIds || []).includes(photo.id)
+      ? "home"
+      : "inbox";
+
+  const linkedStops = (stops || []).filter(
+    (stop) =>
+      (photo.linkedStopIds || []).includes(stop.id) ||
+      (stop.photoIds || []).includes(photo.id)
+  );
+  const stop = linkedStops[0] || null;
+  const point = validPoint(stop)
+    ? { lat: stop.lat, lng: stop.lng, name: stop.name, stopId: stop.id, photoId: photo.id }
+    : validPoint(photo.gps)
+      ? { lat: photo.gps.lat, lng: photo.gps.lng, name: photo.placeName || "", stopId: null, photoId: photo.id }
+      : null;
+
+  if (trip && activeTrip && trip.key === activeTrip.key) {
+    const tripPhotos = photosForActiveTrip(photos, activeTrip);
+    const tripStops = stopsForActiveTrip(stops, photos, activeTrip);
+    return {
+      photo,
+      bucket,
+      trip,
+      isActiveTrip: true,
+      photos: tripPhotos,
+      stops: tripStops,
+      routePoints: routePointsForActiveTrip(activeTrip, tripStops),
+      point,
+      stop,
+    };
+  }
+
+  return {
+    photo,
+    bucket,
+    trip,
+    isActiveTrip: false,
+    photos: [photo],
+    stops: linkedStops,
+    routePoints: [],
+    point,
+    stop,
+  };
+}

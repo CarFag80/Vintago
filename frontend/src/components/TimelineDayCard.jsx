@@ -9,6 +9,8 @@ import PlaceAssigner from "@/components/PlaceAssigner";
 import PlaceProposalCard from "@/components/PlaceProposalCard";
 import DinoPanel from "@/components/DinoPanel";
 import PhotoPreview from "@/components/PhotoPreview";
+import DatelessPhotoActions from "@/components/DatelessPhotoActions";
+import { isDatelessPhoto } from "@/lib/datelessPhoto";
 import { photoPlaceState } from "@/lib/photoPlaceActions";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
@@ -57,7 +59,11 @@ export default function TimelineDayCard({ dayKey, photos, defaultOpen = true }) 
               <span className="inline-flex items-center gap-1">
                 <MapPin size={12} className="text-vintago-moss" /> {t("timeline.with_gps", stats.gps)}
               </span>
-              {stats.confirmed > 0 && (
+              {dayKey === "unknown" ? (
+                <span className="inline-flex items-center gap-1 text-amber-800">
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-600" /> {t("photo.date_to_sort")}
+                </span>
+              ) : stats.confirmed > 0 && (
                 <span className="inline-flex items-center gap-1 text-vintago-moss">
                   <span className="w-1.5 h-1.5 rounded-full bg-vintago-moss" /> {t("timeline.confirmed", stats.confirmed)}
                 </span>
@@ -144,7 +150,11 @@ export default function TimelineDayCard({ dayKey, photos, defaultOpen = true }) 
                       <span className={`inline-flex max-w-full break-words rounded-full px-2.5 py-1 text-xs font-medium ${placeState.kind === "proposed" ? "border border-dashed border-amber-500 bg-amber-50 text-amber-900" : "bg-vintago-moss/15 text-vintago-moss"}`}>
                         {placeState.kind === "proposed"
                           ? t("photo.proposed_place", placeState.placeName)
-                          : t("photo.place", placeState.placeName)}
+                          : placeState.kind === "saved_area"
+                            ? t("photo.saved_area", placeState.placeName)
+                            : placeState.kind === "saved"
+                              ? t("photo.saved_specific", placeState.placeName)
+                              : t("photo.place", placeState.placeName)}
                       </span>
                     )}
                   </div>
@@ -152,15 +162,26 @@ export default function TimelineDayCard({ dayKey, photos, defaultOpen = true }) 
                   {placeState.kind === "proposed" && placeState.proposal && (
                     <PlaceProposalCard photo={p} proposal={placeState.proposal} dayPhotos={photos} compact />
                   )}
-                  {placeState.primary === "view_map" && (
+                  {isDatelessPhoto(p) && (placeState.kind === "saved" || placeState.kind === "saved_area" || placeState.kind === "found") && (
+                    <DatelessPhotoActions photo={p} primary />
+                  )}
+                  {placeState.kind === "saved_area" && (
+                    <DinoPanel photo={p} allPhotos={state.photos} buttonLabel={t("photo.recognise_specific")} secondary={isDatelessPhoto(p)} />
+                  )}
+                  {placeState.hasValidPosition && (placeState.primary === "view_map" || placeState.secondary === "view_map") && (
                     <Link
-                      to="/map"
+                      to={`/map?photo=${encodeURIComponent(p.id)}`}
                       data-testid={`photo-view-map-${p.id}`}
-                      className="mt-3 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-vintago-moss px-5 py-3 text-sm font-medium text-white"
+                      className={isDatelessPhoto(p) || placeState.kind === "saved_area"
+                        ? "mt-2 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full border border-vintago-border bg-white px-5 py-3 text-sm font-medium text-vintago-ink"
+                        : "mt-3 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-vintago-moss px-5 py-3 text-sm font-medium text-white"}
                     >
                       <MapPin size={16} />
                       {t("photo.view_map")}
                     </Link>
+                  )}
+                  {!placeState.hasValidPosition && (placeState.kind === "saved" || placeState.kind === "saved_area") && (
+                    <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{t("map.focused_no_position_body")}</p>
                   )}
                   {placeState.primary === "confirm_place" && placeState.stop && (
                     <button
@@ -188,6 +209,9 @@ export default function TimelineDayCard({ dayKey, photos, defaultOpen = true }) 
                         <PlaceAssigner photo={p} dayPhotos={photos} secondary buttonLabel={t("photo.indicate_another")} />
                       </div>
                     </details>
+                  )}
+                  {isDatelessPhoto(p) && !(placeState.kind === "saved" || placeState.kind === "saved_area" || placeState.kind === "found") && (
+                    <DatelessPhotoActions photo={p} primary={false} />
                   )}
                   <details className="mt-1">
                     <summary className="flex min-h-[44px] cursor-pointer items-center text-sm font-medium text-vintago-ink-soft">

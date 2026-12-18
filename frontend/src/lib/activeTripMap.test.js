@@ -6,6 +6,7 @@ import {
   mapPointsForActiveTrip,
   photosForActiveTrip,
   routePointsForActiveTrip,
+  focusedPhotoMapData,
   stopsForActiveTrip,
 } from "./activeTripMap";
 
@@ -119,4 +120,35 @@ test("map components are scoped to the active trip and frame with padding", () =
   expect(read("../components/StopsList.jsx")).toContain("stopsForActiveTrip");
   expect(read("../components/ConfirmStopsList.jsx")).toContain("photosForActiveTrip");
   expect(read("../pages/MapPage.jsx")).toContain('t("trips.fit_trip")');
+});
+
+
+test("focused inbox Vatican photo shows only itself without a dated trip", () => {
+  const photo = { id: "v", linkedStopIds: ["area"], gps: { lat: 41.9022, lng: 12.4539 } };
+  const other = { id: "o", linkedStopIds: ["other"], gps: { lat: 42, lng: 13 } };
+  const stops = [
+    { id: "area", name: "Città del Vaticano", lat: 41.9022, lng: 12.4539, photoIds: ["v"] },
+    { id: "other", name: "Altro", lat: 42, lng: 13, photoIds: ["o"] },
+  ];
+  const aggregation = { trips: [], inbox: { photoIds: ["v"] }, home: { photoIds: [] } };
+  const result = focusedPhotoMapData({ photos: [photo, other], stops, aggregation, activeTrip: null, photoId: "v" });
+  expect(result.bucket).toBe("inbox");
+  expect(result.photos.map((p) => p.id)).toEqual(["v"]);
+  expect(result.stops.map((s) => s.id)).toEqual(["area"]);
+  expect(result.routePoints).toEqual([]);
+  expect(result.point).toMatchObject({ lat: 41.9022, lng: 12.4539, photoId: "v" });
+});
+
+test("focused photo does not leak another active trip", () => {
+  const vatican = { id: "v", linkedStopIds: ["area"], gps: { lat: 41.9022, lng: 12.4539 } };
+  const other = { id: "o", linkedStopIds: ["other"], gps: { lat: 42, lng: 13 } };
+  const stops = [
+    { id: "area", name: "Città del Vaticano", lat: 41.9022, lng: 12.4539, photoIds: ["v"] },
+    { id: "other", name: "Altro", lat: 42, lng: 13, photoIds: ["o"] },
+  ];
+  const aggregation = { trips: [{ key: "trip-1", photoIds: ["o"], stopIds: ["other"] }], inbox: { photoIds: ["v"] }, home: { photoIds: [] } };
+  const result = focusedPhotoMapData({ photos: [vatican, other], stops, aggregation, activeTrip: aggregation.trips[0], photoId: "v" });
+  expect(result.isActiveTrip).toBe(false);
+  expect(result.photos).toEqual([vatican]);
+  expect(result.stops.map((s) => s.id)).toEqual(["area"]);
 });

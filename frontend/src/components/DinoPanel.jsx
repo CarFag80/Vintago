@@ -18,6 +18,8 @@ import {
 import { findDinoCandidateSet } from "@/lib/dinoCandidates";
 import { genericNatureLabel } from "@/lib/placeNaming";
 import { visibleRecognitionResults } from "@/lib/recognitionResults";
+import { buildPlaceProposal } from "@/lib/placeProposal";
+import PlaceProposalCard from "@/components/PlaceProposalCard";
 import { embedImage, fetchReferenceBlob, loadDinoSession } from "@/lib/dinoModel";
 
 function formatMb(bytes) {
@@ -52,9 +54,10 @@ export default function DinoPanel({ photo, allPhotos = [], buttonLabel = null, s
   const [nearbyProposals, setNearbyProposals] = useState([]);
   const [limitations, setLimitations] = useState([]);
   const [placeType, setPlaceType] = useState("");
-  const [selectedId, setSelectedId] = useState(null);
+  const [selectedAreaSource, setSelectedAreaSource] = useState("searched_area");
+  const [localProposal, setLocalProposal] = useState(null);
   const [associatedName, setAssociatedName] = useState(null);
-  const [showAllResults, setShowAllResults] = useState(false);
+  const [deferred, setDeferred] = useState(false);
   const abortRef = useRef(null);
   const startedRef = useRef(null);
 
@@ -78,8 +81,9 @@ export default function DinoPanel({ photo, allPhotos = [], buttonLabel = null, s
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
-  const chooseArea = (area) => {
+  const chooseArea = (area, source = "searched_area") => {
     setSelectedArea(area);
+    setSelectedAreaSource(source);
     // Sensible starting point for a city/area: famous central places
     // are usually within a few kilometres of the centre. The user can
     // widen it before recognising; widening is offered again on no match.
@@ -87,7 +91,9 @@ export default function DinoPanel({ photo, allPhotos = [], buttonLabel = null, s
     setResults([]);
     setNearbyProposals([]);
     setError(null);
-    setSelectedId(null);
+    setLocalProposal(null);
+    setAssociatedName(null);
+    setDeferred(false);
   };
 
   const runPlaceSearch = async (event) => {
@@ -104,6 +110,32 @@ export default function DinoPanel({ photo, allPhotos = [], buttonLabel = null, s
     }
   };
 
+  const publishProposal = (ranked, pendingNearby) => {
+    const ordered = visibleRecognitionResults({
+      running: false,
+      results: ranked,
+      nearbyProposals: pendingNearby,
+      expanded: true,
+    });
+    const proposal = buildPlaceProposal(
+      [...ordered.results, ...ordered.nearbyProposals],
+      {
+        areaName: selectedArea?.name || null,
+        areaSource: selectedAreaSource,
+        photoHasGps: Boolean(photo.gps),
+      }
+    );
+    setLocalProposal(proposal);
+    if (proposal) {
+      dispatch({
+        type: "SET_PLACE_PROPOSAL",
+        photoIds: usableGroup.map((item) => item.id),
+        proposal,
+      });
+    }
+    return proposal;
+  };
+
   const runRecognition = async () => {
     if (running || disabledReason || !ready) return;
     const controller = new AbortController();
@@ -116,9 +148,9 @@ export default function DinoPanel({ photo, allPhotos = [], buttonLabel = null, s
     setNearbyProposals([]);
     setLimitations([]);
     setComparedCount(0);
-    setShowAllResults(false);
-    setSelectedId(null);
+    setLocalProposal(null);
     setAssociatedName(null);
+    setDeferred(false);
     setProgress({ phase: "starting" });
     try {
       const genericFallback = photo.placeMunicipality ? {
@@ -144,6 +176,7 @@ export default function DinoPanel({ photo, allPhotos = [], buttonLabel = null, s
         setResults([]); setComparedCount(0);
         setNearbyProposals(pendingNearby);
         setLimitations(pendingLimitations);
+        publishProposal([], pendingNearby);
         setProgress({ phase: "done" });
         return;
       }
@@ -190,6 +223,7 @@ export default function DinoPanel({ photo, allPhotos = [], buttonLabel = null, s
         setResults([]); setComparedCount(0);
         setNearbyProposals(pendingNearby);
         setLimitations(pendingLimitations);
+        publishProposal([], pendingNearby);
         setProgress({phase:"done"});
         return;
       }
@@ -198,13 +232,13 @@ export default function DinoPanel({ photo, allPhotos = [], buttonLabel = null, s
       setResults(ranked);
       setNearbyProposals(pendingNearby);
       setLimitations(pendingLimitations);
-      setSelectedId(null);
+      publishProposal(ranked, pendingNearby);
       setProgress({ phase: "done" });
     } catch (runError) {
       setResults([]);
       setNearbyProposals([]);
       setLimitations([]);
-      setSelectedId(null);
+      setLocalProposal(null);
       if (runError.name === "AbortError") {
         setProgress(null);
         setError(t("dino.cancelled"));
@@ -221,25 +255,18 @@ export default function DinoPanel({ photo, allPhotos = [], buttonLabel = null, s
     }
   };
 
-  const associate = (candidate) => {
-    dispatch({
-      type: "ASSOCIATE_STOP",
-      photoIds: usableGroup.map((item) => item.id),
-      stop: {
-        id: uid("stop"),
-        name: candidate.name,
-        date: photo.dateTaken || null,
-        lat: candidate.lat,
-        lng: candidate.lng,
-        photoIds: usableGroup.map((item) => item.id),
-        source: "dino",
-        sourceRef: candidate.sourceRef,
-        confirmed: true,
-        createdAt: new Date().toISOString(),
-      },
-    });
+  const handleProposalSaved = (candidate) => {
     setAssociatedName(candidate.name);
-    toast.success(t("dino.toast_associated", candidate.name));
+    setLocalProposal(null);
+    setDeferred(false);
+  };
+
+  const handleProposalDeferred = () => {
+    setLocalProposal(null);
+    setResults([]);
+    setNearbyProposals([]);
+    setAssociatedName(null);
+    setDeferred(true);
   };
 
   const progressText = () => {
@@ -282,13 +309,6 @@ export default function DinoPanel({ photo, allPhotos = [], buttonLabel = null, s
     if (progress.phase === "done") return 100;
     return 12;
   };
-
-  const visible = visibleRecognitionResults({
-    running,
-    results,
-    nearbyProposals,
-    expanded: showAllResults,
-  });
 
   if (!open) {
     return (
@@ -349,7 +369,7 @@ export default function DinoPanel({ photo, allPhotos = [], buttonLabel = null, s
         {proposedArea?.center && !selectedArea && (
           <button
             type="button"
-            onClick={() => chooseArea({ name: proposedArea.name || t("dino.photo_area"), center: proposedArea.center })}
+            onClick={() => chooseArea({ name: proposedArea.name || t("dino.photo_area"), center: proposedArea.center }, proposedArea.source || "trip_context")}
             className="mt-2 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full border border-vintago-moss bg-white px-5 py-3 font-medium text-vintago-ink"
           >
             <MapPin size={18} className="text-vintago-moss" />
@@ -510,104 +530,37 @@ export default function DinoPanel({ photo, allPhotos = [], buttonLabel = null, s
         </p>
       )}
 
-      {!running && visible.results.length > 0 && (
-        <div className="mt-4 space-y-3">
-          <p className="text-sm text-vintago-ink-soft">
-            {t("dino.compared", comparedCount, radiusKm)}
+      {!running && localProposal && !associatedName && (
+        <PlaceProposalCard
+          photo={photo}
+          proposal={localProposal}
+          targetPhotoIds={usableGroup.map((item) => item.id)}
+          dayPhotos={usableGroup}
+          onSaved={handleProposalSaved}
+          onDeferred={handleProposalDeferred}
+        />
+      )}
+
+      {!running && associatedName && (
+        <div className="mt-4 rounded-2xl border border-vintago-moss/30 bg-vintago-moss/10 p-4" role="status">
+          <p className="flex items-center gap-2 font-semibold text-vintago-ink">
+            <Check size={20} /> {t("proposal.saved", associatedName)}
           </p>
-          {visible.results.map((candidate) => {
-            const candidateId = candidate.sourceRef || candidate.id;
-            const selected = selectedId === candidateId;
-            return (
-              <article
-                key={candidateId}
-                onClick={() => setSelectedId(candidateId)}
-                className={`rounded-2xl border p-3 ${
-                  selected
-                    ? "border-vintago-moss bg-vintago-moss/5"
-                    : "border-vintago-border/60 bg-white"
-                }`}
-              >
-                <div className="flex gap-3">
-                  {candidate.references[0]?.url && (
-                    <img
-                      src={candidate.references[0].url}
-                      alt=""
-                      loading="lazy"
-                      className="h-20 w-20 shrink-0 rounded-xl object-cover"
-                    />
-                  )}
-                  <div className="min-w-0">
-                    <h3 className="font-semibold leading-snug text-vintago-ink">
-                      {candidate.rank}. {candidate.name}
-                    </h3>
-                    <p className="mt-0.5 text-sm text-vintago-ink-soft">
-                      {t(
-                        "dino.result_meta",
-                        candidate.distanceKm?.toLocaleString(locale, {
-                          minimumFractionDigits: 1,
-                          maximumFractionDigits: 1,
-                        }),
-                        candidate.referenceCount,
-                        candidate.sources.join(" / ")
-                      )}
-                    </p>
-                    <span
-                      className={`mt-1.5 inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${
-                        candidate.confidence === "very_similar"
-                          ? "bg-vintago-moss/15 text-vintago-moss"
-                          : "bg-amber-100 text-amber-900"
-                      }`}
-                    >
-                      {t(`dino.confidence_${candidate.confidence}`)} ·{" "}
-                      {t("dino.similarity", candidate.score.toLocaleString(locale, {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      }))}
-                      {candidate.margin != null &&
-                        ` · ${t("dino.margin", candidate.margin.toLocaleString(locale, {
-                          minimumFractionDigits: 2,
-                          maximumFractionDigits: 2,
-                        }))}`}
-                    </span>
-                  </div>
-                </div>
-                {candidate.referenceCount < 2 && (
-                  <details>
-                    <summary className="flex min-h-[44px] cursor-pointer items-center text-sm text-vintago-ink-soft">
-                      {t("common.details")}
-                    </summary>
-                    <p className="pb-1 text-sm text-vintago-ink-soft">{t("dino.weak_reference")}</p>
-                  </details>
-                )}
-                {selected && associatedName !== candidate.name && <p className="mt-2 text-sm font-medium text-vintago-ink">{t("trips.selected_not_saved")}</p>}
-                {associatedName === candidate.name && <p className="mt-2 flex items-center gap-2 font-medium text-vintago-moss"><Check size={18} /> {t("trips.saved_name", candidate.name)} <Link to="/map" className="underline">{t("nav.map")}</Link></p>}
-              </article>
-            );
-          })}
+          <Link to="/map" className="mt-3 flex min-h-[52px] w-full items-center justify-center rounded-full bg-vintago-moss px-5 py-3 font-medium text-white">
+            {t("photo.view_map")}
+          </Link>
+          <button type="button" onClick={() => setAssociatedName(null)} className="mt-2 min-h-[44px] w-full rounded-full px-4 py-2 text-sm font-medium text-vintago-muted underline">
+            {t("photo.change_place")}
+          </button>
         </div>
       )}
 
-      {!running && (visible.results.length > 0 || visible.nearbyProposals.length > 0) && !associatedName && (
-        <div className="mt-4 space-y-3">
-          {visible.nearbyProposals.map((candidate) => {
-            const candidateId = candidate.sourceRef || candidate.id || candidate.name;
-            const selected = selectedId === candidateId;
-            return <button key={candidateId} type="button" onClick={() => setSelectedId(candidateId)} className={`min-h-[52px] w-full rounded-2xl border p-3 text-left ${selected ? "border-vintago-ink bg-vintago-surface-container" : "border-vintago-border bg-white"}`}>
-              <span className="block font-medium">{candidate.name}</span>
-              <span className="block text-sm text-vintago-ink-soft">{candidate.matchBasis === "generic_fallback" ? t("trips.generic_fallback") : t("trips.nearby_proposal")}{candidate.distanceKm != null ? ` · ${candidate.distanceKm.toFixed(1)} km` : ""}</span>
-              {selected && <span className="mt-1 block text-sm font-medium">{t("trips.selected_not_saved")}</span>}
-            </button>;
-          })}
-          {selectedId && <button type="button" onClick={() => { const candidate=[...results,...nearbyProposals].find((c)=>(c.sourceRef||c.id||c.name)===selectedId); if(candidate) associate(candidate); }} className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-vintago-moss px-5 py-3 font-medium text-white"><Check size={18} /> {t("trips.save_stop_name")}</button>}
-          {(visible.hiddenCount > 0 || showAllResults) && visible.total > 5 && (
-            <button type="button" onClick={() => setShowAllResults((value) => !value)} className="min-h-[44px] w-full rounded-full border border-vintago-border bg-white px-5 py-2 text-sm font-medium text-vintago-ink-soft">
-              {showAllResults ? t("trips.show_less") : t("trips.show_more", visible.hiddenCount)}
-            </button>
-          )}
-          <button type="button" onClick={() => { setResults([]); setNearbyProposals([]); setSelectedId(null); setError(t("trips.no_result")); }} className="min-h-[44px] w-full text-sm text-vintago-ink-soft">{t("trips.none_of_these")}</button>
-        </div>
+      {!running && deferred && !associatedName && (
+        <p className="mt-4 rounded-2xl bg-vintago-cream p-4 text-sm text-vintago-muted" role="status">
+          {t("proposal.without_place")}
+        </p>
       )}
+
       {error && !running && !results.length && !nearbyProposals.length && (
         <div className="mt-3 grid gap-2">
           <button type="button" onClick={() => setRadiusKm((r)=>DINO_RADIUS_OPTIONS_KM.find((option)=>option>(r||0)) || 60)} className="min-h-[48px] rounded-full border border-vintago-border bg-white px-5 py-3 font-medium">{t("trips.widen")}</button>

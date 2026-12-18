@@ -9,10 +9,10 @@ import { uid } from "@/lib/format";
 // Assign a place by name to one photo without GPS, or to every
 // no-location photo of the same day. Only the typed name leaves the
 // device (Photon / OpenStreetMap search).
-export default function PlaceAssigner({ photo, dayPhotos = [], buttonLabel = null, secondary = false }) {
+export default function PlaceAssigner({ photo, dayPhotos = [], buttonLabel = null, secondary = false, defaultOpen = false, targetPhotoIds = null, onSaved = null }) {
   const { state, dispatch } = useJourney();
   const { t, locale } = useI18n();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState([]);
   const [status, setStatus] = useState("idle"); // idle|searching|empty|error
@@ -32,7 +32,12 @@ export default function PlaceAssigner({ photo, dayPhotos = [], buttonLabel = nul
       .filter((stop) => !(stop.photoIds || []).length || (stop.photoIds || []).some((id) => dayIds.has(id)))
       .slice(0, 8);
   }, [state.stops, dayPhotos]);
-  const targetPhotos = scopeDay && sameDayNoLocation.length > 1 ? sameDayNoLocation : [photo];
+  const fixedTargetPhotos = targetPhotoIds?.length
+    ? state.photos.filter((item) => targetPhotoIds.includes(item.id))
+    : null;
+  const targetPhotos = fixedTargetPhotos?.length
+    ? fixedTargetPhotos
+    : scopeDay && sameDayNoLocation.length > 1 ? sameDayNoLocation : [photo];
 
   const runSearch = async (e) => {
     e.preventDefault();
@@ -53,6 +58,7 @@ export default function PlaceAssigner({ photo, dayPhotos = [], buttonLabel = nul
     dispatch({ type: "ADD_STOP", stop });
     toast.success(t("assign.toast_saved", stop.name, stop.photoIds.length));
     setOpen(false);
+    onSaved?.(stop);
     setChosen(null);
     setResults([]);
     setQuery("");
@@ -80,6 +86,7 @@ export default function PlaceAssigner({ photo, dayPhotos = [], buttonLabel = nul
     dispatch({ type: "UPDATE_STOP", stop: { ...stop, photoIds } });
     toast.success(t("assign.toast_saved", stop.name, targetPhotos.length));
     setOpen(false);
+    onSaved?.({ ...stop, photoIds });
   };
 
   if (!open) {
@@ -106,7 +113,7 @@ export default function PlaceAssigner({ photo, dayPhotos = [], buttonLabel = nul
       <div className="text-lg font-semibold text-vintago-ink">{t("assign.title")}</div>
       <p className="mt-1 text-sm leading-relaxed text-vintago-ink-soft">{t("assign.intro")}</p>
 
-      {sameDayNoLocation.length > 1 && (
+      {!fixedTargetPhotos && sameDayNoLocation.length > 1 && (
         <div className="mt-3 grid grid-cols-1 gap-2" role="radiogroup">
           <label className="flex min-h-[44px] items-center gap-2 rounded-xl bg-vintago-surface-container px-3 py-2 text-sm text-vintago-ink">
             <input

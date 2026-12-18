@@ -6,6 +6,7 @@ import { useI18n } from "@/i18n/I18nContext";
 import { formatDayKey, formatTime } from "@/lib/format";
 import PhotoDiagnosis from "@/components/PhotoDiagnosis";
 import PlaceAssigner from "@/components/PlaceAssigner";
+import PlaceProposalCard from "@/components/PlaceProposalCard";
 import DinoPanel from "@/components/DinoPanel";
 import PhotoPreview from "@/components/PhotoPreview";
 import { photoPlaceState } from "@/lib/photoPlaceActions";
@@ -140,7 +141,7 @@ export default function TimelineDayCard({ dayKey, photos, defaultOpen = true }) 
                         {t("trips.place_unknown")}
                       </span>
                     ) : (
-                      <span className="inline-flex max-w-full break-words rounded-full bg-vintago-moss/15 px-2.5 py-1 text-xs font-medium text-vintago-moss">
+                      <span className={`inline-flex max-w-full break-words rounded-full px-2.5 py-1 text-xs font-medium ${placeState.kind === "proposed" ? "border border-dashed border-amber-500 bg-amber-50 text-amber-900" : "bg-vintago-moss/15 text-vintago-moss"}`}>
                         {placeState.kind === "proposed"
                           ? t("photo.proposed_place", placeState.placeName)
                           : t("photo.place", placeState.placeName)}
@@ -148,6 +149,9 @@ export default function TimelineDayCard({ dayKey, photos, defaultOpen = true }) 
                     )}
                   </div>
                   {!p.gps && placeState.kind === "missing" && <PhotoDiagnosis photo={p} />}
+                  {placeState.kind === "proposed" && placeState.proposal && (
+                    <PlaceProposalCard photo={p} proposal={placeState.proposal} dayPhotos={photos} compact />
+                  )}
                   {placeState.primary === "view_map" && (
                     <Link
                       to="/map"

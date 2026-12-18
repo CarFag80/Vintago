@@ -41,10 +41,13 @@ export function mergePhoto(existing, incoming) {
     gps,
     exifStatus: gps ? "gps" : incoming.exifStatus || existing.exifStatus,
     linkedStopIds,
+    // A stripped re-import must not erase an unconfirmed recognition
+    // proposal; a saved place always wins over that hypothesis.
+    placeProposal: linkedStopIds.length > 0 ? null : existing.placeProposal || incoming.placeProposal || null,
     status:
       linkedStopIds.length > 0
         ? "confirmed"
-        : gps
+        : gps || existing.placeProposal || incoming.placeProposal
           ? "needs_confirmation"
           : "unknown_location",
   };
@@ -103,7 +106,14 @@ export function dedupeStops(photos = [], stops = []) {
     // Also link from stop.photoIds, then keep a single place per photo.
     cleanStops.forEach((stop) => { if ((stop.photoIds || []).includes(photo.id) && !linked.includes(stop.id)) linked.push(stop.id); });
     const chosen = linked[0] ? [linked[0]] : [];
-    return { ...photo, linkedStopIds: chosen, status: chosen.length ? "confirmed" : photo.gps ? "needs_confirmation" : "unknown_location" };
+    const chosenStop = chosen[0] ? cleanStops.find((stop) => stop.id === chosen[0]) : null;
+    const confirmed = Boolean(chosenStop && chosenStop.confirmed !== false);
+    return {
+      ...photo,
+      linkedStopIds: chosen,
+      placeProposal: confirmed ? null : photo.placeProposal || null,
+      status: confirmed ? "confirmed" : photo.gps || photo.placeProposal || chosen.length ? "needs_confirmation" : "unknown_location",
+    };
   });
   const finalStops = cleanStops.map((stop) => ({
     ...stop,
@@ -227,6 +237,7 @@ export function journeyReducer(state, action) {
           ? {
               ...photo,
               status: "confirmed",
+              placeProposal: null,
               linkedStopIds: Array.from(new Set([...(photo.linkedStopIds || []), stop.id])),
             }
           : photo
@@ -240,6 +251,7 @@ export function journeyReducer(state, action) {
           ? {
               ...p,
               status: "confirmed",
+              placeProposal: null,
               linkedStopIds: Array.from(new Set([...(p.linkedStopIds || []), stop.id])),
             }
           : p
@@ -264,6 +276,7 @@ export function journeyReducer(state, action) {
           return {
             ...p,
             linkedStopIds: [...(p.linkedStopIds || []), updated.id],
+            placeProposal: null,
             status: "confirmed",
           };
         }
@@ -283,6 +296,24 @@ export function journeyReducer(state, action) {
         };
       });
       return { ...state, stops, photos, updatedAt: new Date().toISOString() };
+    }
+    case "SET_PLACE_PROPOSAL": {
+      const photoIds = new Set(action.photoIds || []);
+      const photos = state.photos.map((photo) =>
+        photoIds.has(photo.id) && !(photo.linkedStopIds || []).length
+          ? { ...photo, placeProposal: action.proposal || null, status: action.proposal ? "needs_confirmation" : photo.gps ? "needs_confirmation" : "unknown_location" }
+          : photo
+      );
+      return { ...state, photos, updatedAt: new Date().toISOString() };
+    }
+    case "CLEAR_PLACE_PROPOSAL": {
+      const photoIds = new Set(action.photoIds || []);
+      const photos = state.photos.map((photo) =>
+        photoIds.has(photo.id)
+          ? { ...photo, placeProposal: null, status: (photo.linkedStopIds || []).length ? "confirmed" : photo.gps ? "needs_confirmation" : "unknown_location" }
+          : photo
+      );
+      return { ...state, photos, updatedAt: new Date().toISOString() };
     }
     case "CLEAR_ALL":
       return { ...initialJourneyState, hydrated: true };

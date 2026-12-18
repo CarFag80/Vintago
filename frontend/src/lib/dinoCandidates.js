@@ -10,6 +10,7 @@ import {
   roundSearchCenter,
   selectDiverseReferences,
 } from "./dinoLogic";
+import { isRealPlaceName } from "./placeProposal";
 
 // Candidate places and reference images come from open data (Wikidata /
 // Wikimedia Commons + OpenStreetMap via Overpass). The only location sent
@@ -616,14 +617,14 @@ export function mergeCandidates(groups, limitOrOptions = 12) {
 // visual match: it is the honest fallback proposal when nothing specific
 // is recognised, selectable only after manual confirmation.
 export function normalizeGenericFallback(fallback, center) {
-  if (!fallback?.name) return null;
+  if (!isRealPlaceName(fallback?.name)) return null;
   const lat = Number(fallback.lat ?? fallback.center?.lat);
   const lng = Number(fallback.lng ?? fallback.lon ?? fallback.center?.lng ?? fallback.center?.lon);
   if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
   return annotateCandidate({
     id: fallback.id || fallback.sourceRef || `generic-${normalizedName(fallback.name).replace(/ /g, "-")}`,
     sourceRef: fallback.sourceRef || fallback.id || null,
-    name: fallback.name,
+    name: fallback.name.trim(),
     detail: fallback.detail || null,
     lat,
     lng,

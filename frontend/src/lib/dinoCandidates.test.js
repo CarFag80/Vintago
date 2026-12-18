@@ -408,3 +408,11 @@ test("Vatican generic area nearby proposals include St Peter's Square without au
     expect(candidate.requiresManualConfirmation).toBe(true);
   });
 });
+
+test("generic fallback rejects placeholder and Q-id names but keeps a real locality", () => {
+  expect(normalizeGenericFallback({ name: "il luogo della foto", lat: 41.9, lng: 12.45 }, center)).toBeNull();
+  expect(normalizeGenericFallback({ name: "the photo’s place", lat: 41.9, lng: 12.45 }, center)).toBeNull();
+  expect(normalizeGenericFallback({ name: "Q12345", lat: 41.9, lng: 12.45 }, center)).toBeNull();
+  expect(normalizeGenericFallback({ name: "Città del Vaticano", lat: 41.9022, lng: 12.4539 }, center))
+    .toMatchObject({ name: "Città del Vaticano", matchBasis: "generic_fallback" });
+});

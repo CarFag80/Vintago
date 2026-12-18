@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, MapPin, Camera, AlertCircle, Trash2, Check } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useJourney } from "@/context/JourneyContext";
@@ -18,10 +18,15 @@ import {
   AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 
-export default function TimelineDayCard({ dayKey, photos, defaultOpen = true }) {
+export default function TimelineDayCard({ dayKey, photos, defaultOpen = true, focusedPhotoId = null }) {
   const [open, setOpen] = useState(defaultOpen);
   const { state, dispatch } = useJourney();
   const { t, locale } = useI18n();
+
+  const containsFocusedPhoto = Boolean(focusedPhotoId && photos.some((photo) => photo.id === focusedPhotoId));
+  useEffect(() => {
+    if (containsFocusedPhoto) setOpen(true);
+  }, [containsFocusedPhoto]);
 
   const stats = useMemo(() => {
     let gps = 0;
@@ -93,7 +98,10 @@ export default function TimelineDayCard({ dayKey, photos, defaultOpen = true }) 
               return (
               <div
                 key={p.id}
-                className="group relative bg-vintago-surface-container rounded-2xl overflow-hidden border border-vintago-border/40"
+                id={`timeline-photo-${p.id}`}
+                aria-current={p.id === focusedPhotoId ? "true" : undefined}
+                data-focused={p.id === focusedPhotoId ? "true" : undefined}
+                className={`group relative scroll-mt-24 bg-vintago-surface-container rounded-2xl overflow-hidden border ${p.id === focusedPhotoId ? "border-vintago-moss ring-4 ring-vintago-moss/30" : "border-vintago-border/40"}`}
                 data-testid="timeline-photo-thumb"
               >
                 <div className="aspect-[4/3] w-full overflow-hidden bg-vintago-surface-container">
@@ -144,7 +152,7 @@ export default function TimelineDayCard({ dayKey, photos, defaultOpen = true }) 
                     </span>
                     {placeState.kind === "missing" ? (
                       <span className="inline-flex rounded-full bg-amber-100 px-2.5 py-1 text-xs font-medium text-amber-900">
-                        {t("trips.place_unknown")}
+                        {t("photo.unknown_place")}
                       </span>
                     ) : (
                       <span className={`inline-flex max-w-full break-words rounded-full px-2.5 py-1 text-xs font-medium ${placeState.kind === "proposed" ? "border border-dashed border-amber-500 bg-amber-50 text-amber-900" : "bg-vintago-moss/15 text-vintago-moss"}`}>

@@ -18,7 +18,8 @@ import {
 import { findDinoCandidateSet } from "@/lib/dinoCandidates";
 import { genericNatureLabel } from "@/lib/placeNaming";
 import { visibleRecognitionResults } from "@/lib/recognitionResults";
-import { buildPlaceProposal } from "@/lib/placeProposal";
+import { buildPlaceProposal, isRealPlaceName } from "@/lib/placeProposal";
+import PlaceAssigner from "@/components/PlaceAssigner";
 import PlaceProposalCard from "@/components/PlaceProposalCard";
 import { embedImage, fetchReferenceBlob, loadDinoSession } from "@/lib/dinoModel";
 
@@ -58,6 +59,7 @@ export default function DinoPanel({ photo, allPhotos = [], buttonLabel = null, s
   const [localProposal, setLocalProposal] = useState(null);
   const [associatedName, setAssociatedName] = useState(null);
   const [deferred, setDeferred] = useState(false);
+  const [noProposal, setNoProposal] = useState(false);
   const abortRef = useRef(null);
   const startedRef = useRef(null);
 
@@ -94,6 +96,7 @@ export default function DinoPanel({ photo, allPhotos = [], buttonLabel = null, s
     setLocalProposal(null);
     setAssociatedName(null);
     setDeferred(false);
+    setNoProposal(false);
   };
 
   const runPlaceSearch = async (event) => {
@@ -126,6 +129,7 @@ export default function DinoPanel({ photo, allPhotos = [], buttonLabel = null, s
       }
     );
     setLocalProposal(proposal);
+    setNoProposal(!proposal);
     if (proposal) {
       dispatch({
         type: "SET_PLACE_PROPOSAL",
@@ -151,21 +155,22 @@ export default function DinoPanel({ photo, allPhotos = [], buttonLabel = null, s
     setLocalProposal(null);
     setAssociatedName(null);
     setDeferred(false);
+    setNoProposal(false);
     setProgress({ phase: "starting" });
     try {
-      const genericFallback = photo.placeMunicipality ? {
-        name: genericNatureLabel(placeType === "beach" ? "beach" : "place", photo.placeMunicipality),
+      const genericFallback = isRealPlaceName(photo.placeMunicipality) ? {
+        name: genericNatureLabel(placeType === "beach" ? "beach" : "place", photo.placeMunicipality.trim()),
         lat: center.lat, lng: center.lng,
-      } : selectedArea ? {
-        // Even if every candidate source fails, the area the user chose
-        // stays selectable by name: never a dead end.
-        name: selectedArea.name,
+      } : isRealPlaceName(selectedArea?.name) ? {
+        // A real area name chosen by the user stays selectable. An
+        // unnamed trip-context centre never becomes a fake place name.
+        name: selectedArea.name.trim(),
         lat: center.lat, lng: center.lng,
       } : null;
       const candidateSet = await findDinoCandidateSet({
         center, radiusKm, locale, signal: controller.signal, onProgress: setProgress,
         scope: "city",
-        area: { center: selectedArea.center, city: selectedArea.name },
+        area: { center: selectedArea.center, city: isRealPlaceName(selectedArea.name) ? selectedArea.name.trim() : null },
         placeType: placeType || undefined, genericFallback,
       });
       const candidates = candidateSet.candidates || [];
@@ -243,7 +248,7 @@ export default function DinoPanel({ photo, allPhotos = [], buttonLabel = null, s
         setProgress(null);
         setError(t("dino.cancelled"));
       } else if (runError.message === "NO_CANDIDATES") {
-        setError(t("dino.error_no_candidates"));
+        setNoProposal(true);
       } else if (runError.message === "NO_REFERENCES") {
         setError(t("dino.error_no_references"));
       } else {
@@ -259,6 +264,7 @@ export default function DinoPanel({ photo, allPhotos = [], buttonLabel = null, s
     setAssociatedName(candidate.name);
     setLocalProposal(null);
     setDeferred(false);
+    setNoProposal(false);
   };
 
   const handleProposalDeferred = () => {
@@ -266,6 +272,7 @@ export default function DinoPanel({ photo, allPhotos = [], buttonLabel = null, s
     setResults([]);
     setNearbyProposals([]);
     setAssociatedName(null);
+    setNoProposal(false);
     setDeferred(true);
   };
 
@@ -363,17 +370,17 @@ export default function DinoPanel({ photo, allPhotos = [], buttonLabel = null, s
 
       <div className="mt-2">
         <p className="text-base font-semibold text-vintago-ink">{t("dino.where_search")}</p>
-        {proposedArea?.name && !selectedArea && (
+        {isRealPlaceName(proposedArea?.name) && !selectedArea && (
           <p className="mt-1 text-sm text-vintago-ink-soft">{t("dino.area_proposed", proposedArea.name)}</p>
         )}
         {proposedArea?.center && !selectedArea && (
           <button
             type="button"
-            onClick={() => chooseArea({ name: proposedArea.name || t("dino.photo_area"), center: proposedArea.center }, proposedArea.source || "trip_context")}
+            onClick={() => chooseArea({ name: isRealPlaceName(proposedArea.name) ? proposedArea.name.trim() : null, center: proposedArea.center }, proposedArea.source || "trip_context")}
             className="mt-2 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full border border-vintago-moss bg-white px-5 py-3 font-medium text-vintago-ink"
           >
             <MapPin size={18} className="text-vintago-moss" />
-            {proposedArea.name ? t("dino.use_area", proposedArea.name) : t("dino.use_photo_area")}
+            {isRealPlaceName(proposedArea.name) ? t("dino.use_area", proposedArea.name) : ["photo_place", "linked_place"].includes(proposedArea.source) ? t("dino.use_photo_position") : t("dino.use_context_area")}
           </button>
         )}
         {!selectedArea && <form onSubmit={runPlaceSearch} className="mt-3">
@@ -412,7 +419,7 @@ export default function DinoPanel({ photo, allPhotos = [], buttonLabel = null, s
                   key={`${place.lat}-${place.lng}-${index}`}
                   type="button"
                   onClick={() => {
-                    chooseArea({ name: place.name, center: roundSearchCenter(place) });
+                    chooseArea({ name: isRealPlaceName(place.name) ? place.name.trim() : null, center: roundSearchCenter(place) });
                     setQuery(place.name);
                     setPlaceResults([]);
                   }}
@@ -431,11 +438,11 @@ export default function DinoPanel({ photo, allPhotos = [], buttonLabel = null, s
         {selectedArea && (
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
             <p className="flex items-center gap-2 text-base font-medium text-vintago-moss">
-              <Check size={18} /> {t("dino.area_selected", selectedArea.name)}
+              <Check size={18} /> {isRealPlaceName(selectedArea.name) ? t("dino.area_selected", selectedArea.name) : ["photo_place", "linked_place"].includes(selectedAreaSource) ? t("dino.area_selected_position") : t("dino.area_selected_context")}
             </p>
             <button
               type="button"
-              onClick={() => { setSelectedArea(null); setRadiusKm(null); setResults([]); setNearbyProposals([]); setError(null); }}
+              onClick={() => { setSelectedArea(null); setRadiusKm(null); setResults([]); setNearbyProposals([]); setError(null); setNoProposal(false); }}
               className="min-h-[44px] rounded-full border border-vintago-border bg-white px-4 py-2 text-sm font-medium text-vintago-ink-soft"
             >
               {t("trips.change_area")}
@@ -456,12 +463,12 @@ export default function DinoPanel({ photo, allPhotos = [], buttonLabel = null, s
       {selectedArea && (
         <div className="mt-4">
           <p className="text-base font-semibold text-vintago-ink">
-            {t("dino.radius_from_center", selectedArea.name)}
+            {isRealPlaceName(selectedArea.name) ? t("dino.radius_from_center", selectedArea.name) : t("dino.radius_from_there")}
           </p>
           <div
             className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4"
             role="radiogroup"
-            aria-label={t("dino.radius_from_center", selectedArea.name)}
+            aria-label={isRealPlaceName(selectedArea.name) ? t("dino.radius_from_center", selectedArea.name) : t("dino.radius_from_there")}
           >
             {DINO_RADIUS_OPTIONS_KM.map((radius) => (
               <button
@@ -482,7 +489,7 @@ export default function DinoPanel({ photo, allPhotos = [], buttonLabel = null, s
           </div>
           {radiusKm && (
             <p className="mt-2 text-sm text-vintago-ink-soft">
-              {t("dino.radius_explain", radiusKm, selectedArea.name)}
+              {isRealPlaceName(selectedArea.name) ? t("dino.radius_explain", radiusKm, selectedArea.name) : t("dino.radius_explain_there", radiusKm)}
             </p>
           )}
         </div>
@@ -528,6 +535,19 @@ export default function DinoPanel({ photo, allPhotos = [], buttonLabel = null, s
         <p className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-800" role="alert">
           {error}
         </p>
+      )}
+
+      {!running && noProposal && !associatedName && !deferred && (
+        <section className="mt-4 rounded-2xl border border-vintago-border bg-white p-4" role="status" data-testid={`dino-no-proposal-${photo.id}`}>
+          <h3 className="font-semibold text-vintago-ink">{t("dino.no_proposal_title")}</h3>
+          <p className="mt-1 text-sm leading-relaxed text-vintago-ink-soft">{t("dino.no_proposal_body")}</p>
+          <PlaceAssigner photo={photo} dayPhotos={allPhotos} targetPhotoIds={usableGroup.map((item) => item.id)} onSaved={handleProposalSaved} />
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            <button type="button" onClick={() => { setRadiusKm((r) => DINO_RADIUS_OPTIONS_KM.find((option) => option > (r || 0)) || 60); setNoProposal(false); }} className="min-h-[48px] rounded-full border border-vintago-border bg-white px-5 py-3 font-medium">{t("trips.widen")}</button>
+            <button type="button" onClick={() => { setSelectedArea(null); setRadiusKm(null); setError(null); setNoProposal(false); }} className="min-h-[48px] rounded-full border border-vintago-border bg-white px-5 py-3 font-medium">{t("trips.change_area")}</button>
+          </div>
+          <button type="button" onClick={handleProposalDeferred} className="mt-2 min-h-[44px] w-full px-4 py-2 text-sm font-medium text-vintago-ink-soft">{t("proposal.leave_for_now")}</button>
+        </section>
       )}
 
       {!running && localProposal && !associatedName && (

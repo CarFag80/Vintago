@@ -4,6 +4,38 @@
 // a stop, route point, trip title or summary place until the user saves
 // one candidate.
 
+const PLACEHOLDER_PLACE_NAMES = new Set([
+  "il luogo della foto",
+  "luogo della foto",
+  "the photo s place",
+  "the photos place",
+  "photo s place",
+  "photos place",
+  "the place in the photo",
+  "place in the photo",
+]);
+
+export function normalizePlaceName(name) {
+  return String(name || "")
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[’‘`´]/g, "'")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
+// A UI label is not a place. Recognition candidates, generic fallbacks
+// and saved stops must all pass this gate, in either supported language.
+export function isRealPlaceName(name) {
+  if (typeof name !== "string") return false;
+  const trimmed = name.trim();
+  if (!trimmed || /^Q\d+$/i.test(trimmed)) return false;
+  return !PLACEHOLDER_PLACE_NAMES.has(normalizePlaceName(trimmed));
+}
+
 export function proposalCandidateId(candidate) {
   if (!candidate) return null;
   return String(candidate.sourceRef || candidate.id || candidate.name || "");
@@ -12,8 +44,7 @@ export function proposalCandidateId(candidate) {
 function validCandidate(candidate) {
   return Boolean(
     candidate &&
-      typeof candidate.name === "string" &&
-      candidate.name.trim() &&
+      isRealPlaceName(candidate.name) &&
       Number.isFinite(candidate.lat) &&
       Number.isFinite(candidate.lng) &&
       Math.abs(candidate.lat) <= 90 &&
@@ -83,7 +114,7 @@ export function buildPlaceProposal(candidates = [], context = {}) {
     status: "needs_confirmation",
     primaryId: serialized[0].id,
     candidates: serialized,
-    areaName: context.areaName || null,
+    areaName: isRealPlaceName(context.areaName) ? context.areaName.trim() : null,
     photoHasGps: Boolean(context.photoHasGps),
     createdAt: context.createdAt || new Date().toISOString(),
   };
@@ -103,4 +134,29 @@ export function alternativeProposalCandidates(proposal) {
   const primary = primaryProposalCandidate(proposal);
   if (!primary) return [];
   return proposalCandidates(proposal).filter((candidate) => candidate.id !== primary.id);
+}
+
+// Clean a proposal read from storage or received from an older build.
+// Placeholder/Q-id candidates are removed; if a real candidate remains
+// it becomes primary, otherwise there is no proposal at all.
+export function sanitizePlaceProposal(proposal) {
+  if (!proposal || proposal.status !== "needs_confirmation") return null;
+  const seen = new Set();
+  const candidates = [];
+  for (const candidate of proposal.candidates || []) {
+    if (!validCandidate(candidate)) continue;
+    const id = String(candidate.id || proposalCandidateId(candidate));
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    candidates.push({ ...candidate, id, name: candidate.name.trim() });
+  }
+  if (!candidates.length) return null;
+  const primary = candidates.find((candidate) => candidate.id === proposal.primaryId) || candidates[0];
+  return {
+    ...proposal,
+    status: "needs_confirmation",
+    primaryId: primary.id,
+    candidates,
+    areaName: isRealPlaceName(proposal.areaName) ? proposal.areaName.trim() : null,
+  };
 }

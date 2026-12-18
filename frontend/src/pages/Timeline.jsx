@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Compass } from "lucide-react";
 import { toast } from "sonner";
 import EmptyState from "@/components/EmptyState";
@@ -27,7 +28,31 @@ export default function Timeline() {
   const [splitId, setSplitId] = useState("");
   const [movePhotoId, setMovePhotoId] = useState("");
   const [moveTarget, setMoveTarget] = useState("");
+  const [searchParams] = useSearchParams();
+  const focusedPhotoId = searchParams.get("photo");
+  const justAdded = searchParams.get("added") === "1";
+  const focusedTrip = focusedPhotoId
+    ? aggregation.trips.find((trip) => trip.photoIds.includes(focusedPhotoId)) || null
+    : null;
+  const focusedInInbox = Boolean(focusedPhotoId && aggregation.inbox.photoIds.includes(focusedPhotoId));
+  const focusedInHome = Boolean(focusedPhotoId && aggregation.home.photoIds.includes(focusedPhotoId));
+  const focusedExists = Boolean(focusedTrip || focusedInInbox || focusedInHome);
   const grouped = useMemo(() => groupByDay(activeTrip?.photos || []), [activeTrip]);
+
+  useEffect(() => {
+    if (focusedTrip && state.activeTripKey !== focusedTrip.key) {
+      dispatch({ type: "SET_ACTIVE_TRIP", key: focusedTrip.key });
+    }
+  }, [dispatch, focusedTrip, state.activeTripKey]);
+
+  useEffect(() => {
+    if (!focusedPhotoId || !focusedExists) return undefined;
+    if (focusedTrip && activeTrip?.key !== focusedTrip.key) return undefined;
+    const timer = setTimeout(() => {
+      document.getElementById(`timeline-photo-${focusedPhotoId}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 80);
+    return () => clearTimeout(timer);
+  }, [activeTrip?.key, focusedExists, focusedPhotoId, focusedTrip]);
   const otherTrips = aggregation.trips.filter((trip) => trip.key !== activeTrip?.key);
 
   if (!state.photos.length) return <div className="mx-auto max-w-4xl px-4 py-12 pb-28 lg:pb-12"><EmptyState icon={Compass} title={t("timeline.empty_title")} description={t("timeline.empty_body")} actionLabel={t("trips.add_photos")} actionTo="/add" testId="timeline-empty" /></div>;
@@ -44,12 +69,17 @@ export default function Timeline() {
     <div className="mx-auto w-full max-w-7xl px-4 py-6 pb-28 sm:px-6 lg:pb-12 lg:px-8 lg:py-8" data-testid="timeline-page">
       <h1 className="mb-5 text-3xl font-medium text-vintago-ink sm:text-4xl" style={{ fontFamily: "Outfit, sans-serif" }}>{t("nav.timeline")}</h1>
       <TripBar />
+      {justAdded && focusedExists && (
+        <p role="status" className="mb-5 rounded-2xl border border-vintago-moss/30 bg-vintago-moss/10 px-4 py-3 font-medium text-vintago-ink">
+          {focusedTrip ? t("timeline.just_added_in", focusedTrip.title) : focusedInInbox ? t("timeline.just_added_inbox") : t("timeline.just_added_home")}
+        </p>
+      )}
       <div className="space-y-5">
-        {grouped.map((g) => <TimelineDayCard key={g.dayKey} dayKey={g.dayKey} photos={g.photos} />)}
+        {grouped.map((g) => <TimelineDayCard key={g.dayKey} dayKey={g.dayKey} photos={g.photos} focusedPhotoId={focusedPhotoId} />)}
       </div>
 
-      {aggregation.inbox.photos.length > 0 && <section className="mt-8"><h2 className="mb-3 text-xl font-medium">{t("trips.inbox")}</h2>{groupByDay(aggregation.inbox.photos).map((g)=><TimelineDayCard key={g.dayKey} dayKey={g.dayKey} photos={g.photos} />)}</section>}
-      {aggregation.home.photos.length > 0 && <section className="mt-8"><h2 className="mb-3 text-xl font-medium">{t("trips.home_photos")}</h2>{groupByDay(aggregation.home.photos).map((g)=><TimelineDayCard key={g.dayKey} dayKey={g.dayKey} photos={g.photos} />)}</section>}
+      {aggregation.inbox.photos.length > 0 && <section className="mt-8"><h2 className="mb-3 text-xl font-medium">{t("trips.inbox")}</h2>{groupByDay(aggregation.inbox.photos).map((g)=><TimelineDayCard key={g.dayKey} dayKey={g.dayKey} photos={g.photos} focusedPhotoId={focusedPhotoId} />)}</section>}
+      {aggregation.home.photos.length > 0 && <section className="mt-8"><h2 className="mb-3 text-xl font-medium">{t("trips.home_photos")}</h2>{groupByDay(aggregation.home.photos).map((g)=><TimelineDayCard key={g.dayKey} dayKey={g.dayKey} photos={g.photos} focusedPhotoId={focusedPhotoId} />)}</section>}
 
       {activeTrip && (
         <details className="mt-8 rounded-3xl border border-vintago-border/60 bg-vintago-surface p-5">

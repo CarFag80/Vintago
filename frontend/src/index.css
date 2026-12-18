@@ -185,6 +185,19 @@ h6 {
 .vintago-marker-pin.stop {
     background-color: var(--vintago-terracotta);
 }
+.vintago-marker-pin.proposal {
+    font-size: 28px;
+    background-color: #f59e0b;
+    border: 3px dashed #78350f;
+}
+.vintago-marker-pin.proposal::after {
+    content: "?";
+    transform: rotate(45deg);
+    color: #451a03;
+    font-size: 0.62em;
+    font-weight: 800;
+    line-height: 1;
+}
 .vintago-marker-pin:hover {
     transform: rotate(-45deg) scale(1.1);
 }

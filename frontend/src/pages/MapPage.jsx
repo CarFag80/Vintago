@@ -105,7 +105,7 @@ export default function MapPage() {
               <span className="min-w-0">{t("map.legend_confirmed")}</span>
             </span>
             <span className="inline-flex max-w-full items-center gap-2 rounded-full border border-vintago-border/60 bg-vintago-surface px-3 py-1.5 text-xs font-medium leading-tight">
-              <span className="vintago-marker-pin unconfirmed shrink-0" style={{ width: 12, height: 12, borderWidth: 2 }} />
+              <span className="vintago-marker-pin proposal shrink-0" style={{ width: 14, height: 14, borderWidth: 2, fontSize: 14 }} />
               <span className="min-w-0">{t("map.legend_unconfirmed")}</span>
             </span>
             <span className="inline-flex max-w-full items-center gap-2 rounded-full border border-vintago-border/60 bg-vintago-surface px-3 py-1.5 text-xs font-medium leading-tight">

@@ -213,7 +213,11 @@ describe("recognition results only when complete", () => {
     const panel = fs.readFileSync(path.join(__dirname, "../components/DinoPanel.jsx"), "utf8");
     expect(panel).toContain("const pendingNearby");
     expect(panel).toContain("visibleRecognitionResults");
-    expect(panel).toContain('t("trips.show_more"');
+    const card = fs.readFileSync(path.join(__dirname, "../components/PlaceProposalCard.jsx"), "utf8");
+    expect(card).toContain('t("trips.show_more"');
+    expect(panel).toContain("buildPlaceProposal");
+    expect(panel).toContain("SET_PLACE_PROPOSAL");
+    expect(panel).not.toContain("dino.similarity");
     expect(panel).toMatch(/catch \(runError\) \{\s+setResults\(\[\]\);\s+setNearbyProposals\(\[\]\);/);
   });
 });

@@ -33,7 +33,7 @@ export function routePointsForActiveTrip(activeTrip, stops = []) {
   const points = activeTrip?.routePoints?.length
     ? activeTrip.routePoints
     : [...stops]
-        .filter((s) => s.lat != null && s.lng != null)
+        .filter((s) => s.confirmed !== false && s.lat != null && s.lng != null)
         .sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
   return points
     .filter((point) => validPoint(point))
@@ -58,6 +58,34 @@ function validPoint(point) {
     Math.abs(point.lat) <= 90 && Math.abs(point.lng) <= 180;
 }
 
+// Recognition proposals are visible as uncertain pins, but they are not
+// stops and never join the route/title/summary until the user confirms.
+export function proposalPointsForActiveTrip(photos = []) {
+  const groups = new Map();
+  for (const photo of photos) {
+    if ((photo.linkedStopIds || []).length || !photo.placeProposal) continue;
+    const proposal = photo.placeProposal;
+    const candidate = (proposal.candidates || []).find(
+      (item) => item.id === proposal.primaryId
+    ) || proposal.candidates?.[0];
+    if (!candidate || !validPoint(candidate)) continue;
+    const key = `${proposal.createdAt || ""}|${candidate.id}|${candidate.lat.toFixed(6)},${candidate.lng.toFixed(6)}`;
+    if (!groups.has(key)) {
+      groups.set(key, {
+        id: key,
+        name: candidate.name,
+        lat: candidate.lat,
+        lng: candidate.lng,
+        photoIds: [],
+        proposal,
+        candidate,
+      });
+    }
+    groups.get(key).photoIds.push(photo.id);
+  }
+  return [...groups.values()];
+}
+
 // Unique visible points for framing: one pin per place, route points
 // included, duplicates collapsed so a single place frames as one pin.
 export function mapPointsForActiveTrip({ photos = [], stops = [], routePoints = [] }) {
@@ -75,6 +103,7 @@ export function mapPointsForActiveTrip({ photos = [], stops = [], routePoints = 
   photos.forEach((photo) => {
     if (photo.gps && !(photo.linkedStopIds || []).length) add(photo.gps.lat, photo.gps.lng);
   });
+  proposalPointsForActiveTrip(photos).forEach((point) => add(point.lat, point.lng));
   return points;
 }
 

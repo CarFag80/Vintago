@@ -30,7 +30,7 @@ export default function Summary() {
     const withGps = tripPhotos.filter((p) => p.gps || (p.linkedStopIds || []).length > 0).length;
     return {
       days: dayKeys.size,
-      stops: Math.max(tripStops.length, (activeTrip?.visits || []).filter((visit) => visit.name || visit.confirmed).length),
+      stops: Math.max(tripStops.filter((stop) => stop.confirmed !== false).length, (activeTrip?.visits || []).filter((visit) => visit.confirmed).length),
       photos: tripPhotos.length,
       withGps,
     };

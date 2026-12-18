@@ -3,7 +3,8 @@ import { useJourney } from "@/context/JourneyContext";
 import { useI18n } from "@/i18n/I18nContext";
 import { formatShortDate } from "@/lib/format";
 import PhotoPreview from "@/components/PhotoPreview";
-import { stopsForActiveTrip } from "@/lib/activeTripMap";
+import { photosForActiveTrip, proposalPointsForActiveTrip, stopsForActiveTrip } from "@/lib/activeTripMap";
+import PlaceProposalCard from "@/components/PlaceProposalCard";
 
 export default function StopsList({ onEdit, onFocus, compact = false }) {
   const { state, dispatch, activeTrip } = useJourney();
@@ -14,7 +15,10 @@ export default function StopsList({ onEdit, onFocus, compact = false }) {
     return da - db;
   });
 
-  if (stops.length === 0) {
+  const tripPhotos = photosForActiveTrip(state.photos, activeTrip);
+  const proposals = proposalPointsForActiveTrip(tripPhotos);
+
+  if (stops.length === 0 && proposals.length === 0) {
     return (
       <div
         className="bg-vintago-surface border border-dashed border-vintago-border rounded-3xl p-8 text-center text-sm text-vintago-ink-soft"
@@ -27,6 +31,26 @@ export default function StopsList({ onEdit, onFocus, compact = false }) {
 
   return (
     <div className="space-y-3" data-testid="stops-list">
+      {proposals.length > 0 && (
+        <section aria-label={t("map.proposals_to_confirm")} className="space-y-3">
+          <h3 className="text-sm font-semibold uppercase tracking-[0.14em] text-amber-800">
+            {t("map.proposals_to_confirm")}
+          </h3>
+          {proposals.map((point) => {
+            const photo = tripPhotos.find((item) => item.id === point.photoIds[0]);
+            if (!photo) return null;
+            return (
+              <PlaceProposalCard
+                key={point.id}
+                photo={photo}
+                proposal={point.proposal}
+                targetPhotoIds={point.photoIds}
+                compact
+              />
+            );
+          })}
+        </section>
+      )}
       {stops.map((stop, idx) => (
         <div
           key={stop.id}

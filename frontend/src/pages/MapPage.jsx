@@ -83,7 +83,7 @@ export default function MapPage() {
 
   if (state.photos.length === 0 && state.stops.length === 0) {
     return (
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12 pb-28 lg:pb-12" data-testid="map-page">
+      <div className="empty-state-page max-w-4xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 pb-6 lg:pb-10" data-testid="map-page">
         <EmptyState icon={MapPin} title={t("map.empty_title")} description={t("map.empty_body")} actionLabel={t("trips.add_photos")} actionTo="/add" testId="map-empty" />
       </div>
     );
@@ -97,7 +97,7 @@ export default function MapPage() {
   const showMap = !focused || Boolean(focused.point) || contextPoints.length > 0;
 
   return (
-    <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8 pb-28 lg:pb-12" data-testid="map-page">
+    <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8 pb-6 lg:pb-10" data-testid="map-page">
       <TripBar />
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-medium tracking-tight text-vintago-ink sm:text-3xl" style={{ fontFamily: "Outfit, sans-serif" }}>
@@ -167,7 +167,7 @@ export default function MapPage() {
                 <span className="min-w-0">{t("map.legend_stop")}</span>
               </span>
             </div>
-            <JourneyMap onMapClick={handleMapClick} drawRoute={showRoute && currentContext?.kind === "trip"} height="clamp(22rem, 62vh, 42rem)" fitRequest={fitRequest} focusPhotoId={focusPhotoId} />
+            <JourneyMap onMapClick={handleMapClick} drawRoute={showRoute && currentContext?.kind === "trip"} heightClassName="map-page-frame" fitRequest={fitRequest} focusPhotoId={focusPhotoId} />
             <div className="mt-3 flex flex-col gap-3" data-testid="map-route-controls">
               {routeVisible && <p className="w-full text-sm leading-relaxed text-vintago-ink-soft">{t("trips.route_legend")}</p>}
               <div className="flex flex-wrap gap-2">

@@ -61,6 +61,19 @@ h6 {
         --vintago-border: #d1ccc5;
         --vintago-ink: #2d2926;
         --vintago-ink-soft: #4a4542;
+        --vintago-topbar-height: 5rem;
+        --vintago-tabbar-height: 56px;
+        --vintago-safe-area-bottom: env(safe-area-inset-bottom, 0px);
+        /* Fixed mobile tab bar only; each page adds its own 24px
+           breathing room (pb-6), so the last content ends
+           tab bar + safe area + 24px above the viewport bottom. */
+        --vintago-bottom-reserve: calc(var(--vintago-tabbar-height) + var(--vintago-safe-area-bottom));
+    }
+
+    @media (min-width: 1024px) {
+        :root {
+            --vintago-bottom-reserve: 0px;
+        }
     }
 }
 
@@ -298,4 +311,47 @@ input, select, textarea { min-width: 0; }
 .leaflet-popup-content * { max-width: 100%; }
 @media (max-width: 420px) {
   .leaflet-control-zoom { margin-top: 0.75rem !important; margin-left: 0.75rem !important; }
+}
+
+/* App shell: one bottom reserve for the fixed mobile tab bar.
+   Content keeps its natural height; nothing stretches to push a
+   footer to the bottom of the viewport. */
+.app-main {
+    padding-bottom: var(--vintago-bottom-reserve);
+}
+
+.app-tabbar {
+    padding-bottom: var(--vintago-safe-area-bottom);
+}
+
+/* Empty screens are deliberately centred in the space actually
+   available between the top bar and the tab bar, instead of
+   sitting at the top above a long artificial void. */
+.empty-state-page {
+    min-height: calc(100dvh - var(--vintago-topbar-height) - var(--vintago-bottom-reserve));
+    display: grid;
+    place-items: center;
+}
+
+/* Map page: on a phone the map shares the screen with the top bar,
+   the sticky context header, the title/action row, the legend and
+   the tab bar, so its height is what remains of the viewport
+   rather than a fixed share that always forces a long scroll.
+   Desktop keeps a generous map beside the stops panel. */
+.map-page-frame {
+    height: clamp(16rem, calc(100dvh - 29rem), 34rem);
+}
+
+.summary-map-frame {
+    height: clamp(15rem, calc(100dvh - 32rem), 30rem);
+}
+
+@media (min-width: 1024px) {
+    .map-page-frame {
+        height: clamp(28rem, 62vh, 42rem);
+    }
+
+    .summary-map-frame {
+        height: clamp(24rem, 55vh, 34rem);
+    }
 }

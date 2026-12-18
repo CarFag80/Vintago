@@ -74,7 +74,7 @@ function FitToBounds({ points, signature }) {
   return null;
 }
 
-export default function JourneyMap({ onMapClick, drawRoute = false, selectedStopId = null, height = "calc(100vh - 160px)", fitRequest = 0, focusPhotoId = null }) {
+export default function JourneyMap({ onMapClick, drawRoute = false, selectedStopId = null, height = null, heightClassName = "", fitRequest = 0, focusPhotoId = null }) {
   const { state, dispatch, aggregation, activeTrip, currentContext } = useJourney();
   const { t, locale } = useI18n();
   const mapRef = useRef(null);
@@ -125,8 +125,8 @@ export default function JourneyMap({ onMapClick, drawRoute = false, selectedStop
 
   return (
     <div
-      className="relative w-full rounded-3xl overflow-hidden border border-vintago-border/60 shadow-sm"
-      style={{ height }}
+      className={`relative w-full rounded-3xl overflow-hidden border border-vintago-border/60 shadow-sm ${heightClassName}`}
+      style={height ? { height } : undefined}
       data-testid="map-container"
     >
       <MapContainer

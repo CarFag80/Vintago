@@ -50,3 +50,48 @@ test("upload destinations and focused photo actions stay touchable and wrap", ()
   expect(panel).toContain("sm:grid-cols-2");
   expect(panel).toContain("min-h-[48px]");
 });
+
+test("no artificial empty tail: one tab-bar reserve, no stretched footer", () => {
+  const shell = read("src/components/AppShell.jsx");
+  const css = read("src/index.css");
+  const nav = read("src/components/TopNav.jsx");
+  // Content keeps its natural height: main is not a flex spacer and
+  // the footer is not pushed to the viewport bottom.
+  expect(shell).not.toContain("min-h-screen");
+  expect(shell).not.toContain("flex-1");
+  expect(shell).not.toContain("pb-28");
+  expect(shell).not.toContain("mt-12");
+  // Footer only closes the marketing home before any photo exists,
+  // immediately after the content.
+  expect(shell).toContain('location.pathname === "/" && state.photos.length === 0');
+  expect(shell).toContain("mt-8");
+  // One bottom reserve: 56px tab bar + safe area; pages add pb-6.
+  expect(css).toContain("--vintago-tabbar-height: 56px");
+  expect(css).toContain("env(safe-area-inset-bottom");
+  expect(css).toContain("--vintago-bottom-reserve: calc(var(--vintago-tabbar-height) + var(--vintago-safe-area-bottom))");
+  expect(css).toContain(".app-main");
+  expect(nav).toContain("app-tabbar");
+  for (const page of ["src/pages/Home.jsx", "src/pages/Timeline.jsx", "src/pages/MapPage.jsx", "src/pages/Summary.jsx"]) {
+    const source = read(page);
+    expect(source).not.toContain("pb-28");
+    expect(source).toContain("pb-6");
+    expect(source).toContain("lg:pb-10");
+  }
+});
+
+test("empty screens centre in the available space and mobile map fits its screen", () => {
+  const css = read("src/index.css");
+  expect(css).toContain(".empty-state-page");
+  expect(css).toContain("100dvh - var(--vintago-topbar-height) - var(--vintago-bottom-reserve)");
+  expect(css).toContain("place-items: center");
+  for (const page of ["src/pages/Timeline.jsx", "src/pages/MapPage.jsx", "src/pages/Summary.jsx"]) {
+    expect(read(page)).toContain("empty-state-page");
+  }
+  // Phone map height is the viewport left after bars and headers,
+  // desktop keeps the generous map beside the stops panel.
+  expect(css).toContain(".map-page-frame");
+  expect(css).toContain("clamp(16rem, calc(100dvh - 29rem), 34rem)");
+  expect(css).toContain("clamp(28rem, 62vh, 42rem)");
+  expect(read("src/pages/MapPage.jsx")).toContain('heightClassName="map-page-frame"');
+  expect(read("src/pages/Summary.jsx")).toContain('heightClassName="summary-map-frame"');
+});

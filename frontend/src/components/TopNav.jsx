@@ -108,7 +108,7 @@ export default function TopNav() {
       </div>
     </header>
 
-      <nav className="fixed inset-x-0 bottom-0 z-50 grid grid-cols-5 border-t border-vintago-border/60 bg-vintago-sand/95 backdrop-blur-xl lg:hidden" aria-label={t("nav.toggle_nav")}>
+      <nav className="app-tabbar fixed inset-x-0 bottom-0 z-50 grid grid-cols-5 border-t border-vintago-border/60 bg-vintago-sand/95 backdrop-blur-xl lg:hidden" aria-label={t("nav.toggle_nav")}>
         {links.map((l) => {
           const isActive = l.end ? location.pathname === l.to : location.pathname.startsWith(l.to);
           return (

@@ -1,5 +1,6 @@
 import { useLocation } from "react-router-dom";
 import TopNav from "@/components/TopNav";
+import { IosInstallHint } from "@/components/InstallAppButton";
 import { useJourney } from "@/context/JourneyContext";
 import { useI18n } from "@/i18n/I18nContext";
 
@@ -15,6 +16,7 @@ export default function AppShell({ children }) {
   return (
     <div className="bg-vintago-sand text-vintago-ink">
       <TopNav />
+      <IosInstallHint />
       <main className="app-main w-full" data-testid="app-main">
         {children}
         {showFooter && (

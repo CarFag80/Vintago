@@ -100,3 +100,19 @@ tracciamento analytics.
   può esaurirlo; in quel caso l'app avvisa e conviene esportare in JSON.
 - La cartella `backend/` è una predisposizione per sviluppi futuri e non è
   usata dall'app attuale.
+
+## PWA (app installabile)
+
+Vintago è una Progressive Web App: dal sito pubblico si può installare su
+desktop e mobile (pulsante «Installa app» quando il browser lo propone;
+su iPhone/iPad Safari: Condividi → «Aggiungi a Home»). Manifest in
+`frontend/public/manifest.json`, icone PNG generate in build da
+`frontend/scripts/generate-icons.js` (nessun binario nel repo),
+service worker in `frontend/public/service-worker.js` (registrato solo in
+produzione; mette in cache solo l'app shell e gli asset statici, mai tile,
+API o dati utente).
+
+Verifica in Chrome DevTools: **Application → Manifest** (nessun errore,
+icone 192/512 + maskable, `display: standalone`) e **Application →
+Service Workers** (worker `service-worker.js` attivo con scope `/Vintago/`).
+In **Application → Storage** si può svuotare la cache per ripartire puliti.

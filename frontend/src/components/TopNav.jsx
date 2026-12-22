@@ -2,6 +2,7 @@ import { NavLink, Link, useLocation } from "react-router-dom";
 import { Compass, Map as MapIcon, ImageIcon, BarChart3, Languages, Plus, Home as HomeIcon } from "lucide-react";
 import { useJourney } from "@/context/JourneyContext";
 import { useI18n } from "@/i18n/I18nContext";
+import InstallAppButton from "@/components/InstallAppButton";
 
 const buildLinks = (t) => [
   { to: "/", label: t("nav.upload"), icon: HomeIcon, end: true, testId: "nav-upload" },
@@ -72,6 +73,7 @@ export default function TopNav() {
         </nav>
 
         <div className="flex shrink-0 items-center gap-2">
+          <InstallAppButton />
           {photoCount > 0 && (
             <div
               className="hidden items-center gap-2 text-xs xl:flex font-medium text-vintago-ink-soft bg-vintago-surface px-3 py-1.5 rounded-full border border-vintago-border/60"

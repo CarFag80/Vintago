@@ -25,6 +25,10 @@ export const translations = {
       summary: "Summary",
       toggle_nav: "Toggle navigation",
     },
+    install: {
+      button: "Install app",
+      ios_hint: "To install: tap Share, then “Add to Home Screen”.",
+    },
     footer: {
       tagline: "Rebuild your route from memories. Your photos stay on your device.",
     },
@@ -481,6 +485,10 @@ export const translations = {
       map: "Mappa",
       summary: "Riepilogo",
       toggle_nav: "Apri/chiudi navigazione",
+    },
+    install: {
+      button: "Installa app",
+      ios_hint: "Per installarla: tocca Condividi, poi «Aggiungi a Home».",
     },
     footer: {
       tagline:

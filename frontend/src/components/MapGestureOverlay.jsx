@@ -34,8 +34,11 @@ export function MapInteractionController({ active }) {
 // touch-action: pan-y lets one finger scroll the page over the map
 // instead of Leaflet capturing the gesture. The activate/lock button is
 // anchored to the top-right inside the map frame (never sticky and never
-// at the map bottom, where the fixed tab bar could cover it while the
-// page is scrolled). Activating enables free pan/pinch/zoom; locking
+// at the map bottom). The frame itself is an isolated z-0 stacking
+// context, so when only the top strip of a partially scrolled map is
+// visible just above the viewport bottom, this button still renders
+// and hit-tests below the fixed z-50 tab bar instead of covering the
+// Mappa/Riepilogo tabs. Activating enables free pan/pinch/zoom; locking
 // restores page scrolling.
 export default function MapGestureOverlay({ active, onChange, t, testId }) {
   if (!active) {

@@ -10,6 +10,14 @@ test("mobile maps do not capture one-finger page scroll until activated", () => 
   // the map bottom where the fixed tab bar can cover it while scrolling.
   expect(overlay).toContain("right-3 top-3");
   expect(overlay).not.toContain("bottom-3");
+  // A partially visible map can put its top-right button beside the
+  // fixed tab bar while scrolling. Both frames must isolate their
+  // z-500 overlay below the z-50 tab bar, never above its tabs.
+  const nav = read("src/components/TopNav.jsx");
+  expect(nav).toContain("app-tabbar fixed inset-x-0 bottom-0 z-50");
+  for (const file of ["src/components/JourneyMap.jsx", "src/components/AllTripsMap.jsx"]) {
+    expect(read(file)).toContain("relative z-0 isolate");
+  }
   // React-Leaflet MapContainer props are initial options only, so live
   // Leaflet handlers must be toggled by the controller.
   expect(overlay).toContain("MapInteractionController");

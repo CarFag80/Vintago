@@ -53,7 +53,7 @@ export default function Home() {
   }
 
   return (
-    <div data-testid="home-page" className="mx-auto w-full max-w-7xl px-4 pb-6 pt-8 sm:px-6 lg:pb-10 lg:px-8 lg:pt-10">
+    <div data-testid="home-page" className="home-page-layout mx-auto w-full max-w-7xl px-4 pb-6 pt-8 sm:px-6 lg:pb-10 lg:px-8 lg:pt-10">
       {!hasData ? (
         <>
           <h1 className="text-3xl font-medium tracking-tight text-vintago-ink sm:text-5xl" style={{ fontFamily: "Outfit, sans-serif" }}>
@@ -76,7 +76,7 @@ export default function Home() {
               </article>
             ))}
           </div>
-          <section className="mt-6"><HomeSettings /></section>
+          <section className="home-settings-anchor" data-testid="home-settings-anchor"><HomeSettings /></section>
         </>
       ) : (
         <>
@@ -180,7 +180,7 @@ export default function Home() {
             </section>
           )}
 
-          <section className="mt-6"><HomeSettings /></section>
+          <section className="home-settings-anchor" data-testid="home-settings-anchor"><HomeSettings /></section>
         </>
       )}
       <PhotoProcessingState />

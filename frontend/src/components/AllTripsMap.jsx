@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { MapContainer, Marker, Polyline, Popup, TileLayer, useMap } from "react-leaflet";
 import L from "leaflet";
@@ -7,6 +7,7 @@ import { useI18n } from "@/i18n/I18nContext";
 import { formatShortDate } from "@/lib/format";
 import { tripContext } from "@/lib/currentContext";
 import { formatTripTitle } from "@/lib/tripPresentation";
+import MapGestureOverlay from "@/components/MapGestureOverlay";
 
 function pinIcon(offsetIndex = 0) {
   // Nearby places (Via del Corso / Piazza Colonna) would hide each
@@ -51,6 +52,7 @@ export default function AllTripsMap({ overview }) {
   const { dispatch, aggregation } = useJourney();
   const { t, locale } = useI18n();
   const points = overview?.points || [];
+  const [mapActive, setMapActive] = useState(false);
   const tripsByKey = useMemo(
     () => new Map((aggregation.trips || []).map((trip) => [trip.key, trip])),
     [aggregation.trips]
@@ -70,7 +72,7 @@ export default function AllTripsMap({ overview }) {
       className="all-trips-map-frame relative w-full overflow-hidden rounded-3xl border border-vintago-border/60 shadow-sm"
       data-testid="all-trips-map"
     >
-      <MapContainer center={center} zoom={5} scrollWheelZoom className="h-full w-full">
+      <MapContainer center={center} zoom={5} dragging={mapActive} touchZoom={mapActive} doubleClickZoom={mapActive} scrollWheelZoom={mapActive} zoomControl={mapActive} keyboard={mapActive} className="h-full w-full">
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -117,6 +119,7 @@ export default function AllTripsMap({ overview }) {
           );
         })}
       </MapContainer>
+      <MapGestureOverlay active={mapActive} onChange={setMapActive} t={t} testId="all-trips-map" />
     </div>
   );
 }

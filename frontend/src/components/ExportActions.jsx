@@ -38,14 +38,25 @@ export default function ExportActions() {
         exportedAt: new Date().toISOString(),
         version: "vintago_journey_v2",
       };
-      const blob = new Blob([JSON.stringify(exportData, null, 2)], {
+      const stamp = new Date().toISOString().slice(0, 10);
+      const filename = `journey-${stamp}.json`;
+      const content = JSON.stringify(exportData, null, 2);
+      // Android WebView has no browser download manager for blob URLs.
+      // The native bridge opens Android's create-document picker and
+      // writes the JSON to the destination chosen by the user.
+      if (window.VintagoAndroid?.saveTextFile) {
+        const started = window.VintagoAndroid.saveTextFile(filename, "application/json", content);
+        if (!started) throw new Error("native export unavailable");
+        toast.success(t("export.toast_export_choose"));
+        return;
+      }
+      const blob = new Blob([content], {
         type: "application/json",
       });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
-      const stamp = new Date().toISOString().slice(0, 10);
       a.href = url;
-      a.download = `journey-${stamp}.json`;
+      a.download = filename;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);

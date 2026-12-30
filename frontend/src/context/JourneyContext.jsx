@@ -40,7 +40,7 @@ export function JourneyProvider({ children }) {
   // Photos themselves never leave the browser.
   useEffect(() => {
     if (!state.hydrated) return;
-    const pending = state.photos.filter((p) => p.gps && p.placeNameVersion !== 6 && !namingRef.current.has(p.id));
+    const pending = state.photos.filter((p) => p.gps && !(p.linkedStopIds || []).length && p.placeNameVersion !== 6 && !namingRef.current.has(p.id));
     if (!pending.length) return;
     let cancelled = false;
     (async () => {

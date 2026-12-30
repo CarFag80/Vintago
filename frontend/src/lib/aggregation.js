@@ -160,8 +160,15 @@ export function resolvePhotoPosition(photo, stopsById) {
         // Locality/municipality are what trip titles are built from.
         // Older stops may not carry them: fall back to the linked
         // photo's reverse-geocoded locality, never invent a city.
-        locality: cleanPlaceField(stop.locality) || cleanPlaceField(photo.placeLocality),
-        municipality: cleanPlaceField(stop.municipality) || cleanPlaceField(photo.placeMunicipality),
+        // Manual confirmed places never inherit locality/municipality
+        // from reverse geocoding: choosing Farfa must not title the
+        // trip Castelnuovo di Farfa because GPS labelling said so.
+        locality: stop.source === "manual"
+          ? cleanPlaceField(stop.locality) || cleanPlaceField(stop.name)
+          : cleanPlaceField(stop.locality) || cleanPlaceField(photo.placeLocality),
+        municipality: stop.source === "manual"
+          ? cleanPlaceField(stop.municipality) || cleanPlaceField(stop.locality) || cleanPlaceField(stop.name)
+          : cleanPlaceField(stop.municipality) || cleanPlaceField(photo.placeMunicipality),
         kind: stop.kind || null,
         placeScope: stop.placeScope || (stop.source === "generic_fallback" ? "area" : null),
         stopSource: stop.source || null,

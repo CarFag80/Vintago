@@ -57,7 +57,7 @@ export default function PhotoDiagnosis({ photo }) {
             <p>{t("diagnosis.no_size")}</p>
           )}
           <p>{t("diagnosis.compare")}</p>
-          <p>{t("permissions.note_detailed")}</p>
+          <p>{t(typeof window !== "undefined" && window.location.hostname === "vintago.local" ? "permissions.note_detailed_native" : "permissions.note_detailed")}</p>
         </div>
       </details>
     </div>

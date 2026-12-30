@@ -21,7 +21,7 @@ export default function PlacePreview({ place }) {
         <MapPin size={12} /> {Number(place.lat).toFixed(5)}, {Number(place.lng).toFixed(5)}
       </div>
       <div className="mt-3 h-44 overflow-hidden rounded-xl border border-vintago-border/60">
-        <MapContainer center={[place.lat, place.lng]} zoom={16} scrollWheelZoom={false} className="h-full w-full">
+        <MapContainer center={[place.lat, place.lng]} zoom={16} dragging={false} touchZoom={false} doubleClickZoom={false} scrollWheelZoom={false} zoomControl={false} keyboard={false} className="h-full w-full touch-pan-y">
           <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
           <Marker position={[place.lat, place.lng]} icon={icon} />
         </MapContainer>

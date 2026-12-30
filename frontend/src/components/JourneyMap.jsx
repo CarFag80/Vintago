@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   MapContainer,
   TileLayer,
@@ -17,6 +17,7 @@ import { formatShortDate, formatTime, uid } from "@/lib/format";
 import { stopFromPhoto } from "@/lib/journeyReducer";
 import { toast } from "sonner";
 import PhotoPreview from "@/components/PhotoPreview";
+import MapGestureOverlay from "@/components/MapGestureOverlay";
 import {
   focusedPhotoMapData,
   mapFitSignature,
@@ -77,6 +78,7 @@ export default function JourneyMap({ onMapClick, drawRoute = false, selectedStop
   const { state, dispatch, aggregation, activeTrip, currentContext } = useJourney();
   const { t, locale } = useI18n();
   const mapRef = useRef(null);
+  const [mapActive, setMapActive] = useState(false);
   // Only the open context: switching it must move pins, route and
   // framing there, never mix in another trip or section.
   const focused = useMemo(
@@ -130,7 +132,12 @@ export default function JourneyMap({ onMapClick, drawRoute = false, selectedStop
       <MapContainer
         center={initialCenter}
         zoom={initialZoom}
-        scrollWheelZoom
+        dragging={mapActive}
+        touchZoom={mapActive}
+        doubleClickZoom={mapActive}
+        scrollWheelZoom={mapActive}
+        zoomControl={mapActive}
+        keyboard={mapActive}
         className="w-full h-full"
         whenCreated={(m) => (mapRef.current = m)}
       >
@@ -273,6 +280,7 @@ export default function JourneyMap({ onMapClick, drawRoute = false, selectedStop
             order. Route points only draw the line: numbering them
             separately created duplicate/incoherent numbers. */}
       </MapContainer>
+      <MapGestureOverlay active={mapActive} onChange={setMapActive} t={t} testId="journey-map" />
     </div>
   );
 }

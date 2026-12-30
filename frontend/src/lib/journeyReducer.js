@@ -82,11 +82,19 @@ function preferredStop(a, b) {
     if (stop.confirmed) value += 10;
     if (stop.placeScope === "specific") value += 8;
     if (stop.placeScope === "area" || stop.source === "generic_fallback") value -= 8;
-    if (stop.source === "manual") value += 5;
+    // A place explicitly chosen by the user is authoritative. It must
+    // never lose a merge against an older GPS/reverse-geocoded stop,
+    // even when the manual choice is a locality/area (Farfa) and the
+    // automatic one looks more specific (Castelnuovo di Farfa).
+    if (stop.source === "manual") value += 100;
     const name = normalizeStopName(stop.name);
     if (name && !/^(tappa|stop|luogo|place)\b/.test(name)) value += Math.min(name.length, 40) / 10;
     return value;
   };
+  // Two manual choices for the same photo: the later one in the list
+  // is the user's correction and wins, even if it is a locality/area
+  // and the earlier propagated/assigned place was more specific.
+  if (a.source === "manual" && b.source === "manual") return b;
   return score(b) > score(a) ? b : a;
 }
 export function dedupeStops(photos = [], stops = []) {
@@ -98,27 +106,36 @@ export function dedupeStops(photos = [], stops = []) {
       (stop.source === "generic_fallback" || stop.placeScope === "area");
     return !placeholderGeneric;
   }).forEach((stop) => {
-    const photoIds = Array.from(new Set(stop.photoIds || []));
+    const originalPhotoIds = Array.from(new Set(stop.photoIds || []));
+    // photo.linkedStopIds is authoritative for the photo's one place.
+    // If a manual correction replaced Castelnuovo with Farfa, the old
+    // stop may still list the photo in photoIds; that stale listing
+    // must not merge/resurrect it over the confirmed correction.
+    const photoIds = originalPhotoIds.filter((photoId) => {
+      const linkedPhoto = (photos || []).find((photo) => photo.id === photoId);
+      const linked = linkedPhoto?.linkedStopIds || [];
+      return linked.length !== 1 || linked[0] === stop.id;
+    });
     const index = merged.findIndex((existing) => {
       const sharedPhoto = photoIds.some((id) => (existing.photoIds || []).includes(id));
       const sameNameNearby = normalizeStopName(existing.name) === normalizeStopName(stop.name) && stopDistanceKm(existing, stop) <= 0.25;
       return sharedPhoto || sameNameNearby;
     });
-    if (index === -1) { merged.push({ ...stop, photoIds, _hadPhotoIds: photoIds.length > 0 }); return; }
+    if (index === -1) { merged.push({ ...stop, photoIds, _hadPhotoIds: originalPhotoIds.length > 0 }); return; }
     const existing = merged[index];
     const preferred = preferredStop(existing, stop);
     merged[index] = {
       ...existing, ...preferred,
       id: existing.id,
       name: preferred.name || existing.name,
-      locality: preferred.locality || existing.locality || stop.locality || null,
-      municipality: preferred.municipality || existing.municipality || stop.municipality || null,
-      kind: preferred.kind || existing.kind || stop.kind || null,
-      placeScope: preferred.placeScope || existing.placeScope || stop.placeScope || null,
+      locality: preferred.source === "manual" ? preferred.locality || preferred.name || null : preferred.locality || existing.locality || stop.locality || null,
+      municipality: preferred.source === "manual" ? preferred.municipality || preferred.locality || preferred.name || null : preferred.municipality || existing.municipality || stop.municipality || null,
+      kind: preferred.source === "manual" ? preferred.kind || null : preferred.kind || existing.kind || stop.kind || null,
+      placeScope: preferred.source === "manual" ? preferred.placeScope || null : preferred.placeScope || existing.placeScope || stop.placeScope || null,
       lat: preferred.lat, lng: preferred.lng,
       confirmed: Boolean(existing.confirmed || stop.confirmed),
       photoIds: Array.from(new Set([...(existing.photoIds || []), ...photoIds])),
-      _hadPhotoIds: Boolean(existing._hadPhotoIds || photoIds.length),
+      _hadPhotoIds: Boolean(existing._hadPhotoIds || originalPhotoIds.length),
       _mergedIds: Array.from(new Set([...(existing._mergedIds || [existing.id]), stop.id])),
     };
   });
@@ -298,7 +315,9 @@ export function journeyReducer(state, action) {
               ...photo,
               status: "confirmed",
               placeProposal: null,
-              linkedStopIds: Array.from(new Set([...(photo.linkedStopIds || []), stop.id])),
+              // Explicit association replaces any previous place for
+              // this photo; it is not merged with the old automatic one.
+              linkedStopIds: [stop.id],
             }
           : photo
       );
@@ -313,7 +332,10 @@ export function journeyReducer(state, action) {
               ...p,
               status: "confirmed",
               placeProposal: null,
-              linkedStopIds: Array.from(new Set([...(p.linkedStopIds || []), stop.id])),
+              // The newly confirmed place replaces the previous one.
+              // Appending both links let dedupe resurrect the older
+              // reverse-geocoded locality over the manual choice.
+              linkedStopIds: [stop.id],
             }
           : p
       );
@@ -333,10 +355,12 @@ export function journeyReducer(state, action) {
             status: linked.length > 0 ? "confirmed" : p.gps ? "needs_confirmation" : "unknown_location",
           };
         }
-        if (!wasLinked && isLinked) {
+        if (isLinked) {
           return {
             ...p,
-            linkedStopIds: [...(p.linkedStopIds || []), updated.id],
+            // Reusing/editing a confirmed stop is the user's latest
+            // choice for this photo and replaces older links.
+            linkedStopIds: [updated.id],
             placeProposal: null,
             status: "confirmed",
           };
@@ -395,8 +419,14 @@ export function journeyReducer(state, action) {
       }
       return { ...state, photos, corrections, updatedAt: new Date().toISOString() };
     }
-    case "UPDATE_PHOTO_PLACE":
+    case "UPDATE_PHOTO_PLACE": {
+      // Reverse geocoding is only a label for an unconfirmed GPS photo.
+      // Once a place is confirmed/linked, a late automatic result must
+      // not overwrite the user's choice or its locality/municipality.
+      const target = state.photos.find((p) => p.id === action.id);
+      if (!target || (target.linkedStopIds || []).length > 0) return state;
       return { ...state, photos: state.photos.map((p) => p.id === action.id ? { ...p, ...action.place } : p), updatedAt: new Date().toISOString() };
+    }
     case "SET_ERROR":
       return { ...state, error: action.error };
     default:

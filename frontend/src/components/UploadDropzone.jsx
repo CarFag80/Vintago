@@ -6,7 +6,6 @@ import { useJourney } from "@/context/JourneyContext";
 import { useI18n } from "@/i18n/I18nContext";
 import { parsePhotosBatch } from "@/lib/exif";
 import { IMAGE_KINDS, extractZipImages, readFileKind } from "@/lib/photoFiles";
-import DeletePhotosButton from "@/components/DeletePhotosButton";
 import { buildUploadSummary } from "@/lib/uploadNextStep";
 import { formatShortDate } from "@/lib/format";
 import { specialContext } from "@/lib/currentContext";
@@ -17,7 +16,6 @@ export default function UploadDropzone({ compact = false }) {
   const [isDesktop, setIsDesktop] = useState(false);
   const [lastUpload, setLastUpload] = useState(null);
   const resultRef = useRef(null);
-  const originalsRef = useRef(null);
   useEffect(() => {
     const query = window.matchMedia("(min-width: 768px) and (pointer: fine)");
     const update = () => setIsDesktop(query.matches);
@@ -36,8 +34,9 @@ export default function UploadDropzone({ compact = false }) {
       const incoming = Array.from(fileList || []);
       if (incoming.length === 0) return;
 
-      // Validate by signature: the generic document picker is what lets
-      // original files (with GPS) reach the page on Android.
+      // Validate by signature because the archive choice uses a generic
+      // document picker. Android may still redact GPS before a web page
+      // receives the file; the parser can only read what actually arrives.
       const imageFiles = [];
       const rejected = [];
       for (const file of incoming) {
@@ -103,30 +102,6 @@ export default function UploadDropzone({ compact = false }) {
     [handleFiles]
   );
 
-  const openArchivePicker = async () => {
-    // Chrome Android 132+ exposes the File System Access picker. Call it
-    // with no image-type filter: an image-filtered request can be routed to the
-    // Android Photo Picker, which hands the page a GPS-redacted copy.
-    // The generic document picker is the closest web equivalent of the
-    // native ACTION_OPEN_DOCUMENT path and is our best chance to receive
-    // the original file bytes. Fall back to the generic file input.
-    if (typeof window.showOpenFilePicker === "function") {
-      try {
-        const handles = await window.showOpenFilePicker({
-          multiple: true,
-          excludeAcceptAllOption: false,
-        });
-        const files = await Promise.all(handles.map((handle) => handle.getFile()));
-        if (files.length) handleFiles(files);
-        return;
-      } catch (error) {
-        if (error?.name === "AbortError") return;
-        // Fall through to the document input below.
-      }
-    }
-    originalsRef.current?.click();
-  };
-
   const onPick = (e) => {
     const files = e.target.files;
     if (files?.length) handleFiles(files);
@@ -139,7 +114,6 @@ export default function UploadDropzone({ compact = false }) {
   const inputs = (
     <>
       <input
-        ref={originalsRef}
         id={originalsId}
         type="file"
         accept="*/*"
@@ -163,10 +137,10 @@ export default function UploadDropzone({ compact = false }) {
   );
 
   const archiveLabel = (className, testId, textKey = "upload.archive") => (
-    <button type="button" onClick={openArchivePicker} className={className} data-testid={testId}>
+    <label htmlFor={originalsId} className={className} data-testid={testId}>
       <FolderOpen size={18} className="pointer-events-none" />
       <span className="pointer-events-none">{t(textKey)}</span>
-    </button>
+    </label>
   );
   const galleryLabel = (className, testId, textKey = "upload.gallery") => (
     <label htmlFor={galleryId} className={className} data-testid={testId}>
@@ -176,6 +150,8 @@ export default function UploadDropzone({ compact = false }) {
   );
   const primaryClass =
     "flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-vintago-terracotta px-5 py-3 font-medium text-white shadow-sm transition-colors hover:bg-vintago-terracotta-light";
+  const secondaryClass =
+    "flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-vintago-border bg-white px-5 py-3 font-medium text-vintago-ink shadow-sm transition-colors hover:bg-vintago-surface-container";
 
   const destinationDate = (destination) => {
     if (!destination?.startAt) return "";
@@ -226,24 +202,18 @@ export default function UploadDropzone({ compact = false }) {
   if (compact) {
     return (
       <div className="relative">
-      <div className="flex flex-wrap items-center gap-3">
-        {inputs}
-        {isDesktop ? (
-          archiveLabel(
+        <div className="flex flex-wrap items-center gap-3">
+          {inputs}
+          {archiveLabel(
             "inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full bg-vintago-terracotta px-5 py-2.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-vintago-terracotta-light",
-            "upload-button-compact",
-            "upload.choose"
-          )
-        ) : (
-          galleryLabel(
-              "inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full bg-vintago-terracotta px-5 py-2.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-vintago-terracotta-light",
-              "upload-button-compact-gallery",
-              "upload.choose"
-            )
-        )}
-        <DeletePhotosButton />
+            "upload-button-compact-archive"
+          )}
+          {galleryLabel(
+            "inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border border-vintago-border bg-white px-5 py-2.5 text-sm font-medium text-vintago-ink shadow-sm transition-colors hover:bg-vintago-surface-container",
+            "upload-button-compact-gallery"
+          )}
+        </div>
       </div>
-    </div>
     );
   }
 
@@ -337,30 +307,20 @@ export default function UploadDropzone({ compact = false }) {
         >
           {t("upload.drop_title")}
         </h2>
-        {isDesktop ? (
-          <div className="w-full max-w-md">
-            {archiveLabel(primaryClass, "upload-button-originals", "upload.choose")}
-            <p className="mt-2 text-sm text-vintago-ink-soft">{t("upload.choose_hint")}</p>
+        <div className="w-full max-w-md">
+          {archiveLabel(primaryClass, "upload-button-archive")}
+          <p className="mt-2 text-sm text-vintago-ink-soft">{t("upload.archive_hint")}</p>
+          <div className="mt-3">
+            {galleryLabel(secondaryClass, "upload-button-gallery")}
+          </div>
+          <p className="mt-2 text-sm text-vintago-ink-soft">{t("upload.gallery_hint")}</p>
+          {isDesktop && (
             <p className="mt-3 text-xs uppercase tracking-[0.18em] text-vintago-ink-soft">
               {t("upload.or_drag")}
             </p>
-          </div>
-        ) : (
-          <div className="w-full max-w-md">
-            {galleryLabel(primaryClass, "upload-button-gallery", "upload.choose")}
-            <p className="mt-2 text-sm text-vintago-ink-soft">{t("upload.gallery_hint")}</p>
-          </div>
-        )}
-      </div>
-
-      {state.photos.length > 0 && (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-vintago-border/60 bg-vintago-surface px-4 py-3">
-          <span className="text-sm font-medium text-vintago-ink">
-            {t("photos_admin.loaded", state.photos.length)}
-          </span>
-          <DeletePhotosButton className="w-full sm:w-auto" />
+          )}
         </div>
-      )}
+      </div>
     </div>
   );
 }

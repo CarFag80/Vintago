@@ -26,6 +26,7 @@ import {
   focusedPhotoMapData,
   mapFitSignature,
   mapPointsForActiveTrip,
+  orderedNumberedStops,
   photosForContext,
   routePointsForContext,
   stopsForContext,
@@ -94,14 +95,14 @@ export default function JourneyMap({ onMapClick, drawRoute = false, selectedStop
             <Trash2 size={16} aria-hidden="true" /> {t("photos_admin.delete_one")}
           </button>
         </AlertDialogTrigger>
-        <AlertDialogContent className="z-[1000] w-[calc(100vw-2rem)] max-w-md min-w-0 overflow-hidden [grid-template-columns:minmax(0,1fr)] bg-vintago-sand border border-vintago-border rounded-3xl">
+        <AlertDialogContent className="z-[1200] w-[calc(100vw-2rem)] max-w-md min-w-0 overflow-x-hidden overflow-y-auto [grid-template-columns:minmax(0,1fr)] bg-vintago-sand border border-vintago-border rounded-3xl">
           <AlertDialogHeader className="min-w-0">
             <AlertDialogTitle className="text-vintago-ink break-words">
-              {t("photos_admin.delete_one_title", placeName || photo.placeName || formatShortDate(photo.dateTaken, locale))}
+              {t("photos_admin.delete_one_title")}
             </AlertDialogTitle>
             <AlertDialogDescription className="min-w-0 text-vintago-ink-soft leading-relaxed">
-              <span className="block">{t("photos_admin.delete_one_body")}</span>
-              <span className="mt-2 block max-w-full truncate text-xs" title={photo.fileName}>{photo.fileName}</span>
+              <span className="block font-medium text-vintago-ink">{t("photos_admin.delete_one_details", formatShortDate(photo.dateTaken, locale), placeName || photo.placeName)}</span>
+              <span className="mt-2 block">{t("photos_admin.delete_one_body")}</span>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -152,6 +153,10 @@ export default function JourneyMap({ onMapClick, drawRoute = false, selectedStop
     return focused?.routePoints || routePointsForContext(currentContext, aggregation, stops);
   }, [focused, stops, drawRoute, currentContext, aggregation]);
 
+  const numberedStops = useMemo(
+    () => orderedNumberedStops(stops, tripPhotos, routePoints),
+    [stops, tripPhotos, routePoints]
+  );
   const allPoints = useMemo(
     () => mapPointsForActiveTrip({ photos: tripPhotos, stops, routePoints }),
     [tripPhotos, stops, routePoints]
@@ -181,7 +186,7 @@ export default function JourneyMap({ onMapClick, drawRoute = false, selectedStop
         <FitToBounds points={focused?.point ? [focused.point] : allPoints} signature={fitSignature} />
         {onMapClick && <MapClickHandler onClick={onMapClick} />}
 
-        {photosWithGps.filter((p) => !(drawRoute && routePoints.length >= 2 && routePoints.some((point) => point.photoId === p.id))).map((p) => (
+        {photosWithGps.map((p) => (
           <Marker
             key={p.id}
             position={[p.gps.lat, p.gps.lng]}
@@ -244,7 +249,7 @@ export default function JourneyMap({ onMapClick, drawRoute = false, selectedStop
           </Marker>
         ))}
 
-        {stops.filter((s) => !(drawRoute && routePoints.length >= 2 && routePoints.some((point) => point.stopId === s.id))).map((s) => {
+        {numberedStops.filter((s) => s.lat != null && s.lng != null).map((s) => {
           const linkedPhotos = state.photos.filter((photo) =>
             (s.photoIds || []).includes(photo.id) || (photo.linkedStopIds || []).includes(s.id)
           );
@@ -252,7 +257,8 @@ export default function JourneyMap({ onMapClick, drawRoute = false, selectedStop
           <Marker
             key={s.id}
             position={[s.lat, s.lng]}
-            icon={ICONS.stop}
+            zIndexOffset={1000 + s.displayNumber}
+            icon={L.divIcon({ className: "vintago-route-marker", html: `<div style="width:30px;height:30px;border-radius:999px;background:#B95C3E;color:white;display:flex;align-items:center;justify-content:center;font-weight:700;border:2px solid white;box-shadow:0 1px 6px rgba(0,0,0,.35)">${s.displayNumber}</div>`, iconSize: [30,30], iconAnchor: [15 - (s.pinOffset?.x || 0), 15 - (s.pinOffset?.y || 0)] })}
             ref={(marker) => { if (marker && focused?.photo && (s.photoIds || []).includes(focused.photo.id)) setTimeout(() => marker.openPopup(), 700); }}
           >
             <Popup autoPanPadding={[16, 96]} maxWidth={280}>
@@ -301,25 +307,9 @@ export default function JourneyMap({ onMapClick, drawRoute = false, selectedStop
             }}
           />
         )}
-        {drawRoute && routePoints.length >= 2 && routePoints.map((point, index) => (
-          <Marker key={`${point.photoId || point.stopId || index}-${index}`} position={[point.lat, point.lng]} icon={L.divIcon({ className: "vintago-route-marker", html: `<div style="width:26px;height:26px;border-radius:999px;background:#B95C3E;color:white;display:flex;align-items:center;justify-content:center;font-weight:700;border:2px solid white;box-shadow:0 1px 6px rgba(0,0,0,.35)">${index + 1}</div>`, iconSize: [26,26], iconAnchor: [13,13] })}>
-            <Popup autoPanPadding={[16, 96]} maxWidth={280}>
-              <div className="w-[min(240px,calc(100vw-4rem))] p-3">
-                <div className="break-words text-base font-medium text-vintago-ink">{point.name || `${index + 1}`}</div>
-                {state.photos
-                  .filter((photo) => photo.id === point.photoId || (point.stopId && ((photo.linkedStopIds || []).includes(point.stopId))))
-                  .slice(0, 5)
-                  .map((photo) => (
-                    <div key={photo.id} className="mt-3 border-t border-vintago-border/60 pt-3">
-                      <div className="text-sm font-medium text-vintago-ink">{formatShortDate(photo.dateTaken, locale)}</div>
-                      <div className="truncate text-xs text-vintago-ink-soft" title={photo.fileName}>{photo.fileName}</div>
-                      {renderPhotoDelete(photo, point.name)}
-                    </div>
-                  ))}
-              </div>
-            </Popup>
-          </Marker>
-        ))}
+        {/* Numbered pins are the stops above, one per stop in list
+            order. Route points only draw the line: numbering them
+            separately created duplicate/incoherent numbers. */}
       </MapContainer>
     </div>
   );

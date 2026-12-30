@@ -7,6 +7,7 @@ import {
   photosForActiveTrip,
   routePointsForActiveTrip,
   focusedPhotoMapData,
+  orderedNumberedStops,
   stopsForActiveTrip,
 } from "./activeTripMap";
 
@@ -151,4 +152,53 @@ test("focused photo does not leak another active trip", () => {
   expect(result.isActiveTrip).toBe(false);
   expect(result.photos).toEqual([vatican]);
   expect(result.stops.map((s) => s.id)).toEqual(["area"]);
+});
+
+test("stop list and map pins share one numbering in photo order", () => {
+  const stops = [
+    { id: "trinita", name: "Trinità dei Monti", lat: 41.906, lng: 12.482, date: "2026-12-20", photoIds: ["p3"] },
+    { id: "via", name: "Via del Corso", lat: 41.903, lng: 12.480, date: "2026-12-22", photoIds: ["p1", "p4"] },
+    { id: "colonna", name: "Piazza Colonna", lat: 41.900, lng: 12.480, date: "2026-12-21", photoIds: ["p2"] },
+    { id: "via", name: "Via del Corso duplicata", lat: 41.903, lng: 12.480, photoIds: ["p1"] },
+  ];
+  const photos = [
+    { id: "p1", dateTaken: "2026-12-20T10:00:00Z", linkedStopIds: ["via"] },
+    { id: "p2", dateTaken: "2026-12-20T11:00:00Z", linkedStopIds: ["colonna"] },
+    { id: "p3", dateTaken: "2026-12-20T12:00:00Z", linkedStopIds: ["trinita"] },
+    { id: "p4", dateTaken: "2026-12-20T13:00:00Z", linkedStopIds: ["via"] },
+  ];
+  const route = [
+    { stopId: "via", lat: 41.903, lng: 12.480 },
+    { stopId: "colonna", lat: 41.900, lng: 12.480 },
+    { stopId: "trinita", lat: 41.906, lng: 12.482 },
+    { stopId: "via", lat: 41.903, lng: 12.480 },
+  ];
+  const numbered = orderedNumberedStops(stops, photos, route);
+  expect(numbered.map((s) => [s.displayNumber, s.name])).toEqual([
+    [1, "Via del Corso"],
+    [2, "Piazza Colonna"],
+    [3, "Trinità dei Monti"],
+  ]);
+  const read = (rel) => fs.readFileSync(path.join(__dirname, rel), "utf8");
+  expect(read("../components/StopsList.jsx")).toContain("orderedNumberedStops");
+  expect(read("../components/StopsList.jsx")).toContain("{stop.displayNumber}");
+  const map = read("../components/JourneyMap.jsx");
+  expect(map).toContain("orderedNumberedStops(stops, tripPhotos, routePoints)");
+  expect(map).toContain("${s.displayNumber}");
+  expect(map).not.toContain("routePoints.map((point, index)");
+});
+
+test("overlapping numbered pins get distinct readable offsets", () => {
+  const numbered = orderedNumberedStops([
+    { id: "a", name: "A", lat: 41.9, lng: 12.48, photoIds: ["p1"] },
+    { id: "b", name: "B", lat: 41.9001, lng: 12.4801, photoIds: ["p2"] },
+    { id: "c", name: "C", lat: 41.91, lng: 12.49, photoIds: ["p3"] },
+  ], [
+    { id: "p1", dateTaken: "2026-12-20T10:00:00Z", linkedStopIds: ["a"] },
+    { id: "p2", dateTaken: "2026-12-20T11:00:00Z", linkedStopIds: ["b"] },
+    { id: "p3", dateTaken: "2026-12-20T12:00:00Z", linkedStopIds: ["c"] },
+  ]);
+  expect(numbered[0].pinOffset).toEqual({ x: 0, y: 0 });
+  expect(numbered[1].pinOffset).not.toEqual({ x: 0, y: 0 });
+  expect(numbered[2].pinOffset).toEqual({ x: 0, y: 0 });
 });

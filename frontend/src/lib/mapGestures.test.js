@@ -31,9 +31,9 @@ test("mobile maps do not capture one-finger page scroll until activated", () => 
     expect(src).toContain("dragging={false}");
     expect(src).not.toContain("dragging={mapActive}");
     expect(src).toContain("MapGestureOverlay");
-    // Pin popups auto-pan fully into the readable frame.
-    expect(src).toContain("autoPanPaddingTopLeft={[16, 72]}");
-    expect(src).toContain("keepInView");
+    // Pin details are a panel below the map, never a Leaflet popup
+    // covering actions or hiding photos.
+    expect(src).not.toContain("<Popup");
   }
   const preview = read("src/components/PlacePreview.jsx");
   expect(preview).toContain("dragging={false}");
@@ -49,8 +49,11 @@ test("confirming a stop keeps page scroll anchored and returns gestures to the p
   expect(confirmList).toContain("pending.length === 0 && !justConfirmed");
 
   const journeyMap = read("src/components/JourneyMap.jsx");
-  expect(journeyMap).toContain("photo-popup-scroll-");
-  expect(journeyMap).toContain("overflow-y-auto overscroll-contain");
+  expect(journeyMap).toContain('data-testid="map-place-panel"');
+  expect(journeyMap).toContain('data-testid="map-place-gallery"');
+  expect(journeyMap).toContain("overflow-x-auto");
+  expect(journeyMap).toContain("snap-x");
+  expect(journeyMap).toContain('data-testid="map-place-panel-close"');
   expect(journeyMap).toContain("sticky bottom-0");
   expect(journeyMap).toContain("setMapActive(false)");
   expect(journeyMap).toContain("window.scrollTo({ top: scrollY");

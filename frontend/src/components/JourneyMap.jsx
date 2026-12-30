@@ -157,18 +157,13 @@ export default function JourneyMap({ onMapClick, drawRoute = false, selectedStop
             ref={(marker) => { if (marker && focusPhotoId === p.id) setTimeout(() => marker.openPopup(), 700); }}
           >
             <Popup autoPan autoPanPaddingTopLeft={[16, 72]} autoPanPaddingBottomRight={[16, 24]} keepInView maxWidth={280} maxHeight={360}>
-              <div className="w-[min(220px,calc(100vw-4rem))] p-3">
-                <div className="aspect-video w-full overflow-hidden rounded-xl mb-3 bg-vintago-surface-container">
+              <div className="max-h-[min(58dvh,340px)] w-[min(220px,calc(100vw-4rem))] overflow-y-auto overscroll-contain p-3 touch-pan-y" data-testid={`photo-popup-scroll-${p.id}`}>
+                <div className="h-28 w-full overflow-hidden rounded-xl mb-3 bg-vintago-surface-container">
                   <PhotoPreview photo={p} />
                 </div>
                 <div className="break-words text-base font-medium text-vintago-ink">
                   {p.placeName || formatShortDate(p.dateTaken, locale)}
                 </div>
-                {p.placeName && (
-                  <div className="text-xs text-vintago-ink-soft mt-1">
-                    {formatShortDate(p.dateTaken, locale)}
-                  </div>
-                )}
                 <div className="text-xs text-vintago-ink-soft">
                   {formatShortDate(p.dateTaken, locale)} · {formatTime(p.dateTaken, locale)}
                 </div>
@@ -193,7 +188,9 @@ export default function JourneyMap({ onMapClick, drawRoute = false, selectedStop
                   <button
                     type="button"
                     data-testid={`popup-confirm-stop-${p.id}`}
-                    onClick={() => {
+                    onClick={(event) => {
+                      const scrollY = window.scrollY;
+                      event.currentTarget.blur();
                       dispatch({
                         type: "ADD_STOP",
                         stop: stopFromPhoto(
@@ -203,8 +200,14 @@ export default function JourneyMap({ onMapClick, drawRoute = false, selectedStop
                         ),
                       });
                       toast.success(t("confirm_stop.toast"));
+                      // Return gestures to the page and stay at the
+                      // same scroll position: confirming must not
+                      // throw the user back up or trap scrolling in
+                      // the active map.
+                      setMapActive(false);
+                      requestAnimationFrame(() => window.scrollTo({ top: scrollY, behavior: "auto" }));
                     }}
-                    className="mt-3 flex min-h-[44px] w-full items-center justify-center rounded-full bg-vintago-moss px-4 py-2.5 text-sm font-medium text-white"
+                    className="sticky bottom-0 mt-3 flex min-h-[44px] w-full items-center justify-center rounded-full bg-vintago-moss px-4 py-2.5 text-sm font-medium text-white shadow-lg"
                   >
                     {t("confirm_stop.popup_button")}
                   </button>

@@ -39,3 +39,19 @@ test("mobile maps do not capture one-finger page scroll until activated", () => 
   expect(preview).toContain("dragging={false}");
   expect(preview).toContain("touch-pan-y");
 });
+
+
+test("confirming a stop keeps page scroll anchored and returns gestures to the page", () => {
+  const confirmList = read("src/components/ConfirmStopsList.jsx");
+  expect(confirmList).toContain("anchorRef");
+  expect(confirmList).toContain("window.scrollBy");
+  expect(confirmList).toContain("justConfirmed");
+  expect(confirmList).toContain("pending.length === 0 && !justConfirmed");
+
+  const journeyMap = read("src/components/JourneyMap.jsx");
+  expect(journeyMap).toContain("photo-popup-scroll-");
+  expect(journeyMap).toContain("overflow-y-auto overscroll-contain");
+  expect(journeyMap).toContain("sticky bottom-0");
+  expect(journeyMap).toContain("setMapActive(false)");
+  expect(journeyMap).toContain("window.scrollTo({ top: scrollY");
+});

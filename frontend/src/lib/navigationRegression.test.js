@@ -119,21 +119,19 @@ test("temporal propagation is confirmed, excludable and limited to 3 hours", () 
   expect(card).toContain("<PlacePropagationOffer photo={p} stop={savedPlace.stop}");
 });
 
-test("map popup deletes the photo inside the popup without a long filename headline", () => {
+test("map popup has no photo deletion; Foto keeps it", () => {
   const map = read("components/JourneyMap.jsx");
-  // Delete is an action inside both the GPS-photo popup and the saved
-  // place popup (a confirmed photo is represented by its place pin).
-  expect(map).toContain("data-testid={`popup-delete-photo-${photo.id}`}");
-  expect(map).toContain("data-testid={`popup-delete-photo-confirm-${photo.id}`}");
-  expect(map).toContain('dispatch({ type: "REMOVE_PHOTO", id: photo.id })');
-  expect(map).toContain('t("photos_admin.delete_one")');
-  expect(map).toContain('t("photos_admin.delete_one_body")');
-  expect(map).toContain('t("photos_admin.confirm_delete")');
-  expect(map).toContain('t("common.cancel")');
-  // Place/date are the headline; the filename is one truncated line.
+  expect(map).not.toContain("popup-delete-photo");
+  expect(map).not.toContain('dispatch({ type: "REMOVE_PHOTO"');
+  expect(map).not.toContain('t("photos_admin.delete_one")');
+  expect(map).not.toContain("renderPhotoDelete");
+  // Place/date remain the popup headline; filename is one truncated line.
   expect(map).toContain("p.placeName || formatShortDate(p.dateTaken, locale)");
   expect(map).toContain('className="truncate text-xs text-vintago-ink-soft"');
-  expect(map).not.toContain('className="break-words text-sm font-medium text-vintago-ink" title={p.fileName}');
+
+  const card = read("components/TimelineDayCard.jsx");
+  expect(card).toContain('dispatch({ type: "REMOVE_PHOTO", id: p.id })');
+  expect(card).toContain('t("photos_admin.delete_one")');
 });
 
 test("mobile/desktop layout and PWA shell stay intact without DINO", () => {
@@ -149,7 +147,7 @@ test("mobile/desktop layout and PWA shell stay intact without DINO", () => {
   expect(manifest.icons.length).toBeGreaterThanOrEqual(3);
 
   const sw = readRoot("public/service-worker.js");
-  expect(sw).toContain('const CACHE_VERSION = "v4"');
+  expect(sw).toContain('const CACHE_VERSION = "v5"');
   expect(sw).toContain("vintago-dino-v1");
   expect(sw).toContain('key.startsWith("vintago-") && key !== STATIC_CACHE');
   expect(sw).toContain("self.skipWaiting()");
@@ -183,7 +181,7 @@ test("modals stay above Leaflet and delete confirmation omits filename", () => {
   expect(translations).toContain('delete_one_title: "Delete this photo"');
   expect(translations).not.toContain('delete_one_title: (name)');
 
-  for (const file of ["components/JourneyMap.jsx", "components/TimelineDayCard.jsx"]) {
+  for (const file of ["components/TimelineDayCard.jsx"]) {
     const source = read(file);
     expect(source).toContain('t("photos_admin.delete_one_title")');
     expect(source).toContain('t("photos_admin.delete_one_details"');

@@ -1,0 +1,116 @@
+plugins { id "com.android.application" }
+
+def keystorePropertiesFile = rootProject.file("keystore.properties")
+def keystoreProperties = new Properties()
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+}
+def signingValue = { String name, String envName ->
+    System.getenv(envName) ?: keystoreProperties.getProperty(name)
+}
+def releaseStoreFile = signingValue("storeFile", "VINTAGO_STORE_FILE")
+def releaseStorePassword = signingValue("storePassword", "VINTAGO_STORE_PASSWORD")
+def releaseKeyAlias = signingValue("keyAlias", "VINTAGO_KEY_ALIAS")
+def releaseKeyPassword = signingValue("keyPassword", "VINTAGO_KEY_PASSWORD")
+def hasReleaseSigning = [releaseStoreFile, releaseStorePassword, releaseKeyAlias, releaseKeyPassword].every { it }
+
+def frontendDir = rootProject.file("../frontend")
+def generatedAssetsDir = layout.buildDirectory.dir("generated/vintagoAssets")
+
+tasks.register("buildFrontend", Exec) {
+    workingDir frontendDir
+    environment "PUBLIC_URL", ""
+    environment "GENERATE_SOURCEMAP", "false"
+    environment "CI", "true"
+    commandLine System.getProperty("os.name").toLowerCase().contains("windows") ? "npm.cmd" : "npm", "run", "build"
+    inputs.dir(frontendDir.toPath().resolve("src").toFile())
+    inputs.dir(frontendDir.toPath().resolve("public").toFile())
+    inputs.file(frontendDir.toPath().resolve("package.json").toFile())
+    outputs.dir(frontendDir.toPath().resolve("build").toFile())
+}
+
+tasks.register("syncFrontendAssets", Copy) {
+    dependsOn "buildFrontend"
+    from(frontendDir.toPath().resolve("build").toFile()) {
+        exclude "service-worker.js"
+        exclude "**/*.map"
+    }
+    into generatedAssetsDir.map { it.dir("www") }
+}
+
+android {
+    namespace "it.carfag80.vintago"
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "it.carfag80.vintago"
+        minSdk 26
+        targetSdk 35
+        versionCode 3
+        versionName "1.0.0"
+        testInstrumentationRunner "android.test.InstrumentationTestRunner"
+    }
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            release {
+                storeFile file(releaseStoreFile)
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+                enableV1Signing true
+                enableV2Signing true
+                enableV3Signing true
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix ".debug"
+            versionNameSuffix "-debug"
+            debuggable true
+        }
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
+            if (hasReleaseSigning) signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    sourceSets {
+        main {
+            assets.srcDirs = [generatedAssetsDir]
+        }
+    }
+
+    packaging {
+        resources.excludes += ["/META-INF/{AL2.0,LGPL2.1}"]
+    }
+
+    lint {
+        abortOnError true
+        checkReleaseBuilds true
+    }
+}
+
+tasks.configureEach { task ->
+    if (task.name in ["assembleRelease", "bundleRelease", "lintRelease"] && !hasReleaseSigning) {
+        task.doFirst {
+            throw new GradleException("Release signing is not configured. Create android/keystore.properties from keystore.properties.example, keeping the keystore and passwords outside git.")
+        }
+    }
+    if (task.name.startsWith("merge") && task.name.endsWith("Assets")) {
+        task.dependsOn "syncFrontendAssets"
+    }
+}
+
+dependencies {
+    testImplementation "junit:junit:4.13.2"
+}

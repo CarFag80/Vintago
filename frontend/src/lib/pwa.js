@@ -27,7 +27,9 @@ export function registerServiceWorker({
   nav = typeof navigator !== "undefined" ? navigator : undefined,
   win = typeof window !== "undefined" ? window : undefined,
 } = {}) {
-  if (env !== "production" || !nav || !("serviceWorker" in nav) || !win) {
+  // The Android app already embeds the frontend in its APK assets.
+  // A service worker there would only add a stale-cache risk.
+  if (env !== "production" || !nav || !("serviceWorker" in nav) || !win || win.location?.hostname === "vintago.local") {
     return Promise.resolve(null);
   }
   const swUrl = `${publicUrl}/service-worker.js`;

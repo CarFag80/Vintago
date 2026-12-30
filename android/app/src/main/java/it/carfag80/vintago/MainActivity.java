@@ -21,13 +21,17 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebViewClient;
 import android.view.View;
 import android.view.WindowInsets;
 import android.widget.FrameLayout;
+import android.widget.Toast;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -37,6 +41,7 @@ public class MainActivity extends Activity {
     private static final int FILE_CHOOSER = 1001;
     private static final int PERMISSIONS = 1002;
     private static final int LOCATION_PERMISSION = 1003;
+    private static final int CREATE_EXPORT = 1004;
     private WebView webView;
     private ValueCallback<Uri[]> fileCallback;
     private Intent pendingFileIntent;
@@ -44,6 +49,7 @@ public class MainActivity extends Activity {
     private boolean mediaLocationRetryAttempted;
     private String pendingGeolocationOrigin;
     private GeolocationPermissions.Callback pendingGeolocationCallback;
+    private String pendingExportContent;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -132,6 +138,7 @@ public class MainActivity extends Activity {
                 }
             }
         });
+        webView.addJavascriptInterface(new ExportBridge(), "VintagoAndroid");
         webView.setWebChromeClient(new WebChromeClient() {
             @Override public boolean onConsoleMessage(ConsoleMessage msg) {
                 Log.d("VintagoWeb", msg.messageLevel() + " " + msg.message() + " (" + msg.sourceId() + ":" + msg.lineNumber() + ")");
@@ -351,8 +358,41 @@ public class MainActivity extends Activity {
         return uri;
     }
 
+    public class ExportBridge {
+        @JavascriptInterface public boolean saveTextFile(String filename, String mimeType, String content) {
+            if (content == null) return false;
+            pendingExportContent = content;
+            Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType(mimeType == null ? "application/octet-stream" : mimeType);
+            intent.putExtra(Intent.EXTRA_TITLE,
+                    filename == null || filename.trim().isEmpty() ? "vintago-export.json" : filename);
+            try {
+                runOnUiThread(() -> startActivityForResult(intent, CREATE_EXPORT));
+                return true;
+            } catch (Exception e) {
+                pendingExportContent = null;
+                return false;
+            }
+        }
+    }
+
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == CREATE_EXPORT) {
+            String content = pendingExportContent;
+            pendingExportContent = null;
+            if (resultCode != RESULT_OK || data == null || data.getData() == null || content == null) return;
+            try (OutputStream out = getContentResolver().openOutputStream(data.getData(), "wt")) {
+                if (out == null) throw new IOException("export stream unavailable");
+                out.write(content.getBytes(StandardCharsets.UTF_8));
+                Toast.makeText(this, "Copia completa salvata.", Toast.LENGTH_LONG).show();
+            } catch (Exception e) {
+                Log.e("VintagoExport", "Export failed", e);
+                Toast.makeText(this, "Non riesco a salvare la copia completa.", Toast.LENGTH_LONG).show();
+            }
+            return;
+        }
         if (requestCode != FILE_CHOOSER || fileCallback == null) return;
         List<Uri> result = new ArrayList<>();
         if (resultCode == RESULT_OK && data != null) {

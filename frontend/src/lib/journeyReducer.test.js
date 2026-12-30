@@ -404,3 +404,58 @@ test("locality survives stop association, dedupe and GPS re-import", () => {
   }));
   expect(corrected).toMatchObject({ placeLocality: "Napoli", placeMunicipality: "Napoli" });
 });
+
+
+test("manual Farfa correction replaces pre-existing Castelnuovo on a no-GPS photo and retitles trip", () => {
+  const noGps = photo({
+    gps: null,
+    exifStatus: "no_gps",
+    dateTaken: "2026-10-18T10:00:00.000Z",
+    dayKey: "2026-10-18",
+    status: "confirmed",
+    linkedStopIds: ["castelnuovo"],
+    placeName: "Castelnuovo di Farfa",
+    placeLocality: "Castelnuovo di Farfa",
+    placeMunicipality: "Castelnuovo di Farfa",
+  });
+  const state = {
+    ...initialJourneyState,
+    hydrated: true,
+    photos: [noGps],
+    stops: [{
+      id: "castelnuovo", name: "Castelnuovo di Farfa",
+      lat: 42.216, lng: 12.705, photoIds: ["p1"],
+      locality: "Castelnuovo di Farfa", municipality: "Castelnuovo di Farfa",
+      kind: "locality", placeScope: "specific", source: "manual", confirmed: true,
+    }],
+  };
+  expect(aggregateJourney(state).trips[0].title).toBe("Castelnuovo di Farfa");
+
+  const next = journeyReducer(state, {
+    type: "ADD_STOP",
+    stop: {
+      id: "farfa", name: "Farfa", lat: 42.222, lng: 12.719, photoIds: ["p1"],
+      locality: "Farfa", municipality: "Fara in Sabina",
+      kind: "locality", placeScope: "area", source: "manual", confirmed: true,
+    },
+  });
+
+  expect(next.photos[0].gps).toBeNull();
+  expect(next.photos[0].linkedStopIds).toEqual(["farfa"]);
+  expect(next.stops).toHaveLength(1);
+  expect(next.stops[0]).toMatchObject({
+    id: "farfa", name: "Farfa", locality: "Farfa",
+    municipality: "Fara in Sabina", photoIds: ["p1"],
+  });
+  expect(aggregateJourney(next).trips[0]).toMatchObject({
+    title: "Farfa", subtitle: "",
+  });
+
+  // A late reverse-geocode label cannot overwrite the manual correction.
+  const late = journeyReducer(next, {
+    type: "UPDATE_PHOTO_PLACE", id: "p1",
+    place: { placeName: "Castelnuovo di Farfa", placeLocality: "Castelnuovo di Farfa", placeMunicipality: "Castelnuovo di Farfa" },
+  });
+  expect(late).toBe(next);
+  expect(aggregateJourney(late).trips[0].title).toBe("Farfa");
+});

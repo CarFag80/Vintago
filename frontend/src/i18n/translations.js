@@ -150,7 +150,7 @@ export const translations = {
     },
     map: {
       eyebrow: "Plot the route",
-      title: "Map",
+      title: "Map", activate: "Activate map", deactivate: "Lock map", gesture_hint: "Scroll the page with one finger. Activate the map to move and zoom it.",
       subtitle:
         "Photos with a saved place appear on the map. Tap the map to add a place and link its photos.",
       toggle_stops: "Places",
@@ -235,7 +235,7 @@ export const translations = {
     },
     permissions: {
       note_short: "If the place is missing, set it once and Vintago can offer it for nearby photos.",
-      note_detailed: "Android may not pass the photo place to web apps. Set it once by name.",
+      note_detailed: "Android may not pass the photo place to web apps. Set it once by name.", note_detailed_native: "If the original has no saved GPS, set the place once by name. Your correction will prevail.",
       steps: "Choose the photos, then set any missing place once.",
     },
     diagnosis: {
@@ -388,7 +388,7 @@ export const translations = {
       confirm_body:
         "This permanently removes all loaded photos and stops from this device only: your original files are untouched. Save a complete copy first if you would like to keep one.",
       confirm_yes: "Yes, clear it",
-      toast_exported: "Complete copy saved.",
+      toast_exported: "Complete copy saved.", toast_export_choose: "Choose where to save the complete copy.",
       toast_export_err: "Could not save the complete copy.",
       toast_cleared: "Journey cleared.",
     },
@@ -543,7 +543,7 @@ export const translations = {
     },
     map: {
       eyebrow: "Disegna l'itinerario",
-      title: "Mappa",
+      title: "Mappa", activate: "Attiva mappa", deactivate: "Blocca mappa", gesture_hint: "Scorri la pagina con un dito. Attiva la mappa per spostarla e zoomarla.",
       subtitle:
         "Le foto con il luogo salvato compaiono sulla mappa. Tocca la mappa per aggiungere un luogo e collegare le sue foto.",
       toggle_stops: "Luoghi",
@@ -628,7 +628,7 @@ export const translations = {
     },
     permissions: {
       note_short: "Se il luogo manca, indicalo una volta e Vintago potrà proporlo per le foto vicine.",
-      note_detailed: "Android può non passare il luogo della foto alle web app. Indicalo una volta per nome.",
+      note_detailed: "Android può non passare il luogo della foto alle web app. Indicalo una volta per nome.", note_detailed_native: "Se l'originale non ha GPS salvato, indica il luogo una volta per nome. La tua correzione prevarrà.",
       steps: "Scegli le foto, poi indica una volta il luogo se manca.",
     },
     diagnosis: {
@@ -781,7 +781,7 @@ export const translations = {
       confirm_body:
         "Questa azione rimuove definitivamente tutte le foto caricate e le tappe solo da questo dispositivo: i tuoi file originali non vengono toccati. Salva prima una copia completa se vuoi tenerla.",
       confirm_yes: "Sì, cancella",
-      toast_exported: "Copia completa salvata.",
+      toast_exported: "Copia completa salvata.", toast_export_choose: "Scegli dove salvare la copia completa.",
       toast_export_err: "Non riesco a salvare la copia completa.",
       toast_cleared: "Viaggio cancellato.",
     },

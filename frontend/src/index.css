@@ -353,3 +353,16 @@ input, select, textarea { min-width: 0; }
         height: clamp(26rem, 60vh, 38rem);
     }
 }
+
+/* Home: Casa setting is anchored to the bottom of the available page
+   above the fixed tab bar when there are few trips. With many trips the
+   page grows naturally and Casa follows the list after normal spacing. */
+.home-page-layout {
+    min-height: calc(100dvh - var(--vintago-topbar-height) - var(--vintago-bottom-reserve));
+    display: flex;
+    flex-direction: column;
+}
+.home-settings-anchor {
+    margin-top: auto;
+    padding-top: 1.5rem;
+}

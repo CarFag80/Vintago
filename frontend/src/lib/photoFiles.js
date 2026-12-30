@@ -41,12 +41,35 @@ export function readBlobBuffer(blob) {
   });
 }
 
+export function inferFileKind(file) {
+  const type = String(file?.type || "").toLowerCase();
+  if (type === "image/jpeg" || type === "image/jpg" || type === "image/pjpeg") return "jpeg";
+  if (type === "image/png") return "png";
+  if (type === "image/webp") return "webp";
+  if (type === "image/heic" || type === "image/heif" || type === "image/avif") return "heic";
+  const name = String(file?.name || "").toLowerCase();
+  if (/\.(jpe?g|jfif|mpo)$/.test(name)) return "jpeg";
+  if (/\.png$/.test(name)) return "png";
+  if (/\.webp$/.test(name)) return "webp";
+  if (/\.(heic|heif|avif)$/.test(name)) return "heic";
+  return null;
+}
+
 export async function readFileKind(file) {
   try {
     const head = await readBlobBuffer(file.slice(0, 32));
-    return detectFileKind(new Uint8Array(head));
-  } catch {
+    const bytes = new Uint8Array(head);
+    const kind = detectFileKind(bytes);
+    if (kind) return kind;
+    // Android Photo Picker can hand WebView a File whose first slice is
+    // empty/unreadable even though name and MIME identify a JPEG (for
+    // example 11290.jpg). Do not call that unsupported: let the EXIF
+    // parser try the original stream. A readable non-image signature
+    // is still rejected.
+    if (bytes.length < 4) return inferFileKind(file);
     return null;
+  } catch {
+    return inferFileKind(file);
   }
 }
 

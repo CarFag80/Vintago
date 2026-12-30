@@ -28,6 +28,7 @@ export default function UploadDropzone({ compact = false }) {
   const galleryId = `upload-gallery-${uid}`;
   const { state, dispatch } = useJourney();
   const { t, locale } = useI18n();
+  const isNativeAndroid = typeof window !== "undefined" && window.location.hostname === "vintago.local";
 
   const handleFiles = useCallback(
     async (fileList) => {
@@ -241,7 +242,7 @@ export default function UploadDropzone({ compact = false }) {
               </ul>
               {lastUpload.withoutPlace > 0 && (
                 <p className="mt-2 text-sm leading-relaxed text-vintago-ink-soft">
-                  {t("upload.done_missing_place", lastUpload.withPlace, lastUpload.withoutPlace)}
+                  {t(isNativeAndroid ? "upload.done_missing_place_native" : "upload.done_missing_place", lastUpload.withPlace, lastUpload.withoutPlace)}
                 </p>
               )}
               <p className="mt-1 text-sm text-vintago-ink-soft">
@@ -313,7 +314,7 @@ export default function UploadDropzone({ compact = false }) {
           <div className="mt-3">
             {galleryLabel(secondaryClass, "upload-button-gallery")}
           </div>
-          <p className="mt-2 text-sm text-vintago-ink-soft">{t("upload.gallery_hint")}</p>
+          <p className="mt-2 text-sm text-vintago-ink-soft">{t(isNativeAndroid ? "upload.gallery_hint_native" : "upload.gallery_hint")}</p>
           {isDesktop && (
             <p className="mt-3 text-xs uppercase tracking-[0.18em] text-vintago-ink-soft">
               {t("upload.or_drag")}

@@ -110,14 +110,14 @@ export default function TopNav() {
       </div>
     </header>
 
-      <nav className="app-tabbar fixed inset-x-0 bottom-0 z-50 grid grid-cols-5 border-t border-vintago-border/60 bg-vintago-sand/95 backdrop-blur-xl lg:hidden" aria-label={t("nav.toggle_nav")}>
+      <nav className="app-tabbar fixed inset-x-0 bottom-0 z-50 grid grid-cols-5 border-t border-vintago-border/60 bg-vintago-sand lg:hidden" aria-label={t("nav.toggle_nav")}>
         {links.map((l) => {
           const isActive = l.end ? location.pathname === l.to : location.pathname.startsWith(l.to);
           return (
             <NavLink key={l.to} to={l.to} end={l.end} aria-current={isActive ? "page" : undefined} data-testid={`${l.testId}-mobile`}
-              className={`flex min-h-[56px] min-w-0 flex-col items-center justify-center gap-0.5 px-1 py-1 text-[11px] font-medium ${isActive ? "text-vintago-terracotta" : "text-vintago-ink-soft"}`}>
+              className={`flex h-12 min-h-[48px] min-w-0 flex-col items-center justify-center gap-0 px-1 py-0.5 text-[10px] font-medium leading-none ${isActive ? "text-vintago-terracotta" : "text-vintago-ink-soft"}`}>
               <span className="relative inline-flex">
-                <l.icon size={19} />
+                <l.icon size={18} />
                 {l.to === "/photos" && inboxCount > 0 && (
                   <span aria-label={t("context.inbox_strip", inboxCount)} className="absolute -right-3 -top-2 flex min-h-[18px] min-w-[18px] items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-bold text-white">{inboxCount}</span>
                 )}

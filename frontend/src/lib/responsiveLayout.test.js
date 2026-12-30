@@ -68,8 +68,11 @@ test("no artificial empty tail: one tab-bar reserve, no stretched footer", () =>
   // immediately after the content.
   expect(shell).toContain('location.pathname === "/" && state.photos.length === 0');
   expect(shell).toContain("mt-8");
-  // One bottom reserve: 56px tab bar + safe area; pages add pb-6.
-  expect(css).toContain("--vintago-tabbar-height: 56px");
+  // One bottom reserve: compact 48px tab bar + safe area; pages add pb-6.
+  expect(css).toContain("--vintago-tabbar-height: 48px");
+  expect(nav).toContain("h-12 min-h-[48px]");
+  expect(nav).toContain("text-[10px]");
+  expect(nav).not.toContain("backdrop-blur-xl lg:hidden");
   expect(css).toContain("env(safe-area-inset-bottom");
   expect(css).toContain("--vintago-bottom-reserve: calc(var(--vintago-tabbar-height) + var(--vintago-safe-area-bottom))");
   expect(css).toContain(".app-main");

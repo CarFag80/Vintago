@@ -92,6 +92,18 @@ public class MainActivity extends Activity {
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         s.setSafeBrowsingEnabled(true);
         webView.setWebViewClient(new WebViewClient() {
+            @Override public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                // The native root already pads the WebView by the real
+                // Android system-bar insets. WebView can still report
+                // env(safe-area-inset-bottom), which made the fixed tab
+                // bar reserve the navigation-bar height a second time
+                // and left a tall blank blurred footer above it.
+                view.evaluateJavascript(
+                        "document.documentElement.style.setProperty("
+                                + "'--vintago-safe-area-bottom','0px')",
+                        null);
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
                 if ("vintago.local".equals(uri.getHost())) return false;
@@ -289,15 +301,50 @@ public class MainActivity extends Activity {
     // content Uri directly. For MediaStore items setRequireOriginal asks
     // Android for the unredacted file (EXIF GPS included) when the
     // ACCESS_MEDIA_LOCATION permission has been granted.
+    private Uri readableOriginal(Uri candidate, Uri fallback) {
+        if (candidate == null) return fallback;
+        try (InputStream in = getContentResolver().openInputStream(candidate)) {
+            if (in != null && in.read() >= 0) {
+                try {
+                    grantUriPermission(getPackageName(), candidate,
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                } catch (Exception ignored) { }
+                return candidate;
+            }
+        } catch (Exception e) {
+            Log.w("VintagoPermissions", "Original photo stream unreadable, using picker Uri", e);
+        }
+        return fallback;
+    }
+
     private Uri originalUri(Uri uri) {
-        if (uri == null || Build.VERSION.SDK_INT < 29) return uri;
+        if (uri == null) return uri;
         try {
-            if (OriginalUriPolicy.isMediaStoreAuthority(uri.getAuthority())) return MediaStore.setRequireOriginal(uri);
+            grantUriPermission(getPackageName(), uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        } catch (Exception ignored) { }
+        if (Build.VERSION.SDK_INT < 29) return uri;
+        try {
+            if (OriginalUriPolicy.isMediaStoreAuthority(uri.getAuthority())) {
+                return readableOriginal(MediaStore.setRequireOriginal(uri), uri);
+            }
+            if (OriginalUriPolicy.isPhotoPickerAuthority(uri.getAuthority())) {
+                // Photo Picker Uris look like .../photopicker/media/11290.
+                // WebView may expose that as 11290.jpg but fail to read the
+                // first bytes, so resolve the same id to the MediaStore
+                // original (GPS EXIF included) before handing it over.
+                String mediaId = OriginalUriPolicy.mediaIdFromPickerPath(uri.getPath());
+                if (mediaId != null) {
+                    Uri media = Uri.withAppendedPath(
+                            MediaStore.Images.Media.EXTERNAL_CONTENT_URI, mediaId);
+                    return readableOriginal(MediaStore.setRequireOriginal(media), uri);
+                }
+            }
             if ("com.android.providers.media.documents".equals(uri.getAuthority())) {
                 String mediaId = OriginalUriPolicy.mediaIdFromDocumentId(DocumentsContract.getDocumentId(uri));
                 if (mediaId != null) {
                     Uri media = Uri.withAppendedPath(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, mediaId);
-                    return MediaStore.setRequireOriginal(media);
+                    return readableOriginal(MediaStore.setRequireOriginal(media), uri);
                 }
             }
         } catch (Exception ignored) { }

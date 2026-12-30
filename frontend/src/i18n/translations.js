@@ -72,13 +72,12 @@ export const translations = {
       drop_title: "Add your photos",
       drop_body:
         "Vintago reads the date and place saved in your photos, right on your device. Your photos are not uploaded.",
-      choose: "Choose photos", choose_hint: "Choose the original photos so Vintago can read their date and place.", other_options: "Other options", archive: "Choose from files", archive_hint: "Pick original files from DCIM › Camera",
+      choose: "Choose photos", choose_hint: "Choose the original photos so Vintago can read their date and place.", other_options: "Other options", archive: "Choose from files", archive_hint: "Pick the original files",
       originals: "Originals via Files app",
       gallery: "Choose from Gallery",
       gallery_warning: "Some pickers and apps provide reduced copies without a location; original files are safer.",
       originals_hint: "Best for keeping the place",
-      gallery_hint: "Quick, but the place may be missing",
-      directory: "Photos from Camera folder", directory_open: "Open Camera photos", directory_hint: "Once only: choose DCIM › Camera. Then pick photos here.", directory_open_hint: "Your Camera folder, newest first", directory_loading: "Opening folder…", directory_title: (name) => `Photos in ${name}`, directory_intro: "Tap the photos to add. Newest first.", directory_import: (n) => n === 1 ? "Add 1 photo" : `Add ${n} photos`, directory_empty: "No photos found in that folder. Choose DCIM › Camera.", directory_error: "That folder could not be opened. Try DCIM › Camera.", indicate_place: "Set the place",
+      gallery_hint: "On Android the place may not arrive: you can set it once afterwards.", indicate_place: "Set the place",
       add_originals: "Add originals",
       toast_rejected_names: (names) => `Not supported: ${names}`,
       toast_updated: (n) => `${n} photo${n === 1 ? "" : "s"} updated.`,
@@ -235,8 +234,8 @@ export const translations = {
     },
     permissions: {
       note_short: "If the place is missing, set it once and Vintago can offer it for nearby photos.",
-      note_detailed: "Some phone pickers do not pass the photo place to web apps. The Camera folder is the best first try; if the place is still missing, set it once by name.",
-      steps: "On your phone, start with Photos from Camera folder and choose DCIM › Camera.",
+      note_detailed: "Android may not pass the photo place to web apps. Set it once by name.",
+      steps: "Choose the photos, then set any missing place once.",
     },
     diagnosis: {
       no_gps_title: "This copy of the photo has no location",
@@ -470,13 +469,12 @@ export const translations = {
       drop_title: "Aggiungi le tue foto",
       drop_body:
         "Vintago legge data e luogo salvati nelle foto, direttamente sul tuo dispositivo. Le foto non vengono caricate online.",
-      choose: "Scegli le foto", choose_hint: "Scegli le foto originali, così Vintago può leggere data e luogo.", other_options: "Altre opzioni", archive: "Scegli da archivio", archive_hint: "Scegli i file originali in DCIM › Camera",
+      choose: "Scegli le foto", choose_hint: "Scegli le foto originali, così Vintago può leggere data e luogo.", other_options: "Altre opzioni", archive: "Scegli da archivio", archive_hint: "Scegli i file originali",
       originals: "Originali da File/Archivio",
       gallery: "Scegli da Galleria",
       gallery_warning: "Alcuni selettori e app forniscono copie ridotte senza posizione; i file originali sono più sicuri.",
       originals_hint: "Meglio per mantenere il luogo",
-      gallery_hint: "Rapida, ma il luogo può mancare",
-      directory: "Foto dalla cartella Camera", directory_open: "Apri foto Camera", directory_hint: "Una volta sola: scegli DCIM › Camera. Poi tocchi le foto qui.", directory_open_hint: "La tua cartella Camera, più recenti prima", directory_loading: "Apro la cartella…", directory_title: (name) => `Foto in ${name}`, directory_intro: "Tocca le foto da aggiungere. Più recenti prima.", directory_import: (n) => n === 1 ? "Aggiungi 1 foto" : `Aggiungi ${n} foto`, directory_empty: "Nessuna foto in quella cartella. Scegli DCIM › Camera.", directory_error: "Non riesco ad aprire quella cartella. Prova DCIM › Camera.", indicate_place: "Indica il luogo",
+      gallery_hint: "Su Android il luogo può non arrivare: lo indichi dopo, una volta.", indicate_place: "Indica il luogo",
       add_originals: "Aggiungi originali",
       toast_rejected_names: (names) => `Non supportati: ${names}`,
       toast_updated: (n) => `${n} foto aggiornat${n === 1 ? "a" : "e"}.`,
@@ -633,8 +631,8 @@ export const translations = {
     },
     permissions: {
       note_short: "Se il luogo manca, indicalo una volta e Vintago potrà proporlo per le foto vicine.",
-      note_detailed: "Alcuni selettori del telefono non passano il luogo della foto alle web app. La cartella Camera è la prima prova migliore; se il luogo manca ancora, indicalo una volta per nome.",
-      steps: "Sul telefono parti da Foto dalla cartella Camera e scegli DCIM › Camera.",
+      note_detailed: "Android può non passare il luogo della foto alle web app. Indicalo una volta per nome.",
+      steps: "Scegli le foto, poi indica una volta il luogo se manca.",
     },
     diagnosis: {
       no_gps_title: "Questa copia della foto non contiene la posizione",

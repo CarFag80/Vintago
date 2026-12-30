@@ -248,7 +248,10 @@ export default function UploadDropzone({ compact = false }) {
                 {lastUpload.destinations.map((destination) => (
                   <li key={destination.key}>
                     {destinationLine(destination)}
-                    {formatTripSubtitle(destination, t) && (
+                    {/* The trip subtitle lists stops already in the trip.
+                        Showing it when an imported photo has no saved place
+                        makes it look like that photo's place was found. */}
+                    {destination.withoutPlace === 0 && formatTripSubtitle(destination, t) && (
                       <span className="block text-sm">{formatTripSubtitle(destination, t)}</span>
                     )}
                   </li>
@@ -259,7 +262,11 @@ export default function UploadDropzone({ compact = false }) {
                   {t("upload.done_missing_place", lastUpload.withPlace, lastUpload.withoutPlace)}
                 </p>
               )}
-              <p className="mt-1 text-sm text-vintago-ink-soft">{t("upload.done_next")}</p>
+              <p className="mt-1 text-sm text-vintago-ink-soft">
+                {lastUpload.withoutPlace > 0
+                  ? t("upload.done_next_missing_place", lastUpload.withoutPlace)
+                  : t("upload.done_next")}
+              </p>
             </div>
           </div>
           <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">

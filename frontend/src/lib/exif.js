@@ -118,14 +118,17 @@ export async function createPreviewDataURL(file, fileKind = null) {
 }
 
 // Invalid EXIF dates must land in "unknown date", never throw.
+function validYear(year) {
+  return year >= 1990 && year <= new Date().getFullYear() + 2;
+}
+
 function toIsoDate(raw) {
   if (!raw) return null;
   const d = raw instanceof Date ? raw : new Date(raw);
   if (isNaN(d.getTime())) return null;
   // Camera clocks can be unset (1970/1980) or plainly impossible. Treat
   // those as unknown instead of creating a false trip decades away.
-  const year = d.getFullYear();
-  if (year < 1990 || year > new Date().getFullYear() + 2) return null;
+  if (!validYear(d.getFullYear())) return null;
   return d.toISOString();
 }
 
@@ -143,10 +146,91 @@ function buildDayKey(dateTaken) {
   }
 }
 
+function parseOffsetMinutes(raw) {
+  if (typeof raw !== "string") return null;
+  const match = raw.trim().match(/^([+-])(\d{2}):?(\d{2})$/);
+  if (!match) return null;
+  const hours = Number(match[2]);
+  const minutes = Number(match[3]);
+  if (hours > 14 || minutes > 59 || (hours === 14 && minutes > 0)) return null;
+  return (match[1] === "-" ? -1 : 1) * (hours * 60 + minutes);
+}
+
+function subSecondMs(raw) {
+  if (raw == null) return 0;
+  const digits = String(raw).trim().replace(/\D/g, "");
+  if (!digits) return 0;
+  return Number((digits + "000").slice(0, 3));
+}
+
+// exifr revives a naive EXIF wall time as a Date in the browser timezone
+// and does not apply OffsetTimeOriginal. When the offset is present,
+// recover the wall components, build the real instant, and keep the
+// photo-local calendar day even if the browser is in another timezone.
+function parseExifDate(raw, offsetRaw, subSecRaw) {
+  if (!raw) return null;
+  const offset = parseOffsetMinutes(offsetRaw);
+  let wall = null;
+  if (raw instanceof Date && !isNaN(raw.getTime())) {
+    wall = {
+      year: raw.getFullYear(), month: raw.getMonth() + 1, day: raw.getDate(),
+      hour: raw.getHours(), minute: raw.getMinutes(), second: raw.getSeconds(),
+    };
+  } else if (typeof raw === "string") {
+    const match = raw.trim().match(/^(\d{4})[:\-](\d{2})[:\-](\d{2})[ T](\d{2}):(\d{2}):(\d{2})(?:\.\d+)?$/);
+    if (match) {
+      wall = {
+        year: Number(match[1]), month: Number(match[2]), day: Number(match[3]),
+        hour: Number(match[4]), minute: Number(match[5]), second: Number(match[6]),
+      };
+    }
+  }
+  if (wall && offset != null) {
+    if (!validYear(wall.year)) return null;
+    const utc = Date.UTC(wall.year, wall.month - 1, wall.day, wall.hour, wall.minute, wall.second, subSecondMs(subSecRaw));
+    const check = new Date(utc);
+    if (check.getUTCFullYear() !== wall.year || check.getUTCMonth() + 1 !== wall.month || check.getUTCDate() !== wall.day) return null;
+    return {
+      dateTaken: new Date(utc - offset * 60000).toISOString(),
+      dayKey: `${wall.year}-${String(wall.month).padStart(2, "0")}-${String(wall.day).padStart(2, "0")}`,
+    };
+  }
+  const dateTaken = toIsoDate(raw);
+  return dateTaken ? { dateTaken, dayKey: buildDayKey(dateTaken) } : null;
+}
+
 function safeNumber(v) {
   if (v == null) return null;
   const n = typeof v === "number" ? v : parseFloat(v);
   return Number.isFinite(n) ? n : null;
+}
+
+// Fallback for raw GPS tags / XMP values if exifr did not derive
+// latitude/longitude: DMS arrays, decimal strings and "41,54.17N" forms,
+// with the hemisphere reference deciding the sign.
+function parseCoordinate(value, ref, positiveRef, negativeRef) {
+  let decimal = null;
+  let hemisphere = typeof ref === "string" ? ref.trim().toUpperCase() : "";
+  if (Array.isArray(value)) {
+    const parts = value.map(safeNumber);
+    if (parts.length >= 1 && parts.every((part) => part != null)) {
+      decimal = Math.abs(parts[0]) + Math.abs(parts[1] || 0) / 60 + Math.abs(parts[2] || 0) / 3600;
+    }
+  } else if (typeof value === "string") {
+    const text = value.trim().toUpperCase();
+    const match = text.match(/^([+-]?\d+(?:\.\d+)?)(?:\s*,\s*(\d+(?:\.\d+)?))?\s*([NSEW])?$/);
+    if (match) {
+      decimal = Math.abs(Number(match[1])) + Number(match[2] || 0) / 60;
+      if (match[3]) hemisphere = match[3];
+      if (match[1].startsWith("-")) decimal = -decimal;
+    }
+  } else {
+    decimal = safeNumber(value);
+  }
+  if (decimal == null || !Number.isFinite(decimal)) return null;
+  if (hemisphere === negativeRef) return -Math.abs(decimal);
+  if (hemisphere === positiveRef) return Math.abs(decimal);
+  return decimal;
 }
 
 export async function parsePhotoFile(file) {
@@ -160,20 +244,36 @@ export async function parsePhotoFile(file) {
       exif: true,
       gps: true,
       xmp: true,
-      pick: ["DateTimeOriginal", "CreateDate", "Make", "Model", "latitude", "longitude"],
+      pick: [
+        "DateTimeOriginal", "CreateDate", "ModifyDate", "DateCreated",
+        "OffsetTimeOriginal", "OffsetTimeDigitized", "OffsetTime",
+        "SubSecTimeOriginal", "SubSecTimeDigitized", "SubSecTime",
+        "Make", "Model", "latitude", "longitude",
+        "GPSLatitude", "GPSLatitudeRef", "GPSLongitude", "GPSLongitudeRef", "GPSPosition",
+      ],
     });
   } catch (e) {
     exif = null;
     exifError = true;
   }
 
-  const dateTaken =
-    [exif?.DateTimeOriginal, exif?.CreateDate]
-      .map(toIsoDate)
-      .find(Boolean) || null;
+  const parsedDate =
+    parseExifDate(exif?.DateTimeOriginal, exif?.OffsetTimeOriginal, exif?.SubSecTimeOriginal) ||
+    parseExifDate(exif?.CreateDate, exif?.OffsetTimeDigitized, exif?.SubSecTimeDigitized) ||
+    parseExifDate(exif?.DateCreated, null, null) ||
+    parseExifDate(exif?.ModifyDate, exif?.OffsetTime, exif?.SubSecTime) ||
+    null;
+  const dateTaken = parsedDate?.dateTaken || null;
 
-  const lat = safeNumber(exif?.latitude);
-  const lng = safeNumber(exif?.longitude);
+  const positionParts = typeof exif?.GPSPosition === "string"
+    ? exif.GPSPosition.trim().split(/\s+/)
+    : [];
+  const lat = safeNumber(exif?.latitude) ??
+    parseCoordinate(exif?.GPSLatitude, exif?.GPSLatitudeRef, "N", "S") ??
+    parseCoordinate(positionParts[0], null, "N", "S");
+  const lng = safeNumber(exif?.longitude) ??
+    parseCoordinate(exif?.GPSLongitude, exif?.GPSLongitudeRef, "E", "W") ??
+    parseCoordinate(positionParts[1], null, "E", "W");
   const gps =
     lat != null && lng != null &&
     lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180 &&
@@ -211,7 +311,7 @@ export async function parsePhotoFile(file) {
     previewError,
     fileKind,
     dateTaken,
-    dayKey: buildDayKey(dateTaken),
+    dayKey: parsedDate?.dayKey || buildDayKey(dateTaken),
     gps,
     cameraModel,
     exifStatus,

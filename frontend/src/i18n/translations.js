@@ -100,9 +100,16 @@ export const translations = {
       done_new_trip: (n) => `Done: ${n} photo${n === 1 ? "" : "s"} added and your trip is ready.`,
       done_updated_trip: (n) => `Done: ${n} photo${n === 1 ? "" : "s"} added to your trip.`,
       done_all_places: (n) => `Vintago found the place for ${n} photo${n === 1 ? "" : "s"}.`,
-      done_missing_place: (found, missing) => `Place found for ${found}. ${missing} still need${missing === 1 ? "s" : ""} a place: you can add it in the next step.`,
+      done_missing_place: (found, missing) => found === 0
+        ? (missing === 1
+          ? "This photo has no GPS and its place is not set yet."
+          : "These photos have no GPS and their place is not set yet.")
+        : `Place saved for ${found} photo${found === 1 ? "" : "s"}. ${missing} still need${missing === 1 ? "s" : ""} a place.`,
       done_missing_date: (n) => `${n} photo${n === 1 ? " has" : "s have"} no readable date.`,
       done_next: "Next step: check the photos, then see them on the map.",
+      done_next_missing_place: (n) => n === 1
+        ? "Next step: say where it was taken. Vintago can then offer to apply the same place to nearby photos taken within 3 hours."
+        : "Next step: say where they were taken. Vintago can then offer to apply the same place to nearby photos taken within 3 hours.",
       next_view_trip: "See the trip",
       next_check_photos: "Check the photos",
       next_view_map: "See on the map",
@@ -495,9 +502,16 @@ export const translations = {
       done_new_trip: (n) => `Fatto: ${n} foto aggiunt${n === 1 ? "a" : "e"} e il viaggio è pronto.`,
       done_updated_trip: (n) => `Fatto: ${n} foto aggiunt${n === 1 ? "a" : "e"} al viaggio.`,
       done_all_places: (n) => `Vintago ha trovato il luogo di ${n} foto.`,
-      done_missing_place: (found, missing) => `Luogo trovato per ${found} foto. Per ${missing} manca ancora: puoi indicarlo nel prossimo passo.`,
+      done_missing_place: (found, missing) => found === 0
+        ? (missing === 1
+          ? "Questa foto non ha il GPS e il luogo non è ancora indicato."
+          : "Queste foto non hanno il GPS e il luogo non è ancora indicato.")
+        : `Luogo salvato per ${found} foto. Per ${missing} manca ancora.`,
       done_missing_date: (n) => `${n} foto non ${n === 1 ? "ha" : "hanno"} una data leggibile.`,
       done_next: "Prossimo passo: controlla le foto, poi vedile sulla mappa.",
+      done_next_missing_place: (n) => n === 1
+        ? "Prossimo passo: indica dove è stata scattata. Poi Vintago potrà proporti di applicare lo stesso luogo alle foto vicine entro 3 ore."
+        : "Prossimo passo: indica dove sono state scattate. Poi Vintago potrà proporti di applicare lo stesso luogo alle foto vicine entro 3 ore.",
       next_view_trip: "Vedi il viaggio",
       next_check_photos: "Controlla le foto",
       next_view_map: "Vedi sulla mappa",

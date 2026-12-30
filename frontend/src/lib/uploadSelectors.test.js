@@ -58,6 +58,18 @@ test("upload result names destination and CTA selects that trip and photo", () =
   expect(card).toContain("ring-vintago-moss/30");
 });
 
+test("upload result does not present existing trip stops as a no-GPS photo place", () => {
+  const upload = read("src/components/UploadDropzone.jsx");
+  expect(upload).toContain("destination.withoutPlace === 0 && formatTripSubtitle(destination, t)");
+  expect(upload).toContain('t("upload.done_next_missing_place", lastUpload.withoutPlace)');
+  const translations = read("src/i18n/translations.js");
+  expect(translations).toContain("Questa foto non ha il GPS e il luogo non è ancora indicato.");
+  expect(translations).toContain("Prossimo passo: indica dove è stata scattata.");
+  expect(translations).toContain("This photo has no GPS and its place is not set yet.");
+  expect(translations).not.toContain("Luogo trovato per ${found} foto");
+  expect(translations).not.toContain("Place found for ${found}");
+});
+
 test("manual place search is focused and no recognition panel remains", () => {
   const assigner = read("src/components/PlaceAssigner.jsx");
   expect(assigner).toContain("inputRef.current?.focus({ preventScroll: true })");

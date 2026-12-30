@@ -5,7 +5,10 @@
 export function isDatelessPhoto(photo) {
   if (!photo) return false;
   const time = photo.dateTaken ? new Date(photo.dateTaken).getTime() : NaN;
-  return !Number.isFinite(time);
+  // The timeline groups by dayKey: if that is missing/unknown the photo
+  // is shown as "Data sconosciuta", so it must always offer manual date
+  // entry even if an inconsistent stored dateTaken happens to parse.
+  return !Number.isFinite(time) || !photo.dayKey || photo.dayKey === "unknown";
 }
 
 export function buildManualPhotoDate(dateValue, timeValue = "", now = new Date()) {

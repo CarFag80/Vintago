@@ -167,9 +167,10 @@ export default function TimelineDayCard({ dayKey, photos, defaultOpen = true, fo
                     )}
                   </div>
                   {!p.gps && placeState.kind === "missing" && <PhotoDiagnosis photo={p} />}
-                  {isDatelessPhoto(p) && (placeState.kind === "saved" || placeState.kind === "saved_area" || placeState.kind === "found") && (
-                    <DatelessPhotoActions photo={p} primary />
-                  )}
+                  {/* Date first, right under the photo: burying it below
+                      the manual place search made "Data sconosciuta"
+                      look like a dead end with no way to type a date. */}
+                  {isDatelessPhoto(p) && <DatelessPhotoActions photo={p} primary />}
                   {placeState.hasValidPosition && (placeState.primary === "view_map" || placeState.secondary === "view_map") && (
                     <Link
                       to={`/map?photo=${encodeURIComponent(p.id)}`}
@@ -216,9 +217,6 @@ export default function TimelineDayCard({ dayKey, photos, defaultOpen = true, fo
                       <p className="font-semibold text-vintago-ink">{t("place.saved", savedPlace.stop.name)}</p>
                       <PlacePropagationOffer photo={p} stop={savedPlace.stop} excludeIds={savedPlace.stop.photoIds || [p.id]} />
                     </div>
-                  )}
-                  {isDatelessPhoto(p) && !(placeState.kind === "saved" || placeState.kind === "saved_area" || placeState.kind === "found") && (
-                    <DatelessPhotoActions photo={p} primary={false} />
                   )}
                   <details className="mt-1">
                     <summary className="flex min-h-[44px] cursor-pointer items-center text-sm font-medium text-vintago-ink-soft">

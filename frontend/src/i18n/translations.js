@@ -130,7 +130,7 @@ export const translations = {
       with_gps: (n) => `${n} with a place`,
       confirmed: (n) => `${n} confirmed`,
       unknown_date_note:
-        "These photos have no readable date. Open “Put it in a trip” on a photo to choose its trip or set the date.",
+        "These photos have no readable date. Tap “Set the date” on a photo to type it in, or put the photo in an existing trip.",
       remove_photo: "Remove photo",
       empty_title: "Nothing on the timeline yet",
       empty_body: "Upload some photos and Vintago will sort them by day for you.",
@@ -509,7 +509,7 @@ export const translations = {
       with_gps: (n) => `${n} con luogo`,
       confirmed: (n) => `${n} confermat${n === 1 ? "a" : "e"}`,
       unknown_date_note:
-        "Queste foto non hanno una data leggibile. Apri “Mettila in un viaggio” su una foto per scegliere il viaggio o impostare la data.",
+        "Queste foto non hanno una data leggibile. Tocca “Imposta la data” su una foto per inserirla a mano, oppure mettila in un viaggio esistente.",
       remove_photo: "Rimuovi foto",
       empty_title: "Nessuna foto nella timeline",
       empty_body: "Carica qualche foto e Vintago la organizzerà per giorno.",

@@ -123,9 +123,14 @@ test("Map has no delete action anywhere; Foto keeps confirmed deletion", () => {
   const map = read("components/JourneyMap.jsx");
   expect(map).not.toContain("popup-delete-photo");
   expect(map).not.toContain("renderPhotoDelete");
-  // Place/date remain the popup headline; filename is one truncated line.
+  // Stop popup: thumbnails, place, date/time and open-photo links in a
+  // fluid scroll area. Filenames carry no value and must not appear.
   expect(map).toContain("p.placeName || formatShortDate(p.dateTaken, locale)");
-  expect(map).toContain('className="truncate text-xs text-vintago-ink-soft"');
+  expect(map).not.toContain("fileName");
+  expect(map).toContain("stop-popup-photos-");
+  expect(map).toContain("overflow-y-auto overscroll-contain");
+  expect(map).toContain("formatTime(photo.dateTaken, locale)");
+  expect(map).toContain('t("map.open_photo")');
 
   // Every Map surface: page, pins/popups, stops list under the map,
   // pending-place list and the manual stop form. No trash icon, no
@@ -175,7 +180,7 @@ test("mobile/desktop layout and PWA shell stay intact without DINO", () => {
   expect(manifest.icons.length).toBeGreaterThanOrEqual(3);
 
   const sw = readRoot("public/service-worker.js");
-  expect(sw).toContain('const CACHE_VERSION = "v9"');
+  expect(sw).toContain('const CACHE_VERSION = "v10"');
   expect(sw).toContain("vintago-dino-v1");
   expect(sw).toContain('key.startsWith("vintago-") && key !== STATIC_CACHE');
   expect(sw).toContain("self.skipWaiting()");

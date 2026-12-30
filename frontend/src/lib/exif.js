@@ -304,6 +304,8 @@ export async function parsePhotoFile(file) {
     id,
     fileName: file.name,
     fileSize: file.size,
+    fileType: file.type || "",
+    fileLastModified: file.lastModified || null,
     imageWidth,
     imageHeight,
     previewUrl,

@@ -72,7 +72,7 @@ export const translations = {
       drop_title: "Add your photos",
       drop_body:
         "Vintago reads the date and place saved in your photos, right on your device. Your photos are not uploaded.",
-      choose: "Choose photos", choose_hint: "Choose the original photos so Vintago can read their date and place.", other_options: "Other options", archive: "Choose from files", archive_hint: "Originals from Files › Internal storage › DCIM › Camera",
+      choose: "Choose photos", choose_hint: "Choose the original photos so Vintago can read their date and place.", other_options: "Other options", archive: "Choose from files", archive_hint: "Recommended for GPS: originals from Files › Internal storage › DCIM › Camera",
       originals: "Originals via Files app",
       gallery: "Choose from Gallery",
       gallery_warning: "Some pickers and apps provide reduced copies without a location; original files are safer.",
@@ -103,6 +103,7 @@ export const translations = {
           : "These photos have no GPS and their place is not set yet.")
         : `Place saved for ${found} photo${found === 1 ? "" : "s"}. ${missing} still need${missing === 1 ? "s" : ""} a place.`,
       done_missing_date: (n) => `${n} photo${n === 1 ? " has" : "s have"} no readable date.`,
+      received_diagnosis: (details) => `File received by Vintago: ${details}. Compare name and size with the DCIM original: if they differ, Android delivered a redacted copy.`,
       done_next: "Next step: check the photos, then see them on the map.",
       done_next_missing_place: (n) => n === 1
         ? "Next step: say where it was taken. Vintago can then offer to apply the same place to nearby photos taken within 3 hours."
@@ -163,7 +164,7 @@ export const translations = {
       empty_body:
         "Upload photos first or jump straight to the timeline to start building stops.",
       empty_cta: "Upload photos",
-      popup_stop: "Place",
+      popup_stop: "Place", open_photo: "Open photo",
       popup_manual: "Manual",
       popup_exif: "Dalla foto",
       popup_linked_photos: (n) =>
@@ -471,7 +472,7 @@ export const translations = {
       drop_title: "Aggiungi le tue foto",
       drop_body:
         "Vintago legge data e luogo salvati nelle foto, direttamente sul tuo dispositivo. Le foto non vengono caricate online.",
-      choose: "Scegli le foto", choose_hint: "Scegli le foto originali, così Vintago può leggere data e luogo.", other_options: "Altre opzioni", archive: "Scegli da archivio", archive_hint: "Originali da File › Archivio interno › DCIM › Camera",
+      choose: "Scegli le foto", choose_hint: "Scegli le foto originali, così Vintago può leggere data e luogo.", other_options: "Altre opzioni", archive: "Scegli da archivio", archive_hint: "Consigliato per il GPS: originali da File › Archivio interno › DCIM › Camera",
       originals: "Originali da File/Archivio",
       gallery: "Scegli da Galleria",
       gallery_warning: "Alcuni selettori e app forniscono copie ridotte senza posizione; i file originali sono più sicuri.",
@@ -502,6 +503,7 @@ export const translations = {
           : "Queste foto non hanno il GPS e il luogo non è ancora indicato.")
         : `Luogo salvato per ${found} foto. Per ${missing} manca ancora.`,
       done_missing_date: (n) => `${n} foto non ${n === 1 ? "ha" : "hanno"} una data leggibile.`,
+      received_diagnosis: (details) => `File ricevuto da Vintago: ${details}. Confronta nome e peso con l’originale in DCIM: se differiscono, Android ha consegnato una copia redatta.`,
       done_next: "Prossimo passo: controlla le foto, poi vedile sulla mappa.",
       done_next_missing_place: (n) => n === 1
         ? "Prossimo passo: indica dove è stata scattata. Poi Vintago potrà proporti di applicare lo stesso luogo alle foto vicine entro 3 ore."
@@ -562,7 +564,7 @@ export const translations = {
       empty_body:
         "Carica prima delle foto oppure vai alla timeline per iniziare a creare tappe.",
       empty_cta: "Carica foto",
-      popup_stop: "Luogo",
+      popup_stop: "Luogo", open_photo: "Apri foto",
       popup_manual: "Manuale",
       popup_exif: "Dalla foto",
       popup_linked_photos: (n) =>

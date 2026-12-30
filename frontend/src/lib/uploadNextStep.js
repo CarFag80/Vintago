@@ -93,6 +93,7 @@ export function buildUploadSummary(results = [], beforeState = {}) {
         photoIds: [],
         freshCount: 0,
         updatedCount: 0,
+        withPlace: 0,
         withoutPlace: 0,
         withoutDate: 0,
         mapPhotoId: null,
@@ -103,7 +104,8 @@ export function buildUploadSummary(results = [], beforeState = {}) {
     group.photoIds.push(id);
     if (existingIds.has(id)) group.updatedCount += 1;
     else group.freshCount += 1;
-    if (!hasPlace(photo)) group.withoutPlace += 1;
+    if (hasPlace(photo)) group.withPlace += 1;
+    else group.withoutPlace += 1;
     if (!photo?.dateTaken || !photo?.dayKey || photo.dayKey === "unknown") group.withoutDate += 1;
     if (!group.mapPhotoId && hasPosition(photo, stopsById)) group.mapPhotoId = id;
   });

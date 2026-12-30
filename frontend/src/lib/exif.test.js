@@ -103,3 +103,40 @@ test("JPEG decode failure is repairable, not unsupported format", async () => {
   expect(p.previewStatus).toBe("unavailable");
   expect(p.previewError).toBe("decode_failed");
 });
+
+test("OffsetTimeOriginal gives the real instant and photo-local day", async () => {
+  // exifr revives the naive wall time in the browser timezone; the
+  // components below are 2026-12-27 00:30 local wall time at +09:00.
+  global.__exifMock = {
+    DateTimeOriginal: new Date(2026, 11, 27, 0, 30, 0),
+    OffsetTimeOriginal: "+09:00",
+    SubSecTimeOriginal: "434",
+    latitude: 35.6762,
+    longitude: 139.6503,
+  };
+  const p = await parsePhotoFile(makeFile());
+  expect(p.dateTaken).toBe("2026-12-26T15:30:00.434Z");
+  expect(p.dayKey).toBe("2026-12-27");
+});
+
+test("raw GPS DMS tags honour south and west hemisphere references", async () => {
+  global.__exifMock = {
+    DateTimeOriginal: new Date(2026, 0, 15, 12, 0, 0),
+    GPSLatitude: [33, 51, 24.48], GPSLatitudeRef: "S",
+    GPSLongitude: [74, 0, 21.5], GPSLongitudeRef: "W",
+  };
+  const p = await parsePhotoFile(makeFile());
+  expect(p.gps.lat).toBeCloseTo(-33.8568, 6);
+  expect(p.gps.lng).toBeCloseTo(-74.005972, 6);
+  expect(p.exifStatus).toBe("gps");
+});
+
+test("XMP GPSPosition string is a recoverable position fallback", async () => {
+  global.__exifMock = {
+    DateTimeOriginal: new Date(2026, 0, 15, 12, 0, 0),
+    GPSPosition: "41,54.171N 12,29.788E",
+  };
+  const p = await parsePhotoFile(makeFile());
+  expect(p.gps.lat).toBeCloseTo(41.90285, 5);
+  expect(p.gps.lng).toBeCloseTo(12.496467, 5);
+});

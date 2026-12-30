@@ -75,9 +75,10 @@ describe("real upload destinations", () => {
     );
     expect(summary.primaryDestination).toMatchObject({
       kind: "trip", tripKey: "trip:rome", title: "Roma", isNewTrip: false,
-      freshCount: 1, updatedCount: 0, needsAction: true,
+      freshCount: 1, updatedCount: 0, withPlace: 0, withoutPlace: 1, needsAction: true,
       to: "/photos?photo=new-rome&added=1",
     });
+    expect(summary).toMatchObject({ withPlace: 0, withoutPlace: 1 });
     expect(summary.primary.to).toBe("/photos?photo=new-rome&added=1");
   });
 

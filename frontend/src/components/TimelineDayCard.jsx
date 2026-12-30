@@ -3,7 +3,7 @@ import { ChevronDown, MapPin, Camera, AlertCircle, Trash2, Check } from "lucide-
 import { Link } from "react-router-dom";
 import { useJourney } from "@/context/JourneyContext";
 import { useI18n } from "@/i18n/I18nContext";
-import { formatDayKey, formatTime } from "@/lib/format";
+import { formatDayKey, formatShortDate, formatTime } from "@/lib/format";
 import PhotoDiagnosis from "@/components/PhotoDiagnosis";
 import PlaceAssigner from "@/components/PlaceAssigner";
 import PlacePropagationOffer from "@/components/PlacePropagationOffer";
@@ -122,10 +122,10 @@ export default function TimelineDayCard({ dayKey, photos, defaultOpen = true, fo
                       <Trash2 size={18} />
                     </button>
                   </AlertDialogTrigger>
-                  <AlertDialogContent className="bg-vintago-sand border border-vintago-border rounded-3xl">
+                  <AlertDialogContent className="z-[1000] w-[calc(100vw-2rem)] max-w-md min-w-0 overflow-hidden [grid-template-columns:minmax(0,1fr)] bg-vintago-sand border border-vintago-border rounded-3xl">
                     <AlertDialogHeader>
                       <AlertDialogTitle className="text-vintago-ink break-words">
-                        {t("photos_admin.delete_one_title", p.fileName)}
+                        {t("photos_admin.delete_one_title", placeState.placeName || formatShortDate(p.dateTaken, locale))}
                       </AlertDialogTitle>
                       <AlertDialogDescription className="text-vintago-ink-soft leading-relaxed">
                         {t("photos_admin.delete_one_body")}
@@ -223,7 +223,7 @@ export default function TimelineDayCard({ dayKey, photos, defaultOpen = true, fo
                       {t("photo.details")}
                     </summary>
                     <div className="space-y-1 break-words pb-1 text-sm text-vintago-ink-soft">
-                      <p>{p.fileName}</p>
+                      <p className="truncate" title={p.fileName}>{p.fileName}</p>
                       {p.cameraModel && <p>{p.cameraModel}</p>}
                     </div>
                   </details>

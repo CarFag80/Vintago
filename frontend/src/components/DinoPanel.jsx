@@ -22,6 +22,7 @@ import { buildPlaceProposal, isRealPlaceName } from "@/lib/placeProposal";
 import PlaceAssigner from "@/components/PlaceAssigner";
 import PlaceProposalCard from "@/components/PlaceProposalCard";
 import { embedImage, fetchReferenceBlob, loadDinoSession } from "@/lib/dinoModel";
+import { nextPhotoToFix } from "@/lib/nextPhotoToFix";
 
 function formatMb(bytes) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
@@ -61,6 +62,7 @@ export default function DinoPanel({ photo, allPhotos = [], buttonLabel = null, s
   const [deferred, setDeferred] = useState(false);
   const [noProposal, setNoProposal] = useState(false);
   const abortRef = useRef(null);
+  const resultRef = useRef(null);
   const startedRef = useRef(null);
 
   const center = selectedArea?.center || null;
@@ -82,6 +84,18 @@ export default function DinoPanel({ photo, allPhotos = [], buttonLabel = null, s
   }, [running]);
 
   useEffect(() => () => abortRef.current?.abort(), []);
+
+  // Recognition changes the height of this card and of sibling cards in
+  // the same set. Without re-anchoring, the browser keeps the old scroll
+  // offset and the user lands at a seemingly random place. Keep the
+  // result of the current photo in view when it appears or is saved.
+  useEffect(() => {
+    if (running || (!localProposal && !noProposal && !associatedName && !deferred)) return undefined;
+    const timer = setTimeout(() => {
+      resultRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 80);
+    return () => clearTimeout(timer);
+  }, [running, localProposal, noProposal, associatedName, deferred]);
 
   const chooseArea = (area, source = "searched_area") => {
     setSelectedArea(area);
@@ -544,7 +558,7 @@ export default function DinoPanel({ photo, allPhotos = [], buttonLabel = null, s
       )}
 
       {!running && noProposal && !associatedName && !deferred && (
-        <section className="mt-4 rounded-2xl border border-vintago-border bg-white p-4" role="status" data-testid={`dino-no-proposal-${photo.id}`}>
+        <section ref={resultRef} className="mt-4 scroll-mt-24 rounded-2xl border border-vintago-border bg-white p-4" role="status" data-testid={`dino-no-proposal-${photo.id}`}>
           <h3 className="font-semibold text-vintago-ink">{t("dino.no_proposal_title")}</h3>
           <p className="mt-1 text-sm leading-relaxed text-vintago-ink-soft">{t("dino.no_proposal_body")}</p>
           <PlaceAssigner photo={photo} dayPhotos={allPhotos} targetPhotoIds={usableGroup.map((item) => item.id)} onSaved={handleProposalSaved} />
@@ -557,6 +571,7 @@ export default function DinoPanel({ photo, allPhotos = [], buttonLabel = null, s
       )}
 
       {!running && localProposal && !associatedName && (
+        <div ref={resultRef} className="scroll-mt-24">
         <PlaceProposalCard
           photo={photo}
           proposal={localProposal}
@@ -565,13 +580,19 @@ export default function DinoPanel({ photo, allPhotos = [], buttonLabel = null, s
           onSaved={handleProposalSaved}
           onDeferred={handleProposalDeferred}
         />
+        </div>
       )}
 
       {!running && associatedName && (
-        <div className="mt-4 rounded-2xl border border-vintago-moss/30 bg-vintago-moss/10 p-4" role="status">
+        <div ref={resultRef} className="mt-4 scroll-mt-24 rounded-2xl border border-vintago-moss/30 bg-vintago-moss/10 p-4" role="status">
           <p className="flex items-center gap-2 font-semibold text-vintago-ink">
             <Check size={20} /> {t("proposal.saved", associatedName)}
           </p>
+          {(() => { const next = nextPhotoToFix(allPhotos, photo.id, usableGroup.map((item) => item.id)); return next ? (
+            <Link to={`/photos?photo=${encodeURIComponent(next.id)}`} className="mt-3 flex min-h-[52px] w-full items-center justify-center rounded-full bg-vintago-terracotta px-5 py-3 font-medium text-white">
+              {t("photo.next_to_fix")}
+            </Link>
+          ) : null; })()}
           <Link to={`/map?photo=${encodeURIComponent(photo.id)}`} className="mt-3 flex min-h-[52px] w-full items-center justify-center rounded-full bg-vintago-moss px-5 py-3 font-medium text-white">
             {t("photo.view_map")}
           </Link>
@@ -582,7 +603,7 @@ export default function DinoPanel({ photo, allPhotos = [], buttonLabel = null, s
       )}
 
       {!running && deferred && !associatedName && (
-        <p className="mt-4 rounded-2xl bg-vintago-cream p-4 text-sm text-vintago-muted" role="status">
+        <p ref={resultRef} className="mt-4 scroll-mt-24 rounded-2xl bg-vintago-cream p-4 text-sm text-vintago-muted" role="status">
           {t("proposal.without_place")}
         </p>
       )}

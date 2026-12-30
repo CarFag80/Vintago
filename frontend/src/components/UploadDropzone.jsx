@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { UploadCloud, ImagePlus, FolderOpen, Archive, ArrowRight, CheckCircle2, Map as MapIcon } from "lucide-react";
+import { UploadCloud, ImagePlus, FolderOpen, ArrowRight, CheckCircle2, Map as MapIcon } from "lucide-react";
 import { toast } from "sonner";
 import { useJourney } from "@/context/JourneyContext";
 import { useI18n } from "@/i18n/I18nContext";
@@ -27,7 +27,6 @@ export default function UploadDropzone({ compact = false }) {
   const uid = useId().replace(/:/g, "");
   const originalsId = `upload-originals-${uid}`;
   const galleryId = `upload-gallery-${uid}`;
-  const zipId = `upload-zip-${uid}`;
   const { state, dispatch } = useJourney();
   const { t, locale } = useI18n();
 
@@ -46,9 +45,8 @@ export default function UploadDropzone({ compact = false }) {
           imageFiles.push(file);
         } else if (kind === "zip") {
           try {
-            const { images, skipped } = await extractZipImages(file);
+            const { images } = await extractZipImages(file);
             imageFiles.push(...images);
-            if (skipped.length > 0) toast.info(t("upload.toast_zip_skipped", skipped.length));
             if (images.length === 0) rejected.push(file.name);
           } catch {
             rejected.push(file.name);
@@ -118,7 +116,7 @@ export default function UploadDropzone({ compact = false }) {
       <input
         id={originalsId}
         type="file"
-        accept=".jpg,.jpeg,.jfif,.png,.webp,.heic,.heif,.avif"
+        accept="*/*"
         multiple
         className="absolute h-px w-px overflow-hidden opacity-0"
         onClick={(e) => { e.currentTarget.value = ""; }}
@@ -134,15 +132,6 @@ export default function UploadDropzone({ compact = false }) {
         onClick={(e) => { e.currentTarget.value = ""; }}
         onChange={onPick}
         data-testid="upload-input-gallery"
-      />
-      <input
-        id={zipId}
-        type="file"
-        accept=".zip,application/zip"
-        className="absolute h-px w-px overflow-hidden opacity-0"
-        onClick={(e) => { e.currentTarget.value = ""; }}
-        onChange={onPick}
-        data-testid="upload-input-zip"
       />
     </>
   );
@@ -353,17 +342,6 @@ export default function UploadDropzone({ compact = false }) {
           <p>{t("upload.drop_body")}</p>
           <p className="font-medium text-vintago-ink">{t("permissions.steps")}</p>
           <p>{t("permissions.note_short")}</p>
-          <div>
-            <p>{t("upload.zip_body")}</p>
-            <label
-              htmlFor={zipId}
-              data-testid="upload-button-zip"
-              className="mt-2 inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border border-vintago-border bg-white px-5 py-2.5 text-sm font-medium text-vintago-ink-soft hover:bg-vintago-surface-container"
-            >
-              <Archive size={16} className="pointer-events-none" />
-              <span className="pointer-events-none">{t("upload.zip_advanced")}</span>
-            </label>
-          </div>
         </div>
       </details>
       {state.photos.length > 0 && (

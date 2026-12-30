@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { UploadCloud, ImagePlus, FolderOpen, ArrowRight, CheckCircle2, Map as MapIcon, Check, Home } from "lucide-react";
+import { UploadCloud, ImagePlus, FolderOpen, ArrowRight, CheckCircle2, Map as MapIcon, Check } from "lucide-react";
 import { toast } from "sonner";
 import { useJourney } from "@/context/JourneyContext";
 import { useI18n } from "@/i18n/I18nContext";
@@ -13,7 +13,6 @@ import { specialContext } from "@/lib/currentContext";
 import { formatTripSubtitle, formatTripTitle } from "@/lib/tripPresentation";
 import { collectDirectoryPhotos } from "@/lib/directoryPhotos";
 import { loadPhotoDirectoryHandle, savePhotoDirectoryHandle } from "@/lib/directoryHandleStore";
-import { uid } from "@/lib/format";
 
 export default function UploadDropzone({ compact = false }) {
   const [isDragging, setIsDragging] = useState(false);
@@ -309,35 +308,6 @@ export default function UploadDropzone({ compact = false }) {
     }
   };
 
-  const assignHomeToMissing = () => {
-    if (!state.home || !lastUpload?.missingPlacePhotoIds?.length) return;
-    dispatch({
-      type: "ADD_STOP",
-      stop: {
-        id: uid("stop"),
-        name: state.home.name,
-        date: lastUpload.missingPlaceDate || null,
-        lat: state.home.lat,
-        lng: state.home.lng,
-        photoIds: lastUpload.missingPlacePhotoIds,
-        locality: state.home.name,
-        municipality: state.home.name,
-        kind: "locality",
-        placeScope: "area",
-        source: "manual",
-        confirmed: true,
-        createdAt: new Date().toISOString(),
-      },
-    });
-    toast.success(t("place.saved", state.home.name));
-    setLastUpload((current) => current ? {
-      ...current,
-      withPlace: current.withPlace + current.withoutPlace,
-      withoutPlace: 0,
-      missingPlacePhotoIds: [],
-      destinations: current.destinations.map((destination) => ({ ...destination, withoutPlace: 0, withPlace: destination.count })),
-    } : current);
-  };
 
   const directoryPanel = directoryPhotos.length > 0 && (
     <section className="mb-4 rounded-[2rem] border border-vintago-border bg-white p-4 text-left sm:p-5" data-testid="directory-photo-picker">
@@ -457,11 +427,6 @@ export default function UploadDropzone({ compact = false }) {
                 {destinationCta(destination)} <ArrowRight size={18} aria-hidden="true" />
               </Link>
             ))}
-            {lastUpload.withoutPlace > 0 && state.home && (
-              <button type="button" onClick={assignHomeToMissing} className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full border border-vintago-border bg-white px-6 py-3 font-medium text-vintago-ink-soft">
-                <Home size={18} aria-hidden="true" /> {t("upload.is_home", state.home.name)}
-              </button>
-            )}
             {lastUpload.secondary && (
               <Link to={lastUpload.secondary.to} onClick={() => selectDestination(lastUpload.secondary.destination)} className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full border border-vintago-border bg-white px-6 py-3 font-medium text-vintago-ink-soft">
                 <MapIcon size={18} aria-hidden="true" /> {t("upload.next_view_map")}

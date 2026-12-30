@@ -82,7 +82,11 @@ test("upload result does not present existing trip stops as a no-GPS photo place
   expect(translations).toContain("Android did not pass this photo’s place to Vintago.");
   expect(translations).toContain('indicate_place: "Indica il luogo"');
   expect(upload).toContain('t("upload.indicate_place")');
-  expect(upload).toContain('t("upload.is_home", state.home.name)');
+  expect(upload).not.toContain('t("upload.is_home"');
+  expect(upload).not.toContain('assignHomeToMissing');
+  expect(translations).not.toContain('is_home:');
+  expect(translations).not.toContain('È a casa');
+  expect(translations).not.toContain('It is at home');
   expect(translations).not.toContain("Luogo trovato per ${found} foto");
   expect(translations).not.toContain("Place found for ${found}");
 });

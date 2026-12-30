@@ -405,6 +405,50 @@ test("several precise stops in one city title trip with city, existing Colonna d
   expect(manual).toMatchObject({ title: "Natale a Roma", titleSource: "manual", automaticTitle: "Roma" });
 });
 
+test("single precise POI titles trip with city; manual area and rename prevail", () => {
+  const photos = [placePhoto("teatro", 0, "teatro", { gps: null })];
+  const stops = [
+    placeStop(
+      "teatro",
+      "Teatro Flavio Vespasiano",
+      ["teatro"],
+      "Regina Pacis",
+      "Rieti",
+      { source: "manual", kind: "theatre" }
+    ),
+  ];
+  const trip = aggregateJourney({ photos, stops }).trips[0];
+  expect(trip).toMatchObject({
+    title: "Rieti",
+    subtitle: "Teatro Flavio Vespasiano",
+    automaticTitle: "Rieti",
+  });
+  expect(trip.visits[0].name).toBe("Teatro Flavio Vespasiano");
+
+  const renamed = aggregateJourney({
+    photos,
+    stops,
+    titles: { teatro: "Serata a teatro" },
+  }).trips[0];
+  expect(renamed).toMatchObject({
+    title: "Serata a teatro",
+    titleSource: "manual",
+    automaticTitle: "Rieti",
+  });
+
+  const farfa = aggregateJourney({
+    photos: [placePhoto("farfa", 0, "farfa")],
+    stops: [
+      placeStop("farfa", "Farfa", ["farfa"], "Farfa", "Fara in Sabina", {
+        source: "manual",
+        kind: "locality",
+        placeScope: "area",
+      }),
+    ],
+  }).trips[0];
+  expect(farfa).toMatchObject({ title: "Farfa", subtitle: "" });
+});
+
 test("unconfirmed proposals never title; manual title is absolute", () => {
   const photos = [photo("a", 0, null, {
     status: "unknown_location",

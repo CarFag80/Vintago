@@ -21,6 +21,8 @@ export default function PlaceAssigner({ photo, dayPhotos = [], buttonLabel = nul
   const [scopeDay, setScopeDay] = useState(false);
   const [savedStop, setSavedStop] = useState(null);
   const resultRef = useRef(null);
+  const inputRef = useRef(null);
+  const panelRef = useRef(null);
 
   const sameDayNoLocation = useMemo(
     () =>
@@ -41,6 +43,16 @@ export default function PlaceAssigner({ photo, dayPhotos = [], buttonLabel = nul
   const targetPhotos = fixedTargetPhotos?.length
     ? fixedTargetPhotos
     : scopeDay && sameDayNoLocation.length > 1 ? sameDayNoLocation : [photo];
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const focusSearch = () => {
+      panelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      inputRef.current?.focus({ preventScroll: true });
+    };
+    const timers = [setTimeout(focusSearch, 60), setTimeout(focusSearch, 380)];
+    return () => timers.forEach(clearTimeout);
+  }, [open]);
 
   useEffect(() => {
     if (!results.length && !chosen) return undefined;
@@ -108,7 +120,7 @@ export default function PlaceAssigner({ photo, dayPhotos = [], buttonLabel = nul
     onSaved?.({ ...stop, photoIds });
   };
 
-  if (savedStop && !onSaved) {
+  if (savedStop) {
     return (
       <div className="mt-3 rounded-2xl border border-vintago-moss/30 bg-vintago-moss/10 p-4" role="status">
         <p className="font-semibold text-vintago-ink">{t("proposal.saved", savedStop.name)}</p>
@@ -134,7 +146,8 @@ export default function PlaceAssigner({ photo, dayPhotos = [], buttonLabel = nul
 
   return (
     <div
-      className="mt-3 rounded-2xl border border-vintago-border/60 bg-vintago-surface p-4 sm:p-5"
+      ref={panelRef}
+      className="mt-3 scroll-mt-20 rounded-2xl border border-vintago-border/60 bg-vintago-surface p-4 sm:p-5"
       data-testid={`place-assigner-${photo.id}`}
     >
       <div className="text-lg font-semibold text-vintago-ink">{t("assign.title")}</div>
@@ -169,6 +182,8 @@ export default function PlaceAssigner({ photo, dayPhotos = [], buttonLabel = nul
         </label>
         <div className="mt-1.5 flex flex-col gap-2 sm:flex-row">
           <input
+            ref={inputRef}
+            autoFocus
             id={`place-q-${photo.id}`}
             value={query}
             onChange={(e) => setQuery(e.target.value)}

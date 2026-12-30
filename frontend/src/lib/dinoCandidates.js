@@ -46,7 +46,7 @@ const OVERPASS_MAX_RADIUS_KM = 50;
 export const WIKIDATA_TYPES_BY_KIND = {
   church: ["Q16970", "Q2977", "Q108325", "Q160742", "Q44613", "Q163687", "Q161750"],
   museum: ["Q33506"],
-  historic: ["Q23413", "Q839954", "Q4989906", "Q16560", "Q12280", "Q39715"],
+  historic: ["Q23413", "Q839954", "Q4989906", "Q16560", "Q12280", "Q39715", "Q12511"],
   cultural: ["Q570116", "Q27686", "Q11303", "Q831669"],
   beach: ["Q40080"],
   bay: ["Q39594"],
@@ -58,6 +58,7 @@ export const WIKIDATA_TYPES_BY_KIND = {
   village: ["Q532"],
   theatre: ["Q24354"],
   square: ["Q174782"],
+  street: ["Q79007"],
 };
 
 const KIND_BY_WIKIDATA_TYPE = Object.fromEntries(
@@ -78,6 +79,7 @@ const FAMILY_BY_KIND = {
   theatre: "cultural",
   church: "historic",
   square: "cultural",
+  street: "cultural",
   village: "historic",
   historic: "historic",
   cultural: "cultural",
@@ -154,8 +156,8 @@ function wikidataKindsForHint(placeType) {
   if (hint === "beach_nature" || hint === "nature") {
     return ["beach", "bay", "lake", "mountain", "park", "nature"];
   }
-  if (hint === "historic") return ["historic", "church", "village", "square", "theatre"];
-  if (hint === "cultural") return ["cultural", "museum", "theatre", "church", "square", "historic"];
+  if (hint === "historic") return ["historic", "church", "village", "square", "theatre", "street"];
+  if (hint === "cultural") return ["cultural", "museum", "theatre", "church", "square", "historic", "street"];
   if (hint === "viewpoint") return ["park", "nature", "mountain"];
   if (hint === "locality") return ["village"];
   return WIKIDATA_TYPES_BY_KIND[hint] ? [hint] : Object.keys(WIKIDATA_TYPES_BY_KIND);
@@ -361,8 +363,9 @@ const OVERPASS_SELECTORS_BY_KIND = {
     ['amenity', 'place_of_worship'],
     ['building', 'church|cathedral|chapel|monastery'],
   ],
-  square: [['place', 'square']],
-  historic: [['historic', null], ['man_made', 'lighthouse']],
+  square: [['place', 'square'], ['highway', 'pedestrian']],
+  historic: [['historic', null], ['man_made', 'lighthouse'], ['highway', 'steps']],
+  street: [['highway', 'primary|secondary|tertiary|residential|living_street|pedestrian']],
   cultural: [['tourism', 'attraction|theme_park|zoo|aquarium|hotel'], ['building', 'hotel']],
 };
 
@@ -372,17 +375,18 @@ function overpassKindsForHint(placeType) {
   if (hint === "beach_nature" || hint === "nature") {
     return ["beach", "bay", "lake", "mountain", "park", "viewpoint", "nature"];
   }
-  if (hint === "historic") return ["historic", "church", "village", "square", "theatre"];
-  if (hint === "cultural") return ["cultural", "museum", "theatre", "church", "square", "historic"];
+  if (hint === "historic") return ["historic", "church", "village", "square", "theatre", "street"];
+  if (hint === "cultural") return ["cultural", "museum", "theatre", "church", "square", "historic", "street"];
   if (hint === "locality") return ["village"];
   return OVERPASS_SELECTORS_BY_KIND[hint] ? [hint] : Object.keys(OVERPASS_SELECTORS_BY_KIND);
 }
 
 export function buildOverpassQuery({ center, radiusKm, placeType } = {}) {
   const radiusMeters = Math.round(radiusKm * 1000);
-  const selectors = overpassKindsForHint(placeType).flatMap(
-    (kind) => OVERPASS_SELECTORS_BY_KIND[kind] || []
+  const kinds = overpassKindsForHint(placeType).filter(
+    (kind) => kind !== "street" || radiusKm <= 5 || normalizePlaceTypeHint(placeType) === "street"
   );
+  const selectors = kinds.flatMap((kind) => OVERPASS_SELECTORS_BY_KIND[kind] || []);
   const seen = new Set();
   const lines = selectors
     .filter(([key, value]) => {
@@ -415,7 +419,10 @@ export function kindFromOsmTags(tags = {}) {
   ) {
     return "church";
   }
-  if (tags.place === "square") return "square";
+  const name = String(tags.name || tags["name:it"] || "").toLowerCase();
+  if (tags.highway === "steps" || name.startsWith("scalinata")) return "historic";
+  if (tags.place === "square" || name.startsWith("piazza")) return "square";
+  if (tags.highway) return "street";
   if (["village", "hamlet", "town"].includes(tags.place)) return "village";
   if (tags.harbour === "yes" || tags.leisure === "marina" || tags.amenity === "ferry_terminal") {
     return "port";
@@ -522,6 +529,7 @@ function candidateRank(candidate, placeType) {
   // comune does not crowd out the actual place in the photo.
   let rank = (candidate.distanceKm ?? 999) - Math.min(candidate.sitelinks || 0, 60) * 0.25;
   if (placeType && placeTypeMatches(candidate, placeType)) rank -= 1000;
+  if (candidate.kind === "street" && normalizePlaceTypeHint(placeType) !== "street") rank += 1.5;
   if (candidate.kind === "village" && normalizePlaceTypeHint(placeType) !== "village") {
     rank += 3;
   }

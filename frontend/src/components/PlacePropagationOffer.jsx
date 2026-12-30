@@ -9,7 +9,7 @@ import PhotoPreview from "@/components/PhotoPreview";
 export default function PlacePropagationOffer({ photo, stop, excludeIds = [] }) {
   const { state, dispatch } = useJourney();
   const { t } = useI18n();
-  const nearby = useMemo(() => nearbyUnplacedPhotos(state.photos, photo, excludeIds), [state.photos, photo, excludeIds]);
+  const nearby = useMemo(() => nearbyUnplacedPhotos(state.photos, photo, excludeIds, 3, stop), [state.photos, photo, excludeIds, stop]);
   const [excluded, setExcluded] = useState(() => new Set());
   const [done, setDone] = useState(false);
   if (!stop?.name || done || !nearby.length) return null;

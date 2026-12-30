@@ -416,3 +416,17 @@ test("generic fallback rejects placeholder and Q-id names but keeps a real local
   expect(normalizeGenericFallback({ name: "Città del Vaticano", lat: 41.9022, lng: 12.4539 }, center))
     .toMatchObject({ name: "Città del Vaticano", matchBasis: "generic_fallback" });
 });
+
+test("Rome centre candidates include Via del Corso, Spanish Steps and Piazza di Spagna",()=>{
+ const rome={lat:41.905,lng:12.482};
+ const q=buildOverpassQuery({center:rome,radiusKm:5});
+ expect(q).toContain('highway'); expect(q).toContain('steps'); expect(q).toContain('pedestrian');
+ const parsed=parseOverpassCandidates({elements:[
+  {type:"way",id:1,center:{lat:41.902,lon:12.481},tags:{name:"Via del Corso",highway:"primary"}},
+  {type:"way",id:2,center:{lat:41.906,lon:12.483},tags:{name:"Scalinata di Trinità dei Monti",highway:"steps",wikidata:"Q841078"}},
+  {type:"way",id:3,center:{lat:41.905,lon:12.482},tags:{name:"Piazza di Spagna",highway:"pedestrian"}},
+ ]},rome);
+ expect(parsed.map(c=>[c.name,c.kind])).toEqual(expect.arrayContaining([["Via del Corso","street"],["Scalinata di Trinità dei Monti","historic"],["Piazza di Spagna","square"]]));
+ const merged=mergeCandidates([parsed],{limit:5,nearbyLimit:8});
+ expect(merged.map(c=>c.name)).toEqual(expect.arrayContaining(["Via del Corso","Scalinata di Trinità dei Monti","Piazza di Spagna"]));
+});

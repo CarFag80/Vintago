@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Vintago" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#FCFAF8</item>
+        <item name="android:statusBarColor">#B95C3E</item>
+        <item name="android:navigationBarColor">#FCFAF8</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+</resources>

@@ -1,0 +1,1 @@
+-keep class it.carfag80.vintago.MainActivity { *; }

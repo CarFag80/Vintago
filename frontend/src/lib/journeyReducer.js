@@ -191,8 +191,13 @@ export function journeyReducer(state, action) {
         home: payload.home || null,
         corrections: payload.corrections || { mergePairs: [], splitAt: [], movePhoto: {} },
         titles: payload.titles || {},
-        activeTripKey: payload.currentContext?.kind === "trip" ? payload.currentContext.key : payload.activeTripKey || null,
-        currentContext: payload.currentContext || (payload.activeTripKey ? { kind: "trip", key: payload.activeTripKey, photoIds: [] } : null),
+        // Saved ghost: a trip context whose photos are all gone (for
+        // example the only photo, with zero stops, was deleted before
+        // an older build persisted the context) must not reopen.
+        activeTripKey: deduped.photos.length === 0 ? null
+          : payload.currentContext?.kind === "trip" ? payload.currentContext.key : payload.activeTripKey || null,
+        currentContext: deduped.photos.length === 0 ? null
+          : payload.currentContext || (payload.activeTripKey ? { kind: "trip", key: payload.activeTripKey, photoIds: [] } : null),
         createdAt: payload.createdAt || null,
         updatedAt: payload.updatedAt || null,
         hydrated: true,
@@ -232,7 +237,20 @@ export function journeyReducer(state, action) {
     case "REMOVE_PHOTO": {
       const removedPhoto = state.photos.find((p) => p.id === action.id) || null;
       const photos = state.photos.filter((p) => p.id !== action.id);
-      return { ...state, photos, ...cleanupAfterPhotoRemoval(state, photos, state.stops, removedPhoto), updatedAt: new Date().toISOString() };
+      // A trip with zero stops exists only through its photos. When
+      // the deleted photo was the last surviving one, clear the open
+      // context in the same state transition instead of leaving a
+      // ghost trip header that only a later effect would remove.
+      // If other photos survive, the stored context is kept so the
+      // resolver can announce the switch to the next trip/section.
+      const contextGone = photos.length === 0;
+      return {
+        ...state,
+        photos,
+        ...cleanupAfterPhotoRemoval(state, photos, state.stops, removedPhoto),
+        ...(contextGone ? { currentContext: null, activeTripKey: null } : {}),
+        updatedAt: new Date().toISOString(),
+      };
     }
     case "REMOVE_ALL_PHOTOS": {
       // Manual stops stay, simply unlinked from the deleted photos.

@@ -119,6 +119,23 @@ test("temporal propagation is confirmed, excludable and limited to 3 hours", () 
   expect(card).toContain("<PlacePropagationOffer photo={p} stop={savedPlace.stop}");
 });
 
+test("map popup deletes the photo inside the popup without a long filename headline", () => {
+  const map = read("components/JourneyMap.jsx");
+  // Delete is an action inside both the GPS-photo popup and the saved
+  // place popup (a confirmed photo is represented by its place pin).
+  expect(map).toContain("data-testid={`popup-delete-photo-${photo.id}`}");
+  expect(map).toContain("data-testid={`popup-delete-photo-confirm-${photo.id}`}");
+  expect(map).toContain('dispatch({ type: "REMOVE_PHOTO", id: photo.id })');
+  expect(map).toContain('t("photos_admin.delete_one")');
+  expect(map).toContain('t("photos_admin.delete_one_body")');
+  expect(map).toContain('t("photos_admin.confirm_delete")');
+  expect(map).toContain('t("common.cancel")');
+  // Place/date are the headline; the filename is one truncated line.
+  expect(map).toContain("p.placeName || formatShortDate(p.dateTaken, locale)");
+  expect(map).toContain('className="truncate text-xs text-vintago-ink-soft"');
+  expect(map).not.toContain('className="break-words text-sm font-medium text-vintago-ink" title={p.fileName}');
+});
+
 test("mobile/desktop layout and PWA shell stay intact without DINO", () => {
   const css = read("index.css");
   expect(css).toContain("--vintago-tabbar-height: 56px");

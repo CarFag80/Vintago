@@ -264,7 +264,7 @@ export const translations = {
       delete_one: "Delete this photo",
       delete_one_title: (name) => `Delete "${name}"?`,
       delete_one_body:
-        "Only the copy saved on this device is deleted: your original file is untouched, and any linked stop stays without this photo.",
+        "Only the copy saved on this device is deleted: your original file is untouched. If this is the trip's only photo, the trip disappears too.",
       confirm_delete: "Yes, delete",
     },
     confirm_stop: {
@@ -351,6 +351,7 @@ export const translations = {
       title_and: "and", title_more_cities: (name) => `${name} and other cities`,
       more_stops: "and other stops",
       changed_announce: (name) => `Now open: ${name}.`,
+      trip_removed_announce: (name) => name ? `Trip removed: ${name}.` : "The empty trip has been removed.",
       opened_announce: (name, dates) => dates ? `Open trip: ${name}, ${dates}.` : `Open: ${name}.`,
       inbox_strip: (n) => `${n} photo${n === 1 ? "" : "s"} to sort out`,
       open_section: "Open",
@@ -643,7 +644,7 @@ export const translations = {
       delete_one: "Elimina questa foto",
       delete_one_title: (name) => `Eliminare "${name}"?`,
       delete_one_body:
-        "Si elimina solo la copia salvata su questo dispositivo: il tuo file originale non viene toccato e l'eventuale tappa collegata resta senza questa foto.",
+        "Si elimina solo la copia salvata su questo dispositivo: il tuo file originale non viene toccato. Se è l'unica foto del viaggio, anche il viaggio sparisce.",
       confirm_delete: "Sì, elimina",
     },
     confirm_stop: {
@@ -730,6 +731,7 @@ export const translations = {
       title_and: "e", title_more_cities: (name) => `${name} e altre città`,
       more_stops: "e altre tappe",
       changed_announce: (name) => `Ora è aperto: ${name}.`,
+      trip_removed_announce: (name) => name ? `Viaggio rimosso: ${name}.` : "Il viaggio vuoto è stato rimosso.",
       opened_announce: (name, dates) => dates ? `Viaggio aperto: ${name}, ${dates}.` : `Aperto: ${name}.`,
       inbox_strip: (n) => `${n} foto da sistemare`,
       open_section: "Apri",

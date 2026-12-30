@@ -104,7 +104,7 @@ export function dedupeStops(photos = [], stops = []) {
       const sameNameNearby = normalizeStopName(existing.name) === normalizeStopName(stop.name) && stopDistanceKm(existing, stop) <= 0.25;
       return sharedPhoto || sameNameNearby;
     });
-    if (index === -1) { merged.push({ ...stop, photoIds }); return; }
+    if (index === -1) { merged.push({ ...stop, photoIds, _hadPhotoIds: photoIds.length > 0 }); return; }
     const existing = merged[index];
     const preferred = preferredStop(existing, stop);
     merged[index] = {
@@ -118,6 +118,7 @@ export function dedupeStops(photos = [], stops = []) {
       lat: preferred.lat, lng: preferred.lng,
       confirmed: Boolean(existing.confirmed || stop.confirmed),
       photoIds: Array.from(new Set([...(existing.photoIds || []), ...photoIds])),
+      _hadPhotoIds: Boolean(existing._hadPhotoIds || photoIds.length),
       _mergedIds: Array.from(new Set([...(existing._mergedIds || [existing.id]), stop.id])),
     };
   });
@@ -142,7 +143,8 @@ export function dedupeStops(photos = [], stops = []) {
   const finalStops = cleanStops.map((stop) => ({
     ...stop,
     photoIds: nextPhotos.filter((photo) => (photo.linkedStopIds || []).includes(stop.id)).map((photo) => photo.id),
-  })).filter((stop) => stop.photoIds.length > 0 || stop.source === "manual");
+  })).filter((stop) => stop.photoIds.length > 0 || (stop.source === "manual" && !stop._hadPhotoIds))
+    .map(({ _hadPhotoIds, ...stop }) => stop);
   return { photos: nextPhotos, stops: finalStops };
 }
 function withDedupedStops(state, photos, stops) {
@@ -150,11 +152,24 @@ function withDedupedStops(state, photos, stops) {
   return { ...state, photos: deduped.photos, stops: deduped.stops, updatedAt: new Date().toISOString() };
 }
 
-function cleanupAfterPhotoRemoval(state, photos, stops) {
+function cleanupAfterPhotoRemoval(state, photos, stops, removedPhoto) {
   const ids = new Set(photos.map((p) => p.id));
   const corrections = state.corrections || { mergePairs: [], splitAt: [], movePhoto: {} };
+  const removedStopIds = new Set(removedPhoto?.linkedStopIds || []);
   return {
-    stops: stops.filter((stop) => stop.source === "manual" || (stop.photoIds || []).some((id) => ids.has(id))),
+    // A place saved for the deleted photo must not keep an empty trip
+    // alive on the map. A manual place that never had a photo linked
+    // is independent user data and stays.
+    stops: stops
+      .map((stop) => ({
+        ...stop,
+        photoIds: (stop.photoIds || []).filter((id) => ids.has(id)),
+      }))
+      .filter((stop) =>
+        stop.photoIds.length > 0 ||
+        photos.some((photo) => (photo.linkedStopIds || []).includes(stop.id)) ||
+        (stop.source === "manual" && !(state.stops.find((item) => item.id === stop.id)?.photoIds || []).length && !removedStopIds.has(stop.id))
+      ),
     corrections: {
       mergePairs: (corrections.mergePairs || []).filter(([a,b]) => ids.has(a) && ids.has(b)),
       splitAt: (corrections.splitAt || []).filter((id) => ids.has(id)),
@@ -215,12 +230,9 @@ export function journeyReducer(state, action) {
       };
     }
     case "REMOVE_PHOTO": {
+      const removedPhoto = state.photos.find((p) => p.id === action.id) || null;
       const photos = state.photos.filter((p) => p.id !== action.id);
-      const stops = state.stops.map((s) => ({
-        ...s,
-        photoIds: (s.photoIds || []).filter((pid) => pid !== action.id),
-      }));
-      return { ...state, photos, ...cleanupAfterPhotoRemoval(state, photos, stops), updatedAt: new Date().toISOString() };
+      return { ...state, photos, ...cleanupAfterPhotoRemoval(state, photos, state.stops, removedPhoto), updatedAt: new Date().toISOString() };
     }
     case "REMOVE_ALL_PHOTOS": {
       // Manual stops stay, simply unlinked from the deleted photos.

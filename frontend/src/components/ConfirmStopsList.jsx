@@ -46,7 +46,10 @@ export default function ConfirmStopsList() {
               <PhotoPreview photo={photo} />
             </span>
             <div className="min-w-0 flex-1">
-              <div className="break-words text-sm font-medium text-vintago-ink" title={photo.fileName}>
+              <div className="break-words text-sm font-medium text-vintago-ink">
+                {photo.placeName || formatShortDate(photo.dateTaken, locale)}
+              </div>
+              <div className="truncate text-xs text-vintago-ink-soft" title={photo.fileName}>
                 {photo.fileName}
               </div>
               <div className="mt-0.5 text-xs text-vintago-ink-soft">

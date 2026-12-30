@@ -115,10 +115,21 @@ export function JourneyProvider({ children }) {
             : currentContext?.kind === "home"
               ? t("trips.home_photos")
               : null;
-        if (label) toast.info(t("context.changed_announce", label));
+        const storedPhotoIds = storedContext?.kind === "trip" ? storedContext.photoIds || [] : [];
+        const survivingIds = new Set([
+          ...aggregation.trips.flatMap((trip) => trip.photoIds || []),
+          ...(aggregation.inbox.photoIds || []),
+          ...(aggregation.home.photoIds || []),
+        ]);
+        const tripRemoved = storedContext?.kind === "trip" && storedPhotoIds.length > 0 &&
+          storedPhotoIds.every((id) => !survivingIds.has(id));
+        if (tripRemoved) {
+          const removed = t("context.trip_removed_announce", storedContext.title || "");
+          toast.info(label ? `${removed} ${t("context.changed_announce", label)}` : removed);
+        } else if (label) toast.info(t("context.changed_announce", label));
       }
     }
-  }, [state.hydrated, storedContext, currentContext, resolvedContext.changed, activeTrip, t]);
+  }, [state.hydrated, storedContext, currentContext, resolvedContext.changed, activeTrip, aggregation, t]);
 
   const clearAll = useCallback(() => {
     clearJourney(STORAGE_KEY);

@@ -4,6 +4,8 @@ import {
   mergePhoto,
   stopFromPhoto,
 } from "./journeyReducer";
+import { aggregateJourney } from "./aggregation";
+import { resolveCurrentContext, tripContext } from "./currentContext";
 
 const photo = (overrides = {}) => ({
   id: "p1",
@@ -55,6 +57,75 @@ test("deleting one photo unlinks it from stops without deleting them", () => {
   const next = journeyReducer(state, { type: "REMOVE_PHOTO", id: "p1" });
   expect(next.photos.map((p) => p.id)).toEqual(["p2"]);
   expect(next.stops[0].photoIds).toEqual(["p2"]);
+});
+
+test("deleting the only photo removes its trip, linked manual place and context", () => {
+  const stop = {
+    id: "s1", name: "Via del Corso", lat: 41.9009, lng: 12.4803,
+    photoIds: ["p1"], source: "manual", confirmed: true,
+  };
+  const independent = {
+    id: "s2", name: "Luogo salvato a mano", lat: 41.9, lng: 12.48,
+    photoIds: [], source: "manual", confirmed: true,
+  };
+  const state = {
+    ...initialJourneyState,
+    hydrated: true,
+    photos: [photo({ gps: null, status: "confirmed", linkedStopIds: ["s1"] })],
+    stops: [stop, independent],
+    titles: { p1: "Municipio Roma 1" },
+    currentContext: { kind: "trip", key: "trip:p1", photoIds: ["p1"] },
+    activeTripKey: "trip:p1",
+  };
+  const before = aggregateJourney(state);
+  expect(before.trips).toHaveLength(1);
+
+  const next = journeyReducer(state, { type: "REMOVE_PHOTO", id: "p1" });
+  expect(next.photos).toEqual([]);
+  // The place created for that photo goes with it; a place saved
+  // independently, with no photo ever linked, is not collateral damage.
+  expect(next.stops).toEqual([independent]);
+  expect(next.titles).toEqual({});
+
+  const after = aggregateJourney(next);
+  expect(after.trips).toEqual([]);
+  expect(resolveCurrentContext(tripContext(before.trips[0]), after))
+    .toMatchObject({ context: null, trip: null, changed: true, reason: "empty" });
+});
+
+test("deleting one of two photos keeps the shared manual place and trip", () => {
+  const stop = {
+    id: "s1", name: "Via del Corso", lat: 41.9009, lng: 12.4803,
+    photoIds: ["p1", "p2"], source: "manual", confirmed: true,
+  };
+  const state = {
+    ...initialJourneyState,
+    hydrated: true,
+    photos: [
+      photo({ gps: null, status: "confirmed", linkedStopIds: ["s1"] }),
+      photo({ id: "p2", gps: null, status: "confirmed", linkedStopIds: ["s1"] }),
+    ],
+    stops: [stop],
+  };
+  const next = journeyReducer(state, { type: "REMOVE_PHOTO", id: "p1" });
+  expect(next.stops).toEqual([{ ...stop, photoIds: ["p2"] }]);
+  expect(aggregateJourney(next).trips).toHaveLength(1);
+});
+
+test("hydrate removes a ghost manual place whose only photo is already gone", () => {
+  const next = journeyReducer(initialJourneyState, {
+    type: "HYDRATE",
+    payload: {
+      photos: [],
+      stops: [
+        { id: "ghost", name: "Via del Corso", lat: 41.9009, lng: 12.4803, photoIds: ["deleted"], source: "manual", confirmed: true },
+        { id: "independent", name: "Luogo salvato a mano", lat: 41.9, lng: 12.48, photoIds: [], source: "manual", confirmed: true },
+      ],
+      currentContext: { kind: "trip", key: "trip:deleted", photoIds: ["deleted"] },
+      activeTripKey: "trip:deleted",
+    },
+  });
+  expect(next.stops.map((stop) => stop.id)).toEqual(["independent"]);
 });
 
 test("re-import updates diagnosis/GPS and preserves stop links", () => {

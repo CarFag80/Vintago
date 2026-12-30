@@ -139,6 +139,7 @@ export function buildUploadSummary(results = [], beforeState = {}) {
   const withoutDate = uploadedPhotos.filter(
     (photo) => !photo.dateTaken || !photo.dayKey || photo.dayKey === "unknown"
   ).length;
+  const missingPlacePhotos = uploadedPhotos.filter((photo) => !hasPlace(photo));
   const primaryDestination = destinations[0] || null;
   const mapDestination = destinations.find((destination) => destination.mapTo) || null;
 
@@ -148,6 +149,8 @@ export function buildUploadSummary(results = [], beforeState = {}) {
     total: uploadedIds.length,
     withPlace,
     withoutPlace,
+    missingPlacePhotoIds: missingPlacePhotos.map((photo) => photo.id),
+    missingPlaceDate: missingPlacePhotos[0]?.dateTaken || null,
     withoutDate,
     isNewTrip: destinations.some((destination) => destination.isNewTrip),
     destinations,
@@ -172,6 +175,7 @@ export function summarizeUpload(photos = [], { existingCount = 0, updatedCount =
   const added = photos.length;
   const withPlace = photos.filter(hasPlace).length;
   const withoutPlace = added - withPlace;
+  const missingPlacePhotos = photos.filter((photo) => !hasPlace(photo));
   const withoutDate = photos.filter((p) => !p.dateTaken || !p.dayKey || p.dayKey === "unknown").length;
   const isNewTrip = existingCount === 0 && added > 0;
   const firstPhotoId = photos[0]?.id;
@@ -186,6 +190,8 @@ export function summarizeUpload(photos = [], { existingCount = 0, updatedCount =
     total: added,
     withPlace,
     withoutPlace,
+    missingPlacePhotoIds: missingPlacePhotos.map((photo) => photo.id),
+    missingPlaceDate: missingPlacePhotos[0]?.dateTaken || null,
     withoutDate,
     isNewTrip,
     destinations: [],

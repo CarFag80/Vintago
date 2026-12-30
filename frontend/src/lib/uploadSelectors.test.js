@@ -3,12 +3,15 @@ import path from "path";
 
 const read = (relative) => fs.readFileSync(path.join(process.cwd(), relative), "utf8");
 
-test("phone shows archive first and gallery second, outside other options", () => {
+test("phone shows Camera folder first when supported, outside other options", () => {
   const upload = read("src/components/UploadDropzone.jsx");
-  const archive = upload.indexOf('archiveLabel(primaryClass, "upload-button-archive")');
-  const gallery = upload.indexOf('galleryLabel(secondaryClass, "upload-button-gallery")');
-  expect(archive).toBeGreaterThan(-1);
-  expect(gallery).toBeGreaterThan(archive);
+  const directory = upload.indexOf('directoryLabel(primaryClass, "upload-button-directory")');
+  const archive = upload.indexOf('archiveLabel(secondaryClass, "upload-button-archive")');
+  expect(directory).toBeGreaterThan(-1);
+  expect(archive).toBeGreaterThan(directory);
+  expect(upload).toContain("window.showDirectoryPicker");
+  expect(upload).toContain("collectDirectoryPhotos");
+  expect(upload).toContain("savePhotoDirectoryHandle");
   expect(upload).not.toContain("gallery_option");
   expect(upload).not.toContain("upload.gallery_option_body");
 });
@@ -35,7 +38,8 @@ test("native labels use direct gallery and file selectors", () => {
   expect(upload).toContain("excludeAcceptAllOption: false");
   expect(upload).not.toContain("types:");
   expect(upload).toContain("originalsRef.current?.click()");
-  expect(upload).toContain("upload-received-diagnosis");
+  expect(upload).not.toContain("upload-received-diagnosis");
+  expect(upload).not.toContain("received_diagnosis");
   expect(upload.match(/multiple/g).length).toBeGreaterThanOrEqual(2);
   expect(upload).toContain("htmlFor={galleryId}");
   expect(upload).toContain('e.currentTarget.value = ""');
@@ -73,9 +77,12 @@ test("upload result does not present existing trip stops as a no-GPS photo place
   expect(upload).toContain("destination.withoutPlace === 0 && formatTripSubtitle(destination, t)");
   expect(upload).toContain('t("upload.done_next_missing_place", lastUpload.withoutPlace)');
   const translations = read("src/i18n/translations.js");
-  expect(translations).toContain("Questa foto non ha il GPS e il luogo non è ancora indicato.");
-  expect(translations).toContain("Prossimo passo: indica dove è stata scattata.");
-  expect(translations).toContain("This photo has no GPS and its place is not set yet.");
+  expect(translations).toContain("Android non ha passato a Vintago il luogo di questa foto.");
+  expect(translations).toContain("Indicalo una volta qui.");
+  expect(translations).toContain("Android did not pass this photo’s place to Vintago.");
+  expect(translations).toContain('indicate_place: "Indica il luogo"');
+  expect(upload).toContain('t("upload.indicate_place")');
+  expect(upload).toContain('t("upload.is_home", state.home.name)');
   expect(translations).not.toContain("Luogo trovato per ${found} foto");
   expect(translations).not.toContain("Place found for ${found}");
 });
@@ -96,8 +103,10 @@ test("android gps redaction guidance is honest, no zip fallback", () => {
   const upload = read("src/components/UploadDropzone.jsx");
   const translations = read("src/i18n/translations.js");
   expect(translations).toContain("DCIM › Camera");
-  expect(translations).toContain("Android può rimuovere il GPS");
-  expect(translations).toContain("Photo Picker redige i metadati di posizione");
+  expect(translations).toContain("Foto dalla cartella Camera");
+  expect(translations).toContain("Una volta sola: scegli DCIM › Camera");
+  expect(translations).not.toContain("Photo Picker");
+  expect(translations).not.toContain("File ricevuto da Vintago");
   expect(translations).not.toContain("ZIP");
   expect(upload).not.toContain("upload-button-zip");
   expect(translations).not.toContain("controlla anche che browser o app abbiano posizione esatta");

@@ -72,12 +72,13 @@ export const translations = {
       drop_title: "Add your photos",
       drop_body:
         "Vintago reads the date and place saved in your photos, right on your device. Your photos are not uploaded.",
-      choose: "Choose photos", choose_hint: "Choose the original photos so Vintago can read their date and place.", other_options: "Other options", archive: "Choose from files", archive_hint: "Recommended for GPS: originals from Files › Internal storage › DCIM › Camera",
+      choose: "Choose photos", choose_hint: "Choose the original photos so Vintago can read their date and place.", other_options: "Other options", archive: "Choose from files", archive_hint: "Pick original files from DCIM › Camera",
       originals: "Originals via Files app",
       gallery: "Choose from Gallery",
       gallery_warning: "Some pickers and apps provide reduced copies without a location; original files are safer.",
       originals_hint: "Best for keeping the place",
-      gallery_hint: "Quick, but Android may remove the GPS",
+      gallery_hint: "Quick, but the place may be missing",
+      directory: "Photos from Camera folder", directory_open: "Open Camera photos", directory_hint: "Once only: choose DCIM › Camera. Then pick photos here.", directory_open_hint: "Your Camera folder, newest first", directory_loading: "Opening folder…", directory_title: (name) => `Photos in ${name}`, directory_intro: "Tap the photos to add. Newest first.", directory_import: (n) => n === 1 ? "Add 1 photo" : `Add ${n} photos`, directory_empty: "No photos found in that folder. Choose DCIM › Camera.", directory_error: "That folder could not be opened. Try DCIM › Camera.", indicate_place: "Set the place", is_home: (name) => `It is at home · ${name}`,
       add_originals: "Add originals",
       toast_rejected_names: (names) => `Not supported: ${names}`,
       toast_updated: (n) => `${n} photo${n === 1 ? "" : "s"} updated.`,
@@ -99,15 +100,14 @@ export const translations = {
       done_all_places: (n) => `Vintago found the place for ${n} photo${n === 1 ? "" : "s"}.`,
       done_missing_place: (found, missing) => found === 0
         ? (missing === 1
-          ? "This photo has no GPS and its place is not set yet."
-          : "These photos have no GPS and their place is not set yet.")
+          ? "Android did not pass this photo’s place to Vintago."
+          : "Android did not pass these photos’ place to Vintago.")
         : `Place saved for ${found} photo${found === 1 ? "" : "s"}. ${missing} still need${missing === 1 ? "s" : ""} a place.`,
       done_missing_date: (n) => `${n} photo${n === 1 ? " has" : "s have"} no readable date.`,
-      received_diagnosis: (details) => `File received by Vintago: ${details}. Compare name and size with the DCIM original: if they differ, Android delivered a redacted copy.`,
       done_next: "Next step: check the photos, then see them on the map.",
       done_next_missing_place: (n) => n === 1
-        ? "Next step: say where it was taken. Vintago can then offer to apply the same place to nearby photos taken within 3 hours."
-        : "Next step: say where they were taken. Vintago can then offer to apply the same place to nearby photos taken within 3 hours.",
+        ? "Set it once here. Vintago can then offer it for nearby photos taken within 3 hours."
+        : "Set it once here. Vintago can then offer it for nearby photos taken within 3 hours.",
       next_view_trip: "See the trip",
       next_check_photos: "Check the photos",
       next_view_map: "See on the map",
@@ -234,11 +234,9 @@ export const translations = {
       empty_cta: "Upload photos",
     },
     permissions: {
-      note_short:
-        "If a photo has no location, try the original file instead of a copy received through an app or sharing service. On Android the photo picker removes GPS for privacy, and browser location/photo permissions do not guarantee unredacted originals: use Choose from files and pick the original in DCIM › Camera; if GPS is still missing, set the place manually once and apply it to nearby photos. You can always assign the place by name.",
-      note_detailed:
-        "Possible causes: the camera had location off, the file is an edited/shared copy, or the picker removed the location for privacy. Try the original file from its folder. On Android, the Photo Picker redacts location metadata by default and a web page cannot request the native media-location permission; precise-location and full photo access in Chrome do not change that. Choose the original through the generic file picker from DCIM › Camera, and if the copy still arrives without GPS, set the place manually once and apply it to nearby photos within 3 hours. On a computer no phone permission is involved: use the original file or assign the place by name.",
-      steps: "Best choice: the original file from its folder (on Android: Files › Internal storage › DCIM › Camera)",
+      note_short: "If the place is missing, set it once and Vintago can offer it for nearby photos.",
+      note_detailed: "Some phone pickers do not pass the photo place to web apps. The Camera folder is the best first try; if the place is still missing, set it once by name.",
+      steps: "On your phone, start with Photos from Camera folder and choose DCIM › Camera.",
     },
     diagnosis: {
       no_gps_title: "This copy of the photo has no location",
@@ -472,12 +470,13 @@ export const translations = {
       drop_title: "Aggiungi le tue foto",
       drop_body:
         "Vintago legge data e luogo salvati nelle foto, direttamente sul tuo dispositivo. Le foto non vengono caricate online.",
-      choose: "Scegli le foto", choose_hint: "Scegli le foto originali, così Vintago può leggere data e luogo.", other_options: "Altre opzioni", archive: "Scegli da archivio", archive_hint: "Consigliato per il GPS: originali da File › Archivio interno › DCIM › Camera",
+      choose: "Scegli le foto", choose_hint: "Scegli le foto originali, così Vintago può leggere data e luogo.", other_options: "Altre opzioni", archive: "Scegli da archivio", archive_hint: "Scegli i file originali in DCIM › Camera",
       originals: "Originali da File/Archivio",
       gallery: "Scegli da Galleria",
       gallery_warning: "Alcuni selettori e app forniscono copie ridotte senza posizione; i file originali sono più sicuri.",
       originals_hint: "Meglio per mantenere il luogo",
-      gallery_hint: "Rapida, ma Android può rimuovere il GPS",
+      gallery_hint: "Rapida, ma il luogo può mancare",
+      directory: "Foto dalla cartella Camera", directory_open: "Apri foto Camera", directory_hint: "Una volta sola: scegli DCIM › Camera. Poi tocchi le foto qui.", directory_open_hint: "La tua cartella Camera, più recenti prima", directory_loading: "Apro la cartella…", directory_title: (name) => `Foto in ${name}`, directory_intro: "Tocca le foto da aggiungere. Più recenti prima.", directory_import: (n) => n === 1 ? "Aggiungi 1 foto" : `Aggiungi ${n} foto`, directory_empty: "Nessuna foto in quella cartella. Scegli DCIM › Camera.", directory_error: "Non riesco ad aprire quella cartella. Prova DCIM › Camera.", indicate_place: "Indica il luogo", is_home: (name) => `È a casa · ${name}`,
       add_originals: "Aggiungi originali",
       toast_rejected_names: (names) => `Non supportati: ${names}`,
       toast_updated: (n) => `${n} foto aggiornat${n === 1 ? "a" : "e"}.`,
@@ -499,15 +498,14 @@ export const translations = {
       done_all_places: (n) => `Vintago ha trovato il luogo di ${n} foto.`,
       done_missing_place: (found, missing) => found === 0
         ? (missing === 1
-          ? "Questa foto non ha il GPS e il luogo non è ancora indicato."
-          : "Queste foto non hanno il GPS e il luogo non è ancora indicato.")
+          ? "Android non ha passato a Vintago il luogo di questa foto."
+          : "Android non ha passato a Vintago il luogo di queste foto.")
         : `Luogo salvato per ${found} foto. Per ${missing} manca ancora.`,
       done_missing_date: (n) => `${n} foto non ${n === 1 ? "ha" : "hanno"} una data leggibile.`,
-      received_diagnosis: (details) => `File ricevuto da Vintago: ${details}. Confronta nome e peso con l’originale in DCIM: se differiscono, Android ha consegnato una copia redatta.`,
       done_next: "Prossimo passo: controlla le foto, poi vedile sulla mappa.",
       done_next_missing_place: (n) => n === 1
-        ? "Prossimo passo: indica dove è stata scattata. Poi Vintago potrà proporti di applicare lo stesso luogo alle foto vicine entro 3 ore."
-        : "Prossimo passo: indica dove sono state scattate. Poi Vintago potrà proporti di applicare lo stesso luogo alle foto vicine entro 3 ore.",
+        ? "Indicalo una volta qui. Poi Vintago potrà proporlo per le foto vicine entro 3 ore."
+        : "Indicalo una volta qui. Poi Vintago potrà proporlo per le foto vicine entro 3 ore.",
       next_view_trip: "Vedi il viaggio",
       next_check_photos: "Controlla le foto",
       next_view_map: "Vedi sulla mappa",
@@ -634,11 +632,9 @@ export const translations = {
       empty_cta: "Carica foto",
     },
     permissions: {
-      note_short:
-        "Se una foto non ha la posizione, prova il file originale invece di una copia ricevuta tramite app o condivisione. Su Android il selettore foto rimuove il GPS per privacy e i permessi posizione/foto del browser non garantiscono originali non redatti: usa Scegli da archivio e prendi l’originale in DCIM › Camera; se il GPS manca ancora, indica il luogo a mano una volta e applicalo alle foto vicine. Puoi sempre assegnare il luogo per nome.",
-      note_detailed:
-        "Cause possibili: la fotocamera aveva la posizione disattivata, il file è una copia modificata/condivisa, oppure il selettore ha rimosso la posizione per privacy. Prova il file originale dalla sua cartella. Su Android il Photo Picker redige i metadati di posizione per impostazione predefinita e una pagina web non può chiedere il permesso nativo di posizione media; posizione esatta e accesso completo alle foto in Chrome non lo cambiano. Scegli l'originale col selettore file generico da DCIM › Camera e, se la copia arriva ancora senza GPS, indica il luogo a mano una volta e applicalo alle foto vicine entro 3 ore. Su computer non c'entra alcun permesso del telefono: usa il file originale oppure assegna il luogo per nome.",
-      steps: "Scelta migliore: il file originale dalla sua cartella (su Android: File/Archivio › Archivio interno › DCIM › Camera)",
+      note_short: "Se il luogo manca, indicalo una volta e Vintago potrà proporlo per le foto vicine.",
+      note_detailed: "Alcuni selettori del telefono non passano il luogo della foto alle web app. La cartella Camera è la prima prova migliore; se il luogo manca ancora, indicalo una volta per nome.",
+      steps: "Sul telefono parti da Foto dalla cartella Camera e scegli DCIM › Camera.",
     },
     diagnosis: {
       no_gps_title: "Questa copia della foto non contiene la posizione",

@@ -18,10 +18,14 @@ anteprime ridotte, metadati e viaggi, come nella web app.
 ## Permessi
 
 - Internet: mappe e ricerca luoghi.
-- Foto/immagini e posizione nelle foto: richiesti quando l'utente sceglie
-  foto, per leggere data, ora e GPS EXIF degli originali selezionati.
-- Posizione precisa/approssimativa: opzionale, richiesta solo se l'utente
-  usa la funzione per rilevare casa. Non è richiesta all'avvio.
+- Foto/immagini e posizione nelle foto (`ACCESS_MEDIA_LOCATION`): richiesti
+  in sequenza, con spiegazione in app, prima di aprire il selettore foto.
+  Servono a leggere data, ora e GPS EXIF degli originali selezionati.
+  Android può non mostrare un interruttore separato "posizione nelle foto"
+  nelle impostazioni: non è la posizione del dispositivo.
+- Posizione precisa/approssimativa del dispositivo: opzionale, richiesta con
+  spiegazione solo se l'utente usa "Usa la mia posizione attuale" per casa.
+  Non serve per importare foto e non è richiesta all'avvio.
 - Nessun permesso di scrittura, contatti, microfono, fotocamera o notifiche.
 
 Backup cloud e trasferimento dati dell'app sono disattivati per privacy.
@@ -77,3 +81,13 @@ Foto e metadati restano sul dispositivo. La rete è usata per tile cartografiche
 e servizi di ricerca/geocodifica luoghi; in quei casi possono essere inviate
 coordinate o testo cercato al servizio mappa, come già dichiarato nella web
 app. Vintago Android non include analytics, pubblicità o account.
+
+L'interfaccia Android applica gli insets di sistema (status bar, navigation
+bar e ritaglio schermo), così ora, icone e batteria restano nella barra di
+sistema senza sovrapporsi all'header Vintago anche con targetSdk 35
+edge-to-edge.
+
+La scelta Galleria usa il Photo Picker nativo Android (MediaStore su versioni
+precedenti), selezione multipla foto; la scelta archivio usa separatamente il
+selettore documenti File/Drive. Gli Uri MediaStore vengono aperti come
+originali non redatti quando il permesso posizione nelle foto è concesso.

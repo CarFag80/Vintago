@@ -2,6 +2,7 @@ package it.carfag80.vintago;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -21,11 +22,16 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.view.View;
+import android.view.WindowInsets;
+import android.widget.FrameLayout;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 public class MainActivity extends Activity {
     private static final int FILE_CHOOSER = 1001;
@@ -33,6 +39,9 @@ public class MainActivity extends Activity {
     private static final int LOCATION_PERMISSION = 1003;
     private WebView webView;
     private ValueCallback<Uri[]> fileCallback;
+    private Intent pendingFileIntent;
+    private boolean pendingGallery;
+    private boolean mediaLocationRetryAttempted;
     private String pendingGeolocationOrigin;
     private GeolocationPermissions.Callback pendingGeolocationCallback;
 
@@ -40,7 +49,38 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG);
         webView = new WebView(this);
-        setContentView(webView);
+        // Android 15/targetSdk 35 is edge-to-edge: without explicit insets
+        // the WebView draws under the status bar and the clock/battery
+        // overlap the Vintago header. Keep the system bars visible and pad
+        // the content by the real safe-area insets on every Android version.
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(0xFFB95C3E);
+        root.addView(webView, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
+        root.setOnApplyWindowInsetsListener((view, insets) -> {
+            int left;
+            int top;
+            int right;
+            int bottom;
+            if (Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets bars = insets.getInsets(
+                        WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                left = bars.left;
+                top = bars.top;
+                right = bars.right;
+                bottom = bars.bottom;
+            } else {
+                left = insets.getSystemWindowInsetLeft();
+                top = insets.getSystemWindowInsetTop();
+                right = insets.getSystemWindowInsetRight();
+                bottom = insets.getSystemWindowInsetBottom();
+            }
+            view.setPadding(left, top, right, bottom);
+            return insets;
+        });
+        setContentView(root);
+        root.requestApplyInsets();
         WebSettings s = webView.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -92,42 +132,157 @@ public class MainActivity extends Activity {
                 } else {
                     pendingGeolocationOrigin = origin;
                     pendingGeolocationCallback = callback;
-                    requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, LOCATION_PERMISSION);
+                    new AlertDialog.Builder(MainActivity.this)
+                            .setTitle("Posizione del dispositivo")
+                            .setMessage("Vintago chiede la posizione precisa del dispositivo solo per impostare casa dalla posizione attuale. Non serve per leggere il luogo gi\u00e0 contenuto nelle foto.")
+                            .setPositiveButton("Continua", (dialog, which) -> requestPermissions(
+                                    new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION},
+                                    LOCATION_PERMISSION))
+                            .setNegativeButton("Annulla", (dialog, which) -> {
+                                callback.invoke(origin, false, false);
+                                pendingGeolocationOrigin = null;
+                                pendingGeolocationCallback = null;
+                            })
+                            .setOnCancelListener(dialog -> {
+                                callback.invoke(origin, false, false);
+                                pendingGeolocationOrigin = null;
+                                pendingGeolocationCallback = null;
+                            })
+                            .show();
                 }
             }
             @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (fileCallback != null) fileCallback.onReceiveValue(null);
                 fileCallback = callback;
-                requestPhotoPermissions();
-                String[] accept = params.getAcceptTypes();
-                boolean gallery = false;
-                if (accept != null) for (String a : accept) if (a != null && a.contains("image")) gallery = true;
-                Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-                intent.addCategory(Intent.CATEGORY_OPENABLE);
-                intent.setType(gallery ? "image/*" : "*/*");
-                intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
-                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-                try {
-                    startActivityForResult(intent, FILE_CHOOSER);
-                    return true;
-                } catch (Exception e) {
-                    fileCallback = null;
-                    return false;
-                }
+                boolean gallery = PickerPolicy.isGallery(params.getAcceptTypes());
+                pendingGallery = gallery;
+                pendingFileIntent = gallery ? galleryIntent() : archiveIntent();
+                mediaLocationRetryAttempted = false;
+                // Sequential on purpose: the picker must not race the Android
+                // permission dialog. ACCESS_MEDIA_LOCATION has to be granted
+                // before originals are opened, otherwise Android may hand
+                // Vintago copies with GPS EXIF already redacted.
+                requestPhotoPermissionsThenOpenPicker();
+                return true;
             }
         });
         if (state == null) webView.loadUrl("https://vintago.local/");
         else webView.restoreState(state);
     }
 
-    private void requestPhotoPermissions() {
+    private Intent archiveIntent() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        return intent;
+    }
+
+    private Intent galleryIntent() {
+        Intent intent;
+        if (Build.VERSION.SDK_INT >= 33) {
+            // Native Android Photo Picker: photos only, multi-select. It is
+            // deliberately not ACTION_OPEN_DOCUMENT, which opens Files /
+            // Recent / Drive and made Gallery look like Archive.
+            intent = new Intent(MediaStore.ACTION_PICK_IMAGES);
+            intent.setType("image/*");
+            intent.putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, 100);
+        } else {
+            intent = new Intent(Intent.ACTION_PICK,
+                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
+            intent.setType("image/*");
+            intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        }
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        return intent;
+    }
+
+    private Intent galleryFallbackIntent() {
+        Intent intent = new Intent(Intent.ACTION_PICK,
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
+        intent.setType("image/*");
+        intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        return intent;
+    }
+
+    private String mediaPermission() {
+        return Build.VERSION.SDK_INT >= 33
+                ? Manifest.permission.READ_MEDIA_IMAGES
+                : Manifest.permission.READ_EXTERNAL_STORAGE;
+    }
+
+    private String mediaLocationPermission() {
+        return Build.VERSION.SDK_INT >= 29
+                ? Manifest.permission.ACCESS_MEDIA_LOCATION
+                : null;
+    }
+
+    private Set<String> grantedPermissions() {
+        Set<String> granted = new HashSet<>();
+        String[] known = {
+                Manifest.permission.READ_MEDIA_IMAGES,
+                Manifest.permission.READ_EXTERNAL_STORAGE,
+                Manifest.permission.ACCESS_MEDIA_LOCATION,
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+        };
+        for (String permission : known) {
+            if (checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED) {
+                granted.add(permission);
+            }
+        }
+        return granted;
+    }
+
+    private void requestPhotoPermissionsThenOpenPicker() {
         List<String> wanted = new ArrayList<>();
-        if (Build.VERSION.SDK_INT >= 33) wanted.add(Manifest.permission.READ_MEDIA_IMAGES);
-        else wanted.add(Manifest.permission.READ_EXTERNAL_STORAGE);
-        if (Build.VERSION.SDK_INT >= 29) wanted.add(Manifest.permission.ACCESS_MEDIA_LOCATION);
-                List<String> missing = new ArrayList<>();
-        for (String p : wanted) if (checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) missing.add(p);
-        if (!missing.isEmpty()) requestPermissions(missing.toArray(new String[0]), PERMISSIONS);
+        wanted.add(mediaPermission());
+        if (mediaLocationPermission() != null) wanted.add(mediaLocationPermission());
+        List<String> missing = PermissionPolicy.missing(wanted, grantedPermissions());
+        Log.i("VintagoPermissions", "photo=" + grantedPermissions().contains(mediaPermission())
+                + " mediaLocation=" + (mediaLocationPermission() == null
+                        || grantedPermissions().contains(mediaLocationPermission()))
+                + " deviceLocation=" + (grantedPermissions().contains(Manifest.permission.ACCESS_FINE_LOCATION)
+                        || grantedPermissions().contains(Manifest.permission.ACCESS_COARSE_LOCATION)));
+        if (missing.isEmpty()) {
+            openPendingFilePicker();
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Foto e luogo delle foto")
+                .setMessage("Per ricostruire il viaggio, Vintago chiede l'accesso alle foto e alla posizione contenuta nelle foto (GPS EXIF). La posizione del dispositivo non viene chiesta per importare le foto.")
+                .setPositiveButton("Continua", (dialog, which) ->
+                        requestPermissions(missing.toArray(new String[0]), PERMISSIONS))
+                .setNegativeButton("Annulla", (dialog, which) -> cancelPendingFilePicker())
+                .setOnCancelListener(dialog -> cancelPendingFilePicker())
+                .show();
+    }
+
+    private void openPendingFilePicker() {
+        if (pendingFileIntent == null || fileCallback == null) return;
+        Intent intent = pendingFileIntent;
+        pendingFileIntent = null;
+        try {
+            startActivityForResult(intent, FILE_CHOOSER);
+        } catch (Exception e) {
+            if (pendingGallery) {
+                try {
+                    startActivityForResult(galleryFallbackIntent(), FILE_CHOOSER);
+                    return;
+                } catch (Exception ignored) { }
+            }
+            Log.e("VintagoPermissions", "File picker unavailable", e);
+            cancelPendingFilePicker();
+        }
+    }
+
+    private void cancelPendingFilePicker() {
+        pendingFileIntent = null;
+        if (fileCallback != null) fileCallback.onReceiveValue(null);
+        fileCallback = null;
     }
 
     // No byte copy and no app cache: the WebView receives the original
@@ -167,6 +322,19 @@ public class MainActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == PERMISSIONS && pendingFileIntent != null) {
+            Set<String> granted = grantedPermissions();
+            if (PermissionPolicy.needsMediaLocationRetry(
+                    mediaPermission(), mediaLocationPermission(), granted, mediaLocationRetryAttempted)) {
+                mediaLocationRetryAttempted = true;
+                requestPermissions(new String[]{mediaLocationPermission()}, PERMISSIONS);
+            } else {
+                // Even if the user denied a permission, let them pick photos
+                // and indicate places manually instead of trapping the import.
+                openPendingFilePicker();
+            }
+            return;
+        }
         if (requestCode == LOCATION_PERMISSION && pendingGeolocationCallback != null) {
             boolean granted = false;
             for (int result : grantResults) if (result == PackageManager.PERMISSION_GRANTED) granted = true;

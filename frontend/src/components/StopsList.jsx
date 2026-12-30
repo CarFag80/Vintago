@@ -1,4 +1,4 @@
-import { MapPin, Pencil, Trash2, Camera } from "lucide-react";
+import { MapPin, Pencil, Camera } from "lucide-react";
 import { useJourney } from "@/context/JourneyContext";
 import { useI18n } from "@/i18n/I18nContext";
 import { formatShortDate } from "@/lib/format";
@@ -6,7 +6,7 @@ import PhotoPreview from "@/components/PhotoPreview";
 import { orderedNumberedStops, routePointsForContext, stopsForContext } from "@/lib/activeTripMap";
 
 export default function StopsList({ onEdit, onFocus, compact = false }) {
-  const { state, dispatch, aggregation, currentContext } = useJourney();
+  const { state, aggregation, currentContext } = useJourney();
   const { t, locale } = useI18n();
   const contextStops = stopsForContext(state.stops, state.photos, currentContext, aggregation);
   const stops = orderedNumberedStops(
@@ -72,14 +72,6 @@ export default function StopsList({ onEdit, onFocus, compact = false }) {
                     <Pencil size={14} />
                   </button>
                 )}
-                <button
-                  onClick={() => dispatch({ type: "DELETE_STOP", id: stop.id })}
-                  title={t("stops.delete")}
-                  data-testid={`stop-delete-${stop.id}`}
-                  className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-vintago-surface-container hover:bg-red-50 hover:text-red-600 flex items-center justify-center text-vintago-ink-soft transition-colors"
-                >
-                  <Trash2 size={14} />
-                </button>
               </div>
             </div>
             {!compact && stop.photoIds && stop.photoIds.length > 0 && (

@@ -169,3 +169,12 @@ test("sanitizing a stored proposal removes placeholders and promotes a real cand
   expect(cleaned.candidates.map((c) => c.name)).toEqual(["Basilica di San Pietro"]);
   expect(cleaned.areaName).toBeNull();
 });
+
+test("weak specific place does not become primary over street fallback",()=>{
+ const proposal=buildPlaceProposal([
+  {id:"spagna",name:"Piazza di Spagna",lat:41.9057,lng:12.4823,score:0.42,confidence:"uncertain",matchBasis:"visual"},
+  {id:"corso",name:"Via del Corso",lat:41.902,lng:12.481,kind:"street",matchBasis:"nearby_only",confidence:"unscored"},
+ ],{});
+ expect(proposal.primaryId).toBe("corso");
+ expect(proposal.recognitionUncertain).toBe(true);
+});

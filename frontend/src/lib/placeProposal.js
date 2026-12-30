@@ -91,6 +91,8 @@ function serializeCandidate(candidate, context) {
     confidence: candidate.confidence || (Number.isFinite(candidate.score) ? "possible" : "unscored"),
     reasonCode: candidate.reasonCode || proposalReasonCode(candidate, context),
     distanceKm: Number.isFinite(candidate.distanceKm) ? candidate.distanceKm : null,
+    score: Number.isFinite(candidate.score) ? candidate.score : null,
+    margin: Number.isFinite(candidate.margin) ? candidate.margin : null,
     referenceCount: Number.isFinite(candidate.referenceCount)
       ? candidate.referenceCount
       : candidate.references?.length || 0,
@@ -122,10 +124,15 @@ export function buildPlaceProposal(candidates = [], context = {}) {
     if (serialized.length >= 10) break;
   }
   if (!serialized.length) return null;
+  const confident = (c) => ["very_similar", "possible"].includes(c.confidence);
+  const fallback = serialized.find((c) => c.matchBasis === "generic_fallback" || ["street", "square", "locality"].includes(c.kind));
+  const primary = confident(serialized[0]) ? serialized[0] : fallback || serialized[0];
+  const ordered = [primary, ...serialized.filter((c) => c.id !== primary.id)];
   return {
     status: "needs_confirmation",
-    primaryId: serialized[0].id,
-    candidates: serialized,
+    primaryId: primary.id,
+    recognitionUncertain: !confident(serialized[0]),
+    candidates: ordered,
     areaName: isRealPlaceName(context.areaName) ? context.areaName.trim() : null,
     photoHasGps: Boolean(context.photoHasGps),
     createdAt: context.createdAt || new Date().toISOString(),

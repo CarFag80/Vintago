@@ -263,3 +263,15 @@ test("unnamed trip-context area stays unnamed but can gate radius and recognitio
   expect(isRecognitionReady(proposal, 5)).toBe(true);
   expect(recognitionAreaProposal({ ...photo, placeName: "il luogo della foto" }, [photo, nearby], []).name).toBeNull();
 });
+
+test("GPS distance prior: Piazza Colonna beats farther Piazza di Spagna",()=>{
+ const ranked=rankCandidates([
+  {name:"Piazza di Spagna",score:0.48,lat:41.9057,lng:12.4823,referenceCount:3},
+  {name:"Piazza Colonna",score:0.44,lat:41.9009,lng:12.4803,referenceCount:3},
+ ],{photoGps:{lat:41.9009,lng:12.4803}});
+ expect(ranked[0].name).toBe("Piazza Colonna");
+});
+test("low ambiguous visual score is uncertain",()=>{
+ const ranked=rankCandidates([{name:"Piazza di Spagna",score:0.42,referenceCount:3},{name:"Piazza Colonna",score:0.40,referenceCount:3}]);
+ expect(ranked[0].confidence).toBe("uncertain");
+});

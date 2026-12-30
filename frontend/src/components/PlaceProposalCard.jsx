@@ -10,6 +10,7 @@ import {
   primaryProposalCandidate,
 } from "@/lib/placeProposal";
 import PlaceAssigner from "@/components/PlaceAssigner";
+import PlacePropagationOffer from "@/components/PlacePropagationOffer";
 
 // The trust moment for a recognition hypothesis: one proposed place,
 // one plain-language reason, and correction in one or two taps. The
@@ -30,6 +31,7 @@ export default function PlaceProposalCard({
   const [showAlternatives, setShowAlternatives] = useState(false);
   const [showAllAlternatives, setShowAllAlternatives] = useState(false);
   const [manualOpen, setManualOpen] = useState(false);
+  const [savedStop, setSavedStop] = useState(null);
 
   const primary = useMemo(() => primaryProposalCandidate(proposal), [proposal]);
   const alternatives = useMemo(
@@ -63,6 +65,7 @@ export default function PlaceProposalCard({
       };
     dispatch({ type: "ASSOCIATE_STOP", photoIds: targetPhotoIds, stop });
     toast.success(t("proposal.saved", candidate.name));
+    setSavedStop(stop);
     onSaved?.(stop);
   };
 
@@ -71,6 +74,13 @@ export default function PlaceProposalCard({
     toast.success(t("proposal.without_place"));
     onDeferred?.();
   };
+
+  if (savedStop) return (
+    <section className="mt-3 rounded-2xl border border-vintago-moss/30 bg-vintago-moss/10 p-4" role="status">
+      <p className="font-semibold text-vintago-ink">{t("proposal.saved", savedStop.name)}</p>
+      <PlacePropagationOffer photo={photo} stop={savedStop} excludeIds={targetPhotoIds} />
+    </section>
+  );
 
   return (
     <section

@@ -32,6 +32,7 @@ export const DINO_PLACE_TYPES = [
   "nature",
   "beach_nature",
   "locality",
+  "street",
 ];
 
 const PLACE_TYPE_ALIASES = {
@@ -91,6 +92,12 @@ const PLACE_TYPE_ALIASES = {
   localita: "locality",
   locality: "locality",
   comune: "locality",
+  via: "street",
+  strada: "street",
+  corso: "street",
+  street: "street",
+  scalinata: "historic",
+  steps: "historic",
 };
 
 // Which concrete kinds belong to each broader family hint. A specific
@@ -99,8 +106,8 @@ const PLACE_TYPE_ALIASES = {
 export const DINO_PLACE_TYPE_FAMILIES = {
   nature: ["beach", "bay", "lake", "mountain", "park", "viewpoint", "nature"],
   beach_nature: ["beach", "bay", "lake", "mountain", "park", "viewpoint", "nature"],
-  historic: ["historic", "church", "village", "square", "theatre"],
-  cultural: ["cultural", "museum", "theatre", "church", "square", "historic"],
+  historic: ["historic", "church", "village", "square", "theatre", "street"],
+  cultural: ["cultural", "museum", "theatre", "church", "square", "historic", "street"],
 };
 
 export function normalizePlaceTypeHint(value) {
@@ -139,6 +146,12 @@ export const DINO_NO_REFERENCE_KINDS = [
   "square",
   "nature",
   "locality",
+  "street",
+  "historic",
+  "cultural",
+  "church",
+  "museum",
+  "theatre",
 ];
 
 export function isSelectableWithoutReferences(candidate) {
@@ -296,10 +309,13 @@ export function scoreCandidate(photoEmbeddings, referenceEmbeddings) {
   return bestPerPhoto.reduce((sum, score) => sum + score, 0) / bestPerPhoto.length;
 }
 
-export function confidenceLabel(score, margin) {
-  if (score >= 0.55 && margin >= 0.12) return "very_similar";
-  if (score >= 0.38 && margin >= 0.06) return "possible";
+export function confidenceLabel(score, margin, referenceCount = 99) {
+  if (score >= 0.58 && margin >= 0.12 && referenceCount >= 2) return "very_similar";
+  if (score >= 0.45 && margin >= 0.08) return "possible";
   return "uncertain";
+}
+export function isConfidentVisualCandidate(candidate) {
+  return ["very_similar", "possible"].includes(candidate?.confidence);
 }
 
 function hasVisualScore(candidate) {
@@ -310,11 +326,16 @@ function hasVisualScore(candidate) {
 // reference photos, or the generic locality fallback) follow, ordered by
 // distance, with confidence "unscored" so the UI cannot mistake them for
 // a visual match. Everything stays a proposal to confirm manually.
-export function rankCandidates(candidates) {
+export function rankCandidates(candidates, options = {}) {
   const list = [...(candidates || [])];
   const scored = list
     .filter(hasVisualScore)
-    .sort((a, b) => b.score - a.score);
+    .map((candidate) => {
+      const gpsDistanceKm = options.photoGps ? haversineKm(options.photoGps, candidate) : null;
+      const distancePenalty = gpsDistanceKm == null ? 0 : Math.min(0.18, gpsDistanceKm * 0.12);
+      return { ...candidate, gpsDistanceKm, adjustedScore: candidate.score - distancePenalty };
+    })
+    .sort((a, b) => b.adjustedScore - a.adjustedScore);
   const unscored = list
     .filter((candidate) => !hasVisualScore(candidate))
     .sort((a, b) => {
@@ -329,13 +350,13 @@ export function rankCandidates(candidates) {
   return [...scored, ...unscored].map((candidate, index) => {
     const visual = hasVisualScore(candidate);
     const margin =
-      visual && index === 0 && scored[1] ? candidate.score - scored[1].score : null;
+      visual && index === 0 && scored[1] ? candidate.adjustedScore - scored[1].adjustedScore : null;
     return {
       ...candidate,
       score: visual ? candidate.score : null,
       rank: index + 1,
       margin,
-      confidence: visual ? confidenceLabel(candidate.score, margin ?? 0) : "unscored",
+      confidence: visual ? confidenceLabel(candidate.score, margin ?? 0, candidate.referenceCount ?? candidate.references?.length ?? 99) : "unscored",
       matchBasis:
         candidate.matchBasis ||
         (visual ? "visual" : "nearby_only"),

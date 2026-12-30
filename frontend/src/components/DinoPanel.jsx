@@ -254,7 +254,7 @@ export default function DinoPanel({ photo, allPhotos = [], buttonLabel = null, s
         setProgress({phase:"done"});
         return;
       }
-      const ranked = rankCandidates(scored);
+      const ranked = rankCandidates(scored, { photoGps: photo.gps || null });
       setComparedCount(scored.length);
       setResults(ranked);
       setNearbyProposals(pendingNearby);

@@ -380,6 +380,31 @@ test("locality examples: Farfa, Fara in Sabina, Montepaone, Vatican, Dubai", () 
   expect(farfaPasso.title).toBe("Fara in Sabina");
 });
 
+test("several precise stops in one city title trip with city, existing Colonna data migrates", () => {
+  const photos = [
+    placePhoto("presepio", 0, "presepio"),
+    placePhoto("trinita", 1, "trinita"),
+    placePhoto("colonna", 2, "colonna"),
+    placePhoto("colonna2", 3, "colonna"),
+    placePhoto("spagna", 4, "spagna"),
+  ];
+  const stops = [
+    placeStop("presepio", "Presepio monumentale napoletano del'700", ["presepio"], "Piazza di Spagna", "Roma"),
+    placeStop("trinita", "Chiesa della Trinità dei Monti", ["trinita"], "Roma", "Roma"),
+    placeStop("colonna", "Piazza Colonna", ["colonna", "colonna2"], "Colonna", "Roma", { source: "manual" }),
+    placeStop("spagna", "Piazza di Spagna", ["spagna"], "Roma", "Roma"),
+  ];
+  const trip = aggregateJourney({ photos, stops }).trips[0];
+  expect(trip.title).toBe("Roma");
+  expect(trip.subtitle).toContain("Presepio monumentale napoletano del'700");
+  expect(trip.subtitle).toContain("Chiesa della Trinità dei Monti");
+  expect(trip.subtitle).toContain("Piazza Colonna");
+  expect(trip.visits.map((visit) => visit.name)).toContain("Piazza Colonna");
+
+  const manual = aggregateJourney({ photos, stops, titles: { presepio: "Natale a Roma" } }).trips[0];
+  expect(manual).toMatchObject({ title: "Natale a Roma", titleSource: "manual", automaticTitle: "Roma" });
+});
+
 test("unconfirmed proposals never title; manual title is absolute", () => {
   const photos = [photo("a", 0, null, {
     status: "unknown_location",

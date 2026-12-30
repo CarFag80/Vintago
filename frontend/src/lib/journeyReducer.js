@@ -45,6 +45,10 @@ export function mergePhoto(existing, incoming) {
     placeName: incoming.gps && incoming.placeName ? incoming.placeName : existing.placeName || incoming.placeName,
     placeLocality: incoming.gps && incoming.placeLocality ? incoming.placeLocality : existing.placeLocality || incoming.placeLocality,
     placeMunicipality: incoming.gps && incoming.placeMunicipality ? incoming.placeMunicipality : existing.placeMunicipality || incoming.placeMunicipality,
+    placePreciseName: incoming.gps && incoming.placePreciseName ? incoming.placePreciseName : existing.placePreciseName || incoming.placePreciseName || null,
+    placeKind: incoming.gps && incoming.placeKind ? incoming.placeKind : existing.placeKind || incoming.placeKind || null,
+    placeConfidence: incoming.gps && incoming.placeConfidence ? incoming.placeConfidence : existing.placeConfidence || incoming.placeConfidence || null,
+    placeDistanceMeters: incoming.gps && incoming.placeDistanceMeters != null ? incoming.placeDistanceMeters : existing.placeDistanceMeters ?? incoming.placeDistanceMeters ?? null,
     placeNameVersion: existing.placeNameVersion || incoming.placeNameVersion,
     previewUrl: keepPreview ? existing.previewUrl : incoming.previewUrl,
     previewStatus: keepPreview ? existing.previewStatus : incoming.previewStatus,
@@ -167,6 +171,19 @@ export function dedupeStops(photos = [], stops = []) {
 function withDedupedStops(state, photos, stops) {
   const deduped = dedupeStops(photos, stops);
   return { ...state, photos: deduped.photos, stops: deduped.stops, updatedAt: new Date().toISOString() };
+}
+
+
+// Automatic EXIF stops that still carry only a placeholder or the
+// municipality/city are generic and may be reprocessed with the
+// precise-place rule. Manual stops and named specific EXIF stops are
+// user-confirmed data and are never renamed by migration.
+export function isGenericExifStop(stop, photo = null) {
+  if (!stop || stop.source !== "exif") return false;
+  const name = String(stop.name || "").trim().toLowerCase();
+  if (!name || /^(tappa|stop|luogo|place)\b/.test(name)) return true;
+  const municipality = String(stop.municipality || photo?.placeMunicipality || "").trim().toLowerCase();
+  return Boolean(municipality && name === municipality);
 }
 
 function cleanupAfterPhotoRemoval(state, photos, stops, removedPhoto) {
@@ -420,12 +437,38 @@ export function journeyReducer(state, action) {
       return { ...state, photos, corrections, updatedAt: new Date().toISOString() };
     }
     case "UPDATE_PHOTO_PLACE": {
-      // Reverse geocoding is only a label for an unconfirmed GPS photo.
-      // Once a place is confirmed/linked, a late automatic result must
-      // not overwrite the user's choice or its locality/municipality.
+      // Reverse geocoding labels an unconfirmed GPS photo and repairs
+      // an old generic EXIF stop ("Tappa del..."). It never overwrites
+      // a manual place or a confirmed named stop.
       const target = state.photos.find((p) => p.id === action.id);
-      if (!target || (target.linkedStopIds || []).length > 0) return state;
-      return { ...state, photos: state.photos.map((p) => p.id === action.id ? { ...p, ...action.place } : p), updatedAt: new Date().toISOString() };
+      if (!target) return state;
+      const linkedStops = state.stops.filter((stop) =>
+        (target.linkedStopIds || []).includes(stop.id) ||
+        (stop.photoIds || []).includes(target.id)
+      );
+      const genericExifStops = linkedStops.filter((stop) => isGenericExifStop(stop, target));
+      if (linkedStops.length > 0 && genericExifStops.length !== linkedStops.length) {
+        return state;
+      }
+      const preciseName = action.place?.placePreciseName ||
+        String(action.place?.placeName || "").split(",")[0]?.trim() || null;
+      const stops = state.stops.map((stop) => {
+        if (!genericExifStops.some((item) => item.id === stop.id) || !preciseName) return stop;
+        return {
+          ...stop,
+          name: preciseName,
+          locality: action.place.placeLocality || stop.locality || null,
+          municipality: action.place.placeMunicipality || stop.municipality || null,
+          kind: action.place.placeKind || stop.kind || null,
+          placeScope: action.place.placeKind === "quarter" || action.place.placeKind === "locality" ? "area" : "specific",
+        };
+      });
+      return {
+        ...state,
+        stops,
+        photos: state.photos.map((p) => p.id === action.id ? { ...p, ...action.place } : p),
+        updatedAt: new Date().toISOString(),
+      };
     }
     case "SET_ERROR":
       return { ...state, error: action.error };
@@ -434,11 +477,15 @@ export function journeyReducer(state, action) {
   }
 }
 
-// Build the stop created when a GPS photo pin is confirmed.
-export function stopFromPhoto(photo, name, uid) {
+// Build the stop created when a GPS photo pin is confirmed. The stop
+// title is the precise place (POI/monument/road/quarter/locality),
+// with the city only as fallback; the dated placeholder is last resort.
+export function stopFromPhoto(photo, fallbackName, uid) {
+  const labelHead = String(photo.placeName || "").split(",")[0]?.trim();
+  const preciseName = photo.placePreciseName || labelHead || photo.placeLocality || photo.placeMunicipality || null;
   return {
     id: uid("stop"),
-    name,
+    name: preciseName || fallbackName,
     date: photo.dateTaken || null,
     lat: photo.gps.lat,
     lng: photo.gps.lng,
@@ -446,7 +493,7 @@ export function stopFromPhoto(photo, name, uid) {
     locality: photo.placeLocality || null,
     municipality: photo.placeMunicipality || null,
     kind: photo.placeKind || null,
-    placeScope: "specific",
+    placeScope: photo.placeKind === "quarter" || photo.placeKind === "locality" ? "area" : "specific",
     source: "exif",
     confirmed: true,
     createdAt: new Date().toISOString(),

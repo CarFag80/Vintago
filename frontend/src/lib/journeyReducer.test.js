@@ -33,6 +33,92 @@ test("confirming a GPS photo creates a stop and marks it confirmed", () => {
   expect(reloaded.stops[0].photoIds).toEqual(["p1"]);
 });
 
+
+test("confirming a GPS photo titles the stop with the precise place, not the date or city", () => {
+  const precise = photo({
+    placeName: "Chiesa della Trinità dei Monti, Roma",
+    placePreciseName: "Chiesa della Trinità dei Monti",
+    placeLocality: null,
+    placeMunicipality: "Roma",
+    placeKind: "amenity",
+  });
+  const stop = stopFromPhoto(precise, "Tappa del 27 dic 2026", (p) => `${p}_precise`);
+  expect(stop).toMatchObject({
+    name: "Chiesa della Trinità dei Monti",
+    municipality: "Roma",
+    kind: "amenity",
+    placeScope: "specific",
+  });
+});
+
+test("precise re-naming repairs an old generic EXIF stop but not a manual place", () => {
+  const generic = {
+    id: "s_generic", name: "Tappa del 27 dic 2026", lat: 41.9065, lng: 12.4833,
+    photoIds: ["p1"], source: "exif", confirmed: true,
+  };
+  const state = {
+    ...initialJourneyState, hydrated: true,
+    photos: [photo({ gps: { lat: 41.9065, lng: 12.4833 }, status: "confirmed", linkedStopIds: ["s_generic"], placeName: "Roma", placeNameVersion: 6 })],
+    stops: [generic],
+  };
+  const next = journeyReducer(state, {
+    type: "UPDATE_PHOTO_PLACE", id: "p1",
+    place: {
+      placeName: "Chiesa della Trinità dei Monti, Roma",
+      placePreciseName: "Chiesa della Trinità dei Monti",
+      placeLocality: null, placeMunicipality: "Roma",
+      placeKind: "amenity", placeNameVersion: 7,
+    },
+  });
+  expect(next.stops[0]).toMatchObject({
+    name: "Chiesa della Trinità dei Monti", municipality: "Roma", kind: "amenity",
+  });
+  expect(next.photos[0].placeNameVersion).toBe(7);
+});
+
+
+test("precise reprocessing also repairs a city-only automatic EXIF stop", () => {
+  const state = {
+    ...initialJourneyState, hydrated: true,
+    photos: [photo({
+      gps: { lat: 41.9065, lng: 12.4833 }, status: "confirmed",
+      linkedStopIds: ["s_city"], placeName: "Roma",
+      placeMunicipality: "Roma", placeNameVersion: 6,
+    })],
+    stops: [{
+      id: "s_city", name: "Roma", municipality: "Roma",
+      lat: 41.9065, lng: 12.4833, photoIds: ["p1"],
+      source: "exif", confirmed: true,
+    }],
+  };
+  const next = journeyReducer(state, {
+    type: "UPDATE_PHOTO_PLACE", id: "p1",
+    place: {
+      placeName: "Chiesa della Trinità dei Monti, Roma",
+      placePreciseName: "Chiesa della Trinità dei Monti",
+      placeMunicipality: "Roma", placeKind: "amenity", placeNameVersion: 7,
+    },
+  });
+  expect(next.stops[0].name).toBe("Chiesa della Trinità dei Monti");
+});
+
+test("precise reprocessing does not rename a named specific EXIF stop", () => {
+  const state = {
+    ...initialJourneyState, hydrated: true,
+    photos: [photo({ status: "confirmed", linkedStopIds: ["s_named"], placeNameVersion: 6 })],
+    stops: [{
+      id: "s_named", name: "Piazza di Spagna", municipality: "Roma",
+      lat: 41.9057, lng: 12.4823, photoIds: ["p1"],
+      source: "exif", confirmed: true,
+    }],
+  };
+  const next = journeyReducer(state, {
+    type: "UPDATE_PHOTO_PLACE", id: "p1",
+    place: { placeName: "Altro luogo, Roma", placePreciseName: "Altro luogo", placeNameVersion: 7 },
+  });
+  expect(next).toBe(state);
+});
+
 test("deleting all photos keeps manual stops, unlinked", () => {
   const stop = { id: "s1", name: "Coltodino", photoIds: ["p1"], source: "manual" };
   const state = {

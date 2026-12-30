@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useReducer, useMemo, useCallback,
 import { toast } from "sonner";
 import { loadJourney, saveJourney, clearJourney } from "@/lib/storage";
 import { useI18n } from "@/i18n/I18nContext";
-import { initialJourneyState as initialState, journeyReducer as reducer } from "@/lib/journeyReducer";
+import { initialJourneyState as initialState, isGenericExifStop, journeyReducer as reducer } from "@/lib/journeyReducer";
 import { aggregateJourney } from "@/lib/aggregation";
 import { contextPhotos, normalizeStoredContext, resolveCurrentContext, sameContext } from "@/lib/currentContext";
 import { formatTripTitle } from "@/lib/tripPresentation";
@@ -40,7 +40,23 @@ export function JourneyProvider({ children }) {
   // Photos themselves never leave the browser.
   useEffect(() => {
     if (!state.hydrated) return;
-    const pending = state.photos.filter((p) => p.gps && !(p.linkedStopIds || []).length && p.placeNameVersion !== 6 && !namingRef.current.has(p.id));
+    const genericExifStopIds = new Set(state.stops
+      .filter((stop) => {
+        const linkedPhoto = state.photos.find((photo) =>
+          (photo.linkedStopIds || []).includes(stop.id) || (stop.photoIds || []).includes(photo.id)
+        );
+        return isGenericExifStop(stop, linkedPhoto);
+      })
+      .map((stop) => stop.id));
+    const pending = state.photos.filter((p) => {
+      if (!p.gps || p.placeNameVersion === 7 || namingRef.current.has(p.id)) return false;
+      const linked = p.linkedStopIds || [];
+      // Reprocess photos already present: unconfirmed GPS photos and
+      // generic automatic EXIF stops (placeholder or city-only) get
+      // the precise-place rule. Manual and named specific confirmed
+      // places are never renamed by reverse geocoding.
+      return linked.length === 0 || linked.every((id) => genericExifStopIds.has(id));
+    });
     if (!pending.length) return;
     let cancelled = false;
     (async () => {
@@ -50,18 +66,29 @@ export function JourneyProvider({ children }) {
           const fetchLabel = async (zoom) => {
             const response = await fetch(buildReverseGeocodeUrl(photo.gps, { language: locale, zoom }));
             if (!response.ok) throw new Error(String(response.status));
-            return placeLabelFromNominatim(await response.json());
+            return placeLabelFromNominatim(await response.json(), { coordinates: photo.gps });
           };
-          let result = await fetchLabel(16);
+          // Zoom 18 + POI layer: building/POI detail, not just major
+          // streets/city. Distance to the returned object is checked
+          // in placeNaming before a precise name can win.
+          let result = await fetchLabel(18);
           if (!result.municipality) {
             const wider = await fetchLabel(10);
             result = { ...result, municipality: wider.municipality || wider.label || null,
-              label: result.locality && wider.municipality ? `${result.locality}, ${wider.municipality}` : result.label || wider.label };
+              label: result.preciseName && wider.municipality && result.preciseKind !== "municipality"
+                ? `${result.preciseName}, ${result.locality || wider.municipality}`
+                : result.label || wider.label };
           }
           if (!cancelled && result.label) {
             dispatch({ type: "UPDATE_PHOTO_PLACE", id: photo.id, place: {
-              placeName: result.label, placeLocality: result.locality || null,
-              placeMunicipality: result.municipality || null, placeNameVersion: 6,
+              placeName: result.label,
+              placePreciseName: result.preciseName || null,
+              placeLocality: result.locality || null,
+              placeMunicipality: result.municipality || null,
+              placeKind: result.preciseKind || result.kind || null,
+              placeConfidence: result.confidence || null,
+              placeDistanceMeters: result.distanceMeters ?? null,
+              placeNameVersion: 7,
             }});
           }
         } catch {
@@ -70,7 +97,7 @@ export function JourneyProvider({ children }) {
       }
     })();
     return () => { cancelled = true; };
-  }, [state.hydrated, state.photos, locale]);
+  }, [state.hydrated, state.photos, state.stops, locale]);
 
   const aggregation = useMemo(() => aggregateJourney({
     photos: state.photos, stops: state.stops, home: state.home,

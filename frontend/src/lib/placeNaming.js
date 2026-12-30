@@ -175,6 +175,8 @@ export function buildReverseGeocodeUrl(coords, options = {}) {
     addressdetails: "1",
     namedetails: "1",
     zoom: String(options.zoom ?? 18),
+    layer: options.layer || "address,poi,natural,manmade",
+    extratags: "1",
     "accept-language": options.language || "it",
   });
   return `${endpoint}?${params.toString()}`;
@@ -194,48 +196,49 @@ const DISPLAY_TAIL = new Set([
 
 const SPECIFIC_ADDRESS_FIELDS = [
   "square", "historic", "tourism", "amenity", "leisure", "natural",
-  "building", "pedestrian",
+  "building", "man_made", "railway", "pedestrian",
 ];
 const SPECIFIC_CLASSES = new Set([
   "tourism", "historic", "leisure", "natural", "amenity", "building",
+  "man_made", "railway", "aeroway", "waterway",
 ]);
+const MEANINGFUL_AMENITY_TYPES = new Set([
+  "theatre", "place_of_worship", "library", "townhall", "courthouse",
+  "marketplace", "arts_centre", "concert_hall", "planetarium",
+]);
+const MEANINGFUL_BUILDING_TYPES = new Set([
+  "church", "cathedral", "chapel", "abbey", "monastery", "basilica",
+  "mosque", "synagogue", "temple", "theatre", "museum", "castle",
+  "train_station", "stadium", "university", "public", "civic",
+]);
+const MEANINGFUL_LEISURE_TYPES = new Set([
+  "park", "garden", "nature_reserve", "common", "stadium", "marina",
+  "beach_resort", "water_park", "zoo",
+]);
+const MEANINGFUL_TOURISM_TYPES = new Set([
+  "attraction", "museum", "gallery", "viewpoint", "artwork", "theme_park",
+  "zoo", "aquarium", "castle", "ruins", "monument", "memorial",
+]);
+
 const NATURE_TYPES = new Set([
   "beach", "wood", "forest", "water", "lake", "peak", "cliff", "cave_entrance",
   "waterfall", "spring", "bay", "cape", "island", "nature_reserve", "park",
   "garden", "common", "heath", "scrub", "wetland", "glacier", "volcano",
 ]);
-
 const GENERIC_NATURE_LABELS = {
-  beach: "Spiaggia",
-  wood: "Bosco",
-  forest: "Bosco",
-  park: "Parco",
-  garden: "Giardino",
-  nature_reserve: "Area naturale",
-  lake: "Lago",
-  water: "Lago",
-  peak: "Monte",
-  waterfall: "Cascata",
-  cave_entrance: "Grotta",
-  bay: "Baia",
-  island: "Isola",
+  beach: "Spiaggia", wood: "Bosco", forest: "Bosco", park: "Parco",
+  garden: "Giardino", nature_reserve: "Area naturale", lake: "Lago",
+  water: "Lago", peak: "Monte", waterfall: "Cascata", cave_entrance: "Grotta",
+  bay: "Baia", island: "Isola",
 };
-
-/**
- * Fallback label for an unnamed/generic natural place: anchor it to the
- * comune, never to a small locality that may just be the nearest hamlet.
- * genericNatureLabel("beach", "Montepaone") -> "Spiaggia di Montepaone"
- */
 export function genericNatureLabel(typeOrName, municipality) {
   const comune = normalizePlaceName(municipality);
   if (!comune) return null;
   const key = fold(typeOrName).replace(/\s+/g, "_");
-  const noun =
-    GENERIC_NATURE_LABELS[key] ||
+  const noun = GENERIC_NATURE_LABELS[key] ||
     (isGenericPlaceName(typeOrName)
       ? normalizePlaceName(typeOrName).replace(/^\w/, (c) => c.toUpperCase())
-      : null) ||
-    "Area naturale";
+      : null) || "Area naturale";
   return `${noun} di ${comune}`;
 }
 
@@ -245,10 +248,46 @@ function municipalityOf(address) {
   );
 }
 
-function specificPlaceOf(payload, address) {
+function payloadDistanceMeters(payload, options = {}) {
+  if (Number.isFinite(Number(options.distanceMeters))) {
+    return Math.max(0, Number(options.distanceMeters));
+  }
+  const origin = readCoordinates(options.coordinates || options.center);
+  const object = readCoordinates({ lat: payload?.lat, lng: payload?.lon });
+  if (!origin || !object) return null;
+  const rad = Math.PI / 180;
+  const dLat = (object.lat - origin.lat) * rad;
+  const dLng = (object.lng - origin.lng) * rad;
+  const h = Math.sin(dLat / 2) ** 2 +
+    Math.cos(origin.lat * rad) * Math.cos(object.lat * rad) *
+      Math.sin(dLng / 2) ** 2;
+  return 6371000 * 2 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+function preciseCandidateIsMeaningful(candidate, payload) {
+  const field = candidate.field;
+  const type = fold(
+    field === payload.class || field === "name" ? payload.type : candidate.type || payload.type
+  );
+  if (SQUARE_PREFIX.test(candidate.name)) return true;
+  if (field === "square" || field === "historic" || field === "natural") return true;
+  if (field === "tourism") return MEANINGFUL_TOURISM_TYPES.has(type) || classifyNearbyCandidate({ name: candidate.name, tags: { tourism: type } }) != null;
+  if (field === "amenity") return MEANINGFUL_AMENITY_TYPES.has(type) || classifyNearbyCandidate({ name: candidate.name, tags: { amenity: type } }) != null;
+  if (field === "building") return MEANINGFUL_BUILDING_TYPES.has(type) || classifyNearbyCandidate({ name: candidate.name, tags: { building: type } }) != null;
+  if (field === "leisure") return MEANINGFUL_LEISURE_TYPES.has(type) || classifyNearbyCandidate({ name: candidate.name, tags: { leisure: type } }) != null;
+  if (field === "man_made") return ["tower", "lighthouse", "bridge", "observatory", "windmill", "watermill", "obelisk"].includes(type);
+  if (field === "railway") return ["station", "halt"].includes(type);
+  if (field === "pedestrian") return SQUARE_PREFIX.test(candidate.name);
+  if (field === "name" || SPECIFIC_CLASSES.has(field)) {
+    return preciseCandidateIsMeaningful({ ...candidate, field: payload.class || field }, payload);
+  }
+  return classifyNearbyCandidate({ name: candidate.name, tags: { [field]: type } }) != null;
+}
+
+function specificPlaceOf(payload, address, options = {}) {
   const candidates = [];
   for (const field of SPECIFIC_ADDRESS_FIELDS) {
-    if (address[field]) candidates.push({ name: address[field], field });
+    if (address[field]) candidates.push({ name: address[field], field, type: payload.type });
   }
   const payloadName = payload.name || payload.namedetails?.name;
   if (
@@ -257,29 +296,61 @@ function specificPlaceOf(payload, address) {
       payload.type === "square" ||
       SQUARE_PREFIX.test(clean(payloadName)))
   ) {
-    candidates.unshift({ name: payloadName, field: payload.class || "name" });
+    candidates.unshift({ name: payloadName, field: payload.class || "name", type: payload.type });
   }
+  const distanceMeters = payloadDistanceMeters(payload, options);
   for (const candidate of candidates) {
     const name = normalizePlaceName(candidate.name);
     if (!name || isGenericPlaceName(name) || isRoadName(name)) continue;
-    // A bare amenity/building value ("yes", "residential") is not a name.
-    if (/^(yes|residential|commercial|industrial|retail|public)$/i.test(name)) {
-      continue;
-    }
-    // An everyday amenity/building (bar, shop, flats) at the point is not a
-    // recognisable place: only keep it when it classifies as a theatre,
-    // church, museum, historic/natural site or piazza.
-    if (
-      (candidate.field === "amenity" || candidate.field === "building") &&
-      !SQUARE_PREFIX.test(name) &&
-      classifyNearbyCandidate({ name, tags: { [candidate.field]: payload.type } }) == null
-    ) {
-      continue;
-    }
-    if (candidate.field === "pedestrian" && !SQUARE_PREFIX.test(name)) continue;
-    return { name, field: candidate.field };
+    if (/^(yes|residential|commercial|industrial|retail|public)$/i.test(name)) continue;
+    const normalized = { ...candidate, name };
+    if (!preciseCandidateIsMeaningful(normalized, payload)) continue;
+    // A reverse result is the closest suitable OSM object, not proof
+    // the photo was taken there. Only let a POI/monument replace the
+    // city when the returned object is genuinely near the GPS point;
+    // large green/natural areas get a wider, still bounded radius.
+    const wideArea = ["natural", "leisure"].includes(candidate.field) ||
+      ["park", "garden", "nature_reserve", "common"].includes(fold(payload.type));
+    const maxDistance = options.maxPreciseDistanceMeters ?? (wideArea ? 450 : 220);
+    if (distanceMeters != null && distanceMeters > maxDistance) continue;
+    return {
+      name,
+      field: candidate.field,
+      kind: SQUARE_PREFIX.test(name) ? "square" : candidate.field,
+      distanceMeters: distanceMeters == null ? null : Math.round(distanceMeters),
+      confidence: distanceMeters == null ? "medium" : distanceMeters <= 100 ? "high" : "medium",
+    };
   }
   return null;
+}
+
+function roadPlaceOf(payload, address, comune, options = {}) {
+  // Street-level naming is for an urban address (a city component),
+  // not every road in a small comune where the frazione/comune is the
+  // recognisable place. The returned road must also be near the GPS.
+  if (!address.city || !comune) return null;
+  const raw = address.road || (payload.class === "highway" ? payload.name : null);
+  const name = normalizePlaceName(raw);
+  if (!name || isGenericPlaceName(name)) return null;
+  if (!isRoadName(name) && !SQUARE_PREFIX.test(name)) return null;
+  const distanceMeters = payloadDistanceMeters(payload, options);
+  const maxDistance = options.maxRoadDistanceMeters ?? 140;
+  if (distanceMeters != null && distanceMeters > maxDistance) return null;
+  return {
+    name,
+    kind: SQUARE_PREFIX.test(name) ? "square" : "road",
+    distanceMeters: distanceMeters == null ? null : Math.round(distanceMeters),
+    confidence: distanceMeters == null ? "medium" : distanceMeters <= 75 ? "high" : "medium",
+  };
+}
+
+function quarterPlaceOf(address, comune) {
+  if (!address.city || !comune) return null;
+  const name = normalizePlaceName(
+    address.quarter || address.neighbourhood || address.suburb || address.city_district
+  );
+  if (!name || sameName(name, comune) || isGenericPlaceName(name)) return null;
+  return { name, kind: "quarter", distanceMeters: null, confidence: "medium" };
 }
 
 function isGenericNaturePayload(payload, address) {
@@ -389,8 +460,14 @@ function clearLocality(payload, address, comune, options) {
 }
 
 function labelResult({ label, locality = null, municipality = null,
-  specificPlace = null, kind, confidence, reason }) {
-  return { label, locality, municipality, specificPlace, kind, confidence, reason };
+  specificPlace = null, preciseName = null, preciseKind = null,
+  distanceMeters = null, kind, confidence, reason }) {
+  return {
+    label, locality, municipality, specificPlace,
+    preciseName: preciseName || specificPlace || locality || null,
+    preciseKind: preciseKind || kind,
+    distanceMeters, kind, confidence, reason,
+  };
 }
 
 const joinLabel = (head, comune) =>
@@ -401,12 +478,11 @@ const joinLabel = (head, comune) =>
  *
  * Priority, by general rule:
  *  1. generic beach/nature -> "Spiaggia di <Comune>" (comune, not hamlet);
- *  2. a clearly-attested frazione/locality -> "<Frazione>, <Comune>"
- *     (a specific place inside it does not override the frazione);
- *  3. a recognisable specific place (piazza, historic site, theatre, ...)
- *     -> "<Luogo>, <Comune>", ahead of any quarter/suburb/neighbourhood;
- *  4. the comune/city alone (an unattested hamlet or quarter is dropped,
- *     unless options.includeQuarter is true);
+ *  2. a nearby meaningful POI/monument/square -> "<Luogo>, <contesto>",
+ *     with distance checked against options.coordinates when supplied;
+ *  3. a clearly-attested frazione/locality -> "<Frazione>, <Comune>";
+ *  4. an urban road, then quarter/neighbourhood, before the city;
+ *  5. the comune/city alone only as fallback;
  *  5. display_name fallback when addressdetails are missing.
  *
  * Options: { localityEvidence, maxLocalityDistanceMeters, includeQuarter }.
@@ -424,69 +500,102 @@ export function placeLabelFromNominatim(payload, options = {}) {
     normalizePlaceName(address.village) ||
     null;
 
+  const locality = clearLocality(payload, address, comune, options);
+  const specific = specificPlaceOf(payload, address, options);
+
   // 1. Generic beach / nature: anchor to the comune.
   const genericNature = isGenericNaturePayload(payload, address);
-  if (genericNature && comune) {
+  if (genericNature && comune && !specific) {
     return labelResult({
       label: genericNatureLabel(genericNature, comune),
+      locality: locality?.name || null,
       municipality: comune,
+      preciseName: genericNatureLabel(genericNature, comune),
+      preciseKind: "generic_nature",
       kind: "generic_nature",
       confidence: "medium",
       reason: "generic_nature_uses_municipality",
     });
   }
 
-  // 2. Clearly-attested frazione/locality.
-  const locality = clearLocality(payload, address, comune, options);
+  // 2. A nearby, meaningful POI/monument/square is the precise place
+  // everywhere, before the city. A genuine frazione remains the
+  // locality context ("Abbazia..., Farfa"), while the stop title can
+  // use preciseName. Distance/confidence were checked above, so a far
+  // nearest POI cannot hijack the label.
+  if (specific) {
+    const context = locality?.name || comune;
+    return labelResult({
+      label: joinLabel(specific.name, context),
+      locality: locality?.name || null,
+      municipality: comune,
+      specificPlace: specific.name,
+      preciseName: specific.name,
+      preciseKind: specific.kind,
+      distanceMeters: specific.distanceMeters,
+      kind: "specific_place",
+      confidence: specific.confidence,
+      reason: "precise_place_before_city",
+    });
+  }
+
+  // 3. Clearly-attested frazione/locality.
   if (locality) {
     return labelResult({
       label: joinLabel(locality.name, comune),
       locality: locality.name,
       municipality: comune,
+      preciseName: locality.name,
+      preciseKind: "locality",
       kind: "locality",
       confidence: "high",
       reason: locality.reason,
     });
   }
 
-  // 3. Recognisable specific place, before any quarter.
-  const specific = specificPlaceOf(payload, address);
-  if (specific) {
+  // 4. Urban street, then quarter/neighbourhood, before the city.
+  const road = roadPlaceOf(payload, address, comune, options);
+  if (road) {
     return labelResult({
-      label: joinLabel(specific.name, comune),
+      label: joinLabel(road.name, comune),
       municipality: comune,
-      specificPlace: specific.name,
-      kind: "specific_place",
-      confidence: "high",
-      reason: "specific_place_before_quarter",
+      specificPlace: road.name,
+      preciseName: road.name,
+      preciseKind: road.kind,
+      distanceMeters: road.distanceMeters,
+      kind: road.kind,
+      confidence: road.confidence,
+      reason: "precise_road_before_city",
+    });
+  }
+  const quarter = quarterPlaceOf(address, comune);
+  if (quarter && options.includeQuarter !== false) {
+    return labelResult({
+      label: joinLabel(quarter.name, comune),
+      locality: quarter.name,
+      municipality: comune,
+      preciseName: quarter.name,
+      preciseKind: "quarter",
+      kind: "quarter",
+      confidence: quarter.confidence,
+      reason: "quarter_before_city",
     });
   }
 
-  // 4. Comune/city alone (quarter only on explicit request).
+  // 5. Comune/city alone is only the fallback.
   if (comune) {
-    const quarter = normalizePlaceName(
-      address.quarter || address.neighbourhood || address.suburb || address.city_district
-    );
-    if (options.includeQuarter && quarter && !sameName(quarter, comune)) {
-      return labelResult({
-        label: joinLabel(quarter, comune),
-        locality: quarter,
-        municipality: comune,
-        kind: "quarter",
-        confidence: "low",
-        reason: "quarter_included_on_request",
-      });
-    }
     return labelResult({
       label: comune,
       municipality: comune,
+      preciseName: comune,
+      preciseKind: "municipality",
       kind: "municipality",
       confidence: "medium",
-      reason: "municipality_only",
+      reason: "municipality_fallback",
     });
   }
 
-  // 5. display_name fallback: drop roads, postcodes, region/country tails and
+  // 6. display_name fallback: drop roads, postcodes, region/country tails and
   // any intermediate quarter components; keep head + comune.
   const parts = clean(payload.display_name)
     .split(",")

@@ -60,6 +60,8 @@ describe("naming coordinates (~1 m)", () => {
     expect(url).toContain("lat=42.12346");
     expect(url).toContain("lon=12.12345");
     expect(url).not.toContain("42.1234564");
+    expect(url).toContain("zoom=18");
+    expect(url).toContain("layer=address%2Cpoi%2Cnatural%2Cmanmade");
     expect(buildReverseGeocodeUrl({ lat: "x", lng: 0 })).toBeNull();
   });
 });
@@ -164,7 +166,7 @@ describe("placeLabelFromNominatim", () => {
     expect(placeLabelFromNominatim(payload).kind).toBe("specific_place");
   });
 
-  test("specific place does not override a genuine frazione", () => {
+  test("precise place keeps a genuine frazione as locality context", () => {
     const payload = {
       name: "Abbazia di Santa Maria",
       class: "historic",
@@ -175,15 +177,73 @@ describe("placeLabelFromNominatim", () => {
         municipality: "Fara in Sabina",
       },
     };
-    expect(formatPlaceLabelFromNominatim(payload)).toBe("Farfa, Fara in Sabina");
+    expect(formatPlaceLabelFromNominatim(payload)).toBe("Abbazia di Santa Maria, Farfa");
+    expect(placeLabelFromNominatim(payload)).toMatchObject({
+      preciseName: "Abbazia di Santa Maria",
+      locality: "Farfa",
+      municipality: "Fara in Sabina",
+    });
   });
 
-  test("quarter alone is dropped unless explicitly requested", () => {
+  test("quarter comes before the city, city is only fallback", () => {
     const payload = { address: { quarter: "Trevi", city: "Roma" } };
-    expect(formatPlaceLabelFromNominatim(payload)).toBe("Roma");
-    expect(formatPlaceLabelFromNominatim(payload, { includeQuarter: true })).toBe(
-      "Trevi, Roma"
-    );
+    expect(formatPlaceLabelFromNominatim(payload)).toBe("Trevi, Roma");
+    expect(placeLabelFromNominatim(payload)).toMatchObject({
+      preciseName: "Trevi", preciseKind: "quarter", municipality: "Roma",
+    });
+    expect(formatPlaceLabelFromNominatim(payload, { includeQuarter: false })).toBe("Roma");
+  });
+
+  test("nearby POI/monument wins over city only at high confidence", () => {
+    const payload = {
+      name: "Chiesa della Trinità dei Monti",
+      class: "amenity",
+      type: "place_of_worship",
+      lat: "41.90650",
+      lon: "12.48330",
+      address: {
+        amenity: "Chiesa della Trinità dei Monti",
+        road: "Piazza della Trinità dei Monti",
+        quarter: "Campo Marzio",
+        city: "Roma",
+      },
+    };
+    const near = placeLabelFromNominatim(payload, {
+      coordinates: { lat: 41.90645, lng: 12.48325 },
+    });
+    expect(near).toMatchObject({
+      label: "Chiesa della Trinità dei Monti, Roma",
+      preciseName: "Chiesa della Trinità dei Monti",
+      municipality: "Roma",
+      confidence: "high",
+    });
+    expect(near.distanceMeters).toBeLessThan(20);
+
+    // Same POI, GPS far away: it must not hijack the place; quarter wins.
+    const far = placeLabelFromNominatim(payload, {
+      coordinates: { lat: 41.92, lng: 12.50 },
+    });
+    expect(far.label).toBe("Campo Marzio, Roma");
+    expect(far.preciseKind).toBe("quarter");
+  });
+
+  test("urban road comes before quarter and city when near", () => {
+    const payload = {
+      name: "Via del Corso",
+      class: "highway",
+      type: "primary",
+      lat: "41.90090",
+      lon: "12.48030",
+      address: { road: "Via del Corso", quarter: "Pigna", city: "Roma" },
+    };
+    expect(placeLabelFromNominatim(payload, {
+      coordinates: { lat: 41.90092, lng: 12.48032 },
+    })).toMatchObject({
+      label: "Via del Corso, Roma",
+      preciseName: "Via del Corso",
+      preciseKind: "road",
+      confidence: "high",
+    });
   });
 
   test("generic beach/nature anchors to the comune, not the small locality", () => {

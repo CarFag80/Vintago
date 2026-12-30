@@ -72,12 +72,12 @@ export const translations = {
       drop_title: "Add your photos",
       drop_body:
         "Vintago reads the date and place saved in your photos, right on your device. Your photos are not uploaded.",
-      choose: "Choose photos", choose_hint: "Choose the original photos so Vintago can read their date and place.", other_options: "Other options", archive: "Choose from files", archive_hint: "Pick the original files",
+      choose: "Choose photos", choose_hint: "Choose the original photos so Vintago can read their date and place.", other_options: "Other options", archive: "Choose from files", archive_hint: "Pick several photos at once from the original files.",
       originals: "Originals via Files app",
       gallery: "Choose from Gallery",
       gallery_warning: "Some pickers and apps provide reduced copies without a location; original files are safer.",
       originals_hint: "Best for keeping the place",
-      gallery_hint: "On Android the place may not arrive: you can set it once afterwards.", indicate_place: "Set the place",
+      gallery_hint: "Pick several photos at once. On Android the place may not arrive from either choice: you can set it once afterwards.", indicate_place: "Set the place",
       add_originals: "Add originals",
       toast_rejected_names: (names) => `Not supported: ${names}`,
       toast_updated: (n) => `${n} photo${n === 1 ? "" : "s"} updated.`,
@@ -272,11 +272,6 @@ export const translations = {
       toast_saved: (name, n) => `Place "${name}" assigned to ${n} photo${n === 1 ? "" : "s"}.`,
     },
     photos_admin: {
-      loaded: (n) => `${n} photo${n === 1 ? "" : "s"} loaded`,
-      delete_all: "Delete loaded photos",
-      delete_all_title: (n) => `Delete ${n} loaded photo${n === 1 ? "" : "s"}?`,
-      delete_all_body: (stops) =>
-        `Only the copies saved on this device are deleted: your original files are untouched.${stops > 0 ? ` Your ${stops} manual stop${stops === 1 ? "" : "s"} will stay, unlinked from the deleted photos.` : ""}`,
       delete_one: "Delete this photo",
       delete_one_title: "Delete this photo",
       delete_one_details: (date, place) => [date, place].filter(Boolean).join(" · "),
@@ -469,12 +464,12 @@ export const translations = {
       drop_title: "Aggiungi le tue foto",
       drop_body:
         "Vintago legge data e luogo salvati nelle foto, direttamente sul tuo dispositivo. Le foto non vengono caricate online.",
-      choose: "Scegli le foto", choose_hint: "Scegli le foto originali, così Vintago può leggere data e luogo.", other_options: "Altre opzioni", archive: "Scegli da archivio", archive_hint: "Scegli i file originali",
+      choose: "Scegli le foto", choose_hint: "Scegli le foto originali, così Vintago può leggere data e luogo.", other_options: "Altre opzioni", archive: "Scegli da archivio", archive_hint: "Puoi scegliere più foto insieme dai file originali.",
       originals: "Originali da File/Archivio",
       gallery: "Scegli da Galleria",
       gallery_warning: "Alcuni selettori e app forniscono copie ridotte senza posizione; i file originali sono più sicuri.",
       originals_hint: "Meglio per mantenere il luogo",
-      gallery_hint: "Su Android il luogo può non arrivare: lo indichi dopo, una volta.", indicate_place: "Indica il luogo",
+      gallery_hint: "Puoi scegliere più foto insieme. Su Android il luogo può non arrivare da nessuna delle due scelte: lo indichi dopo, una volta.", indicate_place: "Indica il luogo",
       add_originals: "Aggiungi originali",
       toast_rejected_names: (names) => `Non supportati: ${names}`,
       toast_updated: (n) => `${n} foto aggiornat${n === 1 ? "a" : "e"}.`,
@@ -669,11 +664,6 @@ export const translations = {
       toast_saved: (name, n) => `Luogo "${name}" assegnato a ${n} foto.`,
     },
     photos_admin: {
-      loaded: (n) => `${n} foto caricat${n === 1 ? "a" : "e"}`,
-      delete_all: "Elimina le foto caricate",
-      delete_all_title: (n) => `Eliminare ${n} foto caricat${n === 1 ? "a" : "e"}?`,
-      delete_all_body: (stops) =>
-        `Si eliminano solo le copie salvate su questo dispositivo: i tuoi file originali non vengono toccati.${stops > 0 ? ` Le tue ${stops} tappe manuali resteranno, scollegate dalle foto eliminate.` : ""}`,
       delete_one: "Elimina questa foto",
       delete_one_title: "Elimina questa foto",
       delete_one_details: (date, place) => [date, place].filter(Boolean).join(" · "),

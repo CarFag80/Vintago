@@ -3,21 +3,25 @@ import path from "path";
 
 const read = (relative) => fs.readFileSync(path.join(process.cwd(), relative), "utf8");
 
-test("phone has one simple photo action, no Camera folder path", () => {
+test("phone offers archive and gallery as two clear multi-photo choices", () => {
   const upload = read("src/components/UploadDropzone.jsx");
-  expect(upload).toContain('galleryLabel(primaryClass, "upload-button-gallery", "upload.choose")');
+  expect(upload).toContain('archiveLabel(primaryClass, "upload-button-archive")');
+  expect(upload).toContain('galleryLabel(secondaryClass, "upload-button-gallery")');
+  expect(upload).toContain('"upload-button-compact-archive"');
   expect(upload).toContain('"upload-button-compact-gallery"');
+  expect(upload).toContain('t("upload.archive_hint")');
+  expect(upload).toContain('t("upload.gallery_hint")');
   expect(upload).not.toContain("showDirectoryPicker");
   expect(upload).not.toContain("collectDirectoryPhotos");
   expect(upload).not.toContain("savePhotoDirectoryHandle");
   expect(upload).not.toContain("upload-button-directory");
-  expect(upload).not.toContain("upload-button-archive");
   expect(upload).not.toContain("upload.other_options");
 });
 
-test("desktop has one photo action and drag and drop", () => {
+test("desktop keeps archive, gallery and drag and drop", () => {
   const upload = read("src/components/UploadDropzone.jsx");
-  expect(upload).toContain('archiveLabel(primaryClass, "upload-button-originals", "upload.choose")');
+  expect(upload).toContain('archiveLabel(primaryClass, "upload-button-archive")');
+  expect(upload).toContain('galleryLabel(secondaryClass, "upload-button-gallery")');
   expect(upload).toContain("onDrop={onDrop}");
   expect(upload).toContain('t("upload.or_drag")');
 });
@@ -31,15 +35,16 @@ test("native labels use direct gallery and file selectors", () => {
   expect(upload).not.toContain('accept=".jpg,.jpeg,.jfif,.png,.webp,.heic,.heif,.avif"');
   // Regression a43c7c9 (12 Dec): extension accept replaced the proven
   // generic document picker from 3a2b645 and GPS stopped arriving.
-  // The generic input alone still arrived redacted on Carmine's Chrome,
-  // so archive now tries File System Access with no image types first.
-  expect(upload).toContain("window.showOpenFilePicker");
-  expect(upload).toContain("excludeAcceptAllOption: false");
-  expect(upload).not.toContain("types:");
-  expect(upload).toContain("originalsRef.current?.click()");
+  // The archive choice is the historical native-label document picker.
+  // File System Access and the Camera-folder path were also tried on
+  // Carmine's phone and still arrived without GPS, so they are not kept
+  // as extra complexity or presented as a GPS fix.
+  expect(upload).toContain("htmlFor={originalsId}");
+  expect(upload).not.toContain("window.showOpenFilePicker");
+  expect(upload).not.toContain("originalsRef.current?.click()");
   expect(upload).not.toContain("upload-received-diagnosis");
   expect(upload).not.toContain("received_diagnosis");
-  expect(upload.match(/multiple/g).length).toBeGreaterThanOrEqual(2);
+  expect(upload.match(/\n\s+multiple\n/g)).toHaveLength(2);
   expect(upload).toContain("htmlFor={galleryId}");
   expect(upload).toContain('e.currentTarget.value = ""');
 });
@@ -50,6 +55,9 @@ test("selector labels are simple in Italian and English", () => {
   expect(translations).toContain('archive: "Scegli da archivio"');
   expect(translations).toContain('gallery: "Choose from Gallery"');
   expect(translations).toContain('archive: "Choose from files"');
+  expect(translations).toContain("Puoi scegliere più foto insieme dai file originali.");
+  expect(translations).toContain("Puoi scegliere più foto insieme. Su Android il luogo può non arrivare da nessuna delle due scelte");
+  expect(translations).toContain("Pick several photos at once from the original files.");
 });
 
 test("upload result names destination and CTA selects that trip and photo", () => {
@@ -105,7 +113,7 @@ test("manual place search is focused and no recognition panel remains", () => {
 test("android gps limit is brief, no zip or folder workaround", () => {
   const upload = read("src/components/UploadDropzone.jsx");
   const translations = read("src/i18n/translations.js");
-  expect(translations).toContain("Su Android il luogo può non arrivare: lo indichi dopo, una volta.");
+  expect(translations).toContain("Su Android il luogo può non arrivare da nessuna delle due scelte: lo indichi dopo, una volta.");
   expect(translations).toContain("Android può non passare il luogo della foto alle web app. Indicalo una volta per nome.");
   expect(translations).not.toContain("Foto dalla cartella Camera");
   expect(translations).not.toContain("DCIM › Camera");
@@ -113,4 +121,25 @@ test("android gps limit is brief, no zip or folder workaround", () => {
   expect(translations).not.toContain("File ricevuto da Vintago");
   expect(translations).not.toContain("ZIP");
   expect(upload).not.toContain("upload-button-zip");
+});
+
+
+test("delete everything is absent from Add and hidden behind Summary options", () => {
+  const upload = read("src/components/UploadDropzone.jsx");
+  const translations = read("src/i18n/translations.js");
+  expect(upload).not.toContain("DeletePhotosButton");
+  expect(upload).not.toContain("delete-loaded-photos");
+  expect(upload).not.toContain('t("photos_admin.loaded"');
+  expect(translations).not.toContain("Elimina le foto caricate");
+  expect(translations).not.toContain("Delete loaded photos");
+
+  const summary = read("src/pages/Summary.jsx");
+  const actions = read("src/components/ExportActions.jsx");
+  expect(summary).toContain("<ExportActions />");
+  expect(actions).toContain("<details");
+  expect(actions).toContain('t("trips.other_options")');
+  expect(actions.indexOf("<details")).toBeLessThan(actions.indexOf('data-testid="clear-all-button"'));
+  expect(actions).toContain('data-testid="clear-confirm-dialog"');
+  expect(actions).toContain('data-testid="clear-cancel"');
+  expect(actions).toContain('data-testid="clear-confirm"');
 });

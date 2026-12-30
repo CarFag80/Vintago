@@ -44,3 +44,23 @@ test("dateless Vatican photo assigned to an existing trip persists after reload 
   expect(after.inbox.photoIds).toEqual([]);
   expect(after.trips[0].photoIds).toContain("v");
 });
+
+test("unknown dayKey always offers manual date entry, even with a parseable stored date", () => {
+  expect(isDatelessPhoto({ id: "x", dateTaken: "2026-06-15T10:00:00.000Z", dayKey: "unknown" })).toBe(true);
+  expect(isDatelessPhoto({ id: "x", dateTaken: "2026-06-15T10:00:00.000Z", dayKey: null })).toBe(true);
+  expect(isDatelessPhoto({ id: "x", dateTaken: "not-a-date", dayKey: "2026-06-15" })).toBe(true);
+});
+
+test("manual date recalculates trip and enables the 3-hour place propagation window", async () => {
+  const { nearbyUnplacedPhotos } = await import("./placePropagation");
+  const undated = { id: "u", dateTaken: null, dayKey: "unknown", gps: null, linkedStopIds: [] };
+  const nearby = { id: "n", dateTaken: "2026-06-15T12:00:00", dayKey: "2026-06-15", gps: null, linkedStopIds: [] };
+  const far = { id: "f", dateTaken: "2026-06-15T20:00:00", dayKey: "2026-06-15", gps: null, linkedStopIds: [] };
+  // Without a date there is no propagation window at all.
+  expect(nearbyUnplacedPhotos([undated, nearby], undated, ["u"], 3, { name: "Roma" })).toEqual([]);
+  const dated = { ...undated, ...buildManualPhotoDate("2026-06-15", "10:30", new Date("2026-12-18T12:00:00Z")) };
+  const result = aggregateJourney({ photos: [dated, nearby, far] });
+  expect(result.inbox.photoIds).toEqual([]);
+  expect(result.trips[0].photoIds).toContain("u");
+  expect(nearbyUnplacedPhotos([dated, nearby, far], dated, ["u"], 3, { name: "Roma" }).map((p) => p.id)).toEqual(["n"]);
+});

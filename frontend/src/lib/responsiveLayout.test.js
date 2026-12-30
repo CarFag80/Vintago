@@ -98,3 +98,17 @@ test("empty screens centre in the available space and mobile map fits its screen
   expect(read("src/pages/MapPage.jsx")).toContain('heightClassName="map-page-frame"');
   expect(read("src/pages/Summary.jsx")).toContain('heightClassName="summary-map-frame"');
 });
+
+test("unknown date offers manual date entry first, anchored and focused", () => {
+  const actions = read("src/components/DatelessPhotoActions.jsx");
+  const card = read("src/components/TimelineDayCard.jsx");
+  // Date is the primary closed-state action, before "put in a trip".
+  expect(actions.indexOf("dateless-open-date-")).toBeLessThan(actions.indexOf("dateless-open-${photo.id}"));
+  expect(actions).toContain('openPanel("date")');
+  expect(actions).toContain("panelRef.current?.scrollIntoView");
+  expect(actions).toContain("dateInputRef.current");
+  expect(actions).toContain("scroll-mt-24");
+  // In the card it sits above the manual place search, not below it.
+  expect(card.indexOf("DatelessPhotoActions")).toBeLessThan(card.indexOf("<PlaceAssigner"));
+  expect(card.match(/<DatelessPhotoActions/g)).toHaveLength(1);
+});

@@ -4,12 +4,9 @@ import { aggregateJourney, buildRoutePoints, buildVisits, haversineKm } from "./
 import { mergePhoto, dedupeStops } from "./journeyReducer";
 import { parsePlaceResults, parseFallbackPlaceResults, rankPlaceResults } from "./placeSearch";
 import { placeLabelFromNominatim } from "./placeNaming";
-import { recognitionAreaProposal, resolveDinoSearchContext, groupPhotosAround } from "./dinoLogic";
-import { buildWikidataQuery, kindFromOsmTags, mergeCandidates } from "./dinoCandidates";
 import { photosForActiveTrip, stopsForActiveTrip, mapPointsForActiveTrip } from "./activeTripMap";
 import { summarizeUpload } from "./uploadNextStep";
 import { photoPlaceState } from "./photoPlaceActions";
-import { visibleRecognitionResults } from "./recognitionResults";
 
 const photo = (id, dateTaken, gps, extra = {}) => ({
   id, dateTaken, dayKey: dateTaken ? dateTaken.slice(0, 10) : "unknown",
@@ -93,7 +90,7 @@ describe("system audit matrix: dates, places, aggregation", () => {
       [{ id: "p", gps: null, linkedStopIds: ["s1", "s2"] }],
       [
         { id: "s1", name: "Dubai", lat: 25.14, lng: 55.18, confirmed: true, photoIds: ["p"] },
-        { id: "s2", name: "Burj Al Arab", lat: 25.141, lng: 55.185, confirmed: true, source: "dino", photoIds: ["p"] },
+        { id: "s2", name: "Burj Al Arab", lat: 25.141, lng: 55.185, confirmed: true, source: "manual", photoIds: ["p"] },
       ]
     );
     expect(photos[0].linkedStopIds).toHaveLength(1);
@@ -140,37 +137,7 @@ describe("system audit matrix: search and naming worldwide", () => {
   });
 });
 
-describe("system audit matrix: recognition anywhere", () => {
-  test("manual area wins over GPS/context; undated Dubai proposes Dubai not home", () => {
-    const ctx = resolveDinoSearchContext({
-      photo: photo("p", null, { lat: 42.2, lng: 12.7 }),
-      group: [], stops: [],
-      area: { name: "Dubai", center: { lat: 25.14, lng: 55.18 } },
-      radiusKm: 15,
-    });
-    expect(ctx.center).toEqual({ lat: 25.14, lng: 55.18 });
-    expect(ctx.source).toBe("area");
-    const proposal = recognitionAreaProposal(
-      { id: "d", dateTaken: null, gps: null, placeName: "Dubai", linkedStopIds: [] },
-      [], [{ id: "talocci", name: "Talocci", lat: 42.2, lng: 12.7, date: "2024-01-01", photoIds: ["other"] }]
-    );
-    expect(proposal).toMatchObject({ name: "Dubai", center: null });
-  });
-
-  test("group is time-bounded; hotel/skyscraper candidates classify; labels fallback languages", () => {
-    const group = groupPhotosAround(
-      photo("a", "2024-01-01T10:00:00Z", null),
-      [photo("a", "2024-01-01T10:00:00Z", null), photo("b", "2024-01-01T10:10:00Z", null), photo("c", "2024-01-01T12:00:00Z", null)]
-    );
-    expect(group.map((p) => p.id)).toEqual(["a", "b"]);
-    expect(kindFromOsmTags({ building: "hotel", name: "Burj Al Arab" })).toBe("cultural");
-    expect(buildWikidataQuery({ center: { lat: 35.68, lng: 139.69 }, radiusKm: 15, locale: "it" })).toContain("ja");
-    const merged = mergeCandidates([[
-      { id: "1", sourceRef: "Q1", name: "東京タワー", lat: 35.65, lng: 139.74, distanceKm: 1, references: [{ url: "x" }], sources: ["Wikidata"], kind: "cultural", categories: ["cultural"] },
-    ]]);
-    expect(merged[0].name).toBe("東京タワー");
-  });
-
+describe("system audit matrix: manual places and contexts", () => {
   test("no active trip leaks no photos/stops into map or summary", () => {
     const photos = [photo("p", null, { lat: 25.14, lng: 55.18 })];
     const stops = [{ id: "s", name: "Dubai", lat: 25.14, lng: 55.18, photoIds: ["p"] }];
@@ -185,54 +152,14 @@ describe("system audit matrix: recognition anywhere", () => {
     ]).withoutDate).toBe(1);
   });
 
-  test("UI has no misleading country scope or raw limitation codes", () => {
-    const panel = fs.readFileSync(path.join(__dirname, "../components/DinoPanel.jsx"), "utf8");
-    expect(panel).not.toContain("Città / City");
-    expect(panel).not.toContain("limitations.join");
-    expect(panel).toContain("usableGroup.map");
+  test("manual search UI is the only place-assignment path", () => {
+    expect(fs.existsSync(path.join(__dirname, "../components/DinoPanel.jsx"))).toBe(false);
+    expect(fs.existsSync(path.join(__dirname, "../components/PlaceProposalCard.jsx"))).toBe(false);
     const assigner = fs.readFileSync(path.join(__dirname, "../components/PlaceAssigner.jsx"), "utf8");
-    expect(assigner).toContain('photo.dayKey !== "unknown"');
-  });
-});
-
-describe("recognition results only when complete", () => {
-  const results = Array.from({ length: 8 }, (_, i) => ({ name: `Place ${i}`, score: i / 10 }));
-  const nearby = [{ name: "Nearby", distanceKm: 1 }];
-  test("running shows no partial options in Italy or abroad", () => {
-    expect(visibleRecognitionResults({ running: true, results, nearbyProposals: nearby }))
-      .toEqual({ results: [], nearbyProposals: [], total: 0, hiddenCount: 0 });
-  });
-  test("completed shows best five first, rest behind show more", () => {
-    const visible = visibleRecognitionResults({ running: false, results, nearbyProposals: nearby });
-    expect(visible.results.map((r) => r.name)).toEqual(["Place 7", "Place 6", "Place 5", "Place 4", "Place 3"]);
-    expect(visible.nearbyProposals).toEqual([]);
-    expect(visible.hiddenCount).toBe(4);
-    expect(visibleRecognitionResults({ results, nearbyProposals: nearby, expanded: true }).results).toHaveLength(8);
-  });
-  test("panel keeps nearby pending until done and clears on error", () => {
-    const panel = fs.readFileSync(path.join(__dirname, "../components/DinoPanel.jsx"), "utf8");
-    expect(panel).toContain("const pendingNearby");
-    expect(panel).toContain("visibleRecognitionResults");
-    const card = fs.readFileSync(path.join(__dirname, "../components/PlaceProposalCard.jsx"), "utf8");
-    expect(card).toContain('t("trips.show_more"');
-    expect(panel).toContain("buildPlaceProposal");
-    expect(panel).toContain("SET_PLACE_PROPOSAL");
-    expect(panel).not.toContain("dino.similarity");
-    expect(panel).toMatch(/catch \(runError\) \{\s+setResults\(\[\]\);\s+setNearbyProposals\(\[\]\);/);
-  });
-});
-
-describe("recognition radius step", () => {
-  test("radius options are an aligned grid with centre wording and 5 km default", () => {
-    const fs = require("fs");
-    const path = require("path");
-    const panel = fs.readFileSync(path.join(__dirname, "../components/DinoPanel.jsx"), "utf8");
-    expect(panel).toContain('grid grid-cols-2 gap-2 sm:grid-cols-4');
-    expect(panel).toContain('t("dino.radius_from_center", selectedArea.name)');
-    expect(panel).toContain('t("dino.radius_explain", radiusKm, selectedArea.name)');
-    expect(panel).toContain("setRadiusKm(5)");
-    const translations = fs.readFileSync(path.join(__dirname, "../i18n/translations.js"), "utf8");
-    expect(translations).toContain("Quanto lontano dal centro di ${name}?");
-    expect(translations).toContain("entro ${radius} km dal centro di ${name}");
+    expect(assigner).toContain("inputRef.current?.focus");
+    expect(assigner).not.toContain("scopeDay");
+    const timeline = fs.readFileSync(path.join(__dirname, "../components/TimelineDayCard.jsx"), "utf8");
+    expect(timeline).toContain('t("photo.manual_first")');
+    expect(timeline).not.toContain("DinoPanel");
   });
 });

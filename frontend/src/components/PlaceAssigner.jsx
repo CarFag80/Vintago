@@ -7,10 +7,10 @@ import { searchPlaces } from "@/lib/placeSearch";
 import { uid } from "@/lib/format";
 import PlacePropagationOffer from "@/components/PlacePropagationOffer";
 
-// Assign a place by name to one photo without GPS, or to every
-// no-location photo of the same day. Only the typed name leaves the
+// Assign a place by name to one photo. Nearby photos within 3 hours are
+// offered separately after saving. Only the typed name leaves the
 // device (Photon / OpenStreetMap search).
-export default function PlaceAssigner({ photo, dayPhotos = [], buttonLabel = null, secondary = false, defaultOpen = false, targetPhotoIds = null, onSaved = null }) {
+export default function PlaceAssigner({ photo, dayPhotos = [], buttonLabel = null, secondary = false, defaultOpen = false, onSaved = null }) {
   const { state, dispatch } = useJourney();
   const { t, locale } = useI18n();
   const [open, setOpen] = useState(defaultOpen);
@@ -18,31 +18,18 @@ export default function PlaceAssigner({ photo, dayPhotos = [], buttonLabel = nul
   const [results, setResults] = useState([]);
   const [status, setStatus] = useState("idle"); // idle|searching|empty|error
   const [chosen, setChosen] = useState(null);
-  const [scopeDay, setScopeDay] = useState(false);
   const [savedStop, setSavedStop] = useState(null);
   const resultRef = useRef(null);
   const inputRef = useRef(null);
   const panelRef = useRef(null);
 
-  const sameDayNoLocation = useMemo(
-    () =>
-      photo.dayKey && photo.dayKey !== "unknown"
-        ? dayPhotos.filter((p) => !p.gps && !(p.linkedStopIds || []).length)
-        : [photo],
-    [dayPhotos, photo]
-  );
   const existingStops = useMemo(() => {
     const dayIds = new Set(dayPhotos.map((p) => p.id));
     return state.stops
       .filter((stop) => !(stop.photoIds || []).length || (stop.photoIds || []).some((id) => dayIds.has(id)))
       .slice(0, 8);
   }, [state.stops, dayPhotos]);
-  const fixedTargetPhotos = targetPhotoIds?.length
-    ? state.photos.filter((item) => targetPhotoIds.includes(item.id))
-    : null;
-  const targetPhotos = fixedTargetPhotos?.length
-    ? fixedTargetPhotos
-    : scopeDay && sameDayNoLocation.length > 1 ? sameDayNoLocation : [photo];
+  const targetPhotos = [photo];
 
   useEffect(() => {
     if (!open) return undefined;
@@ -82,9 +69,8 @@ export default function PlaceAssigner({ photo, dayPhotos = [], buttonLabel = nul
   const assignStop = (stop) => {
     dispatch({ type: "ADD_STOP", stop });
     toast.success(t("assign.toast_saved", stop.name, stop.photoIds.length));
-    setSavedStop(stop);
     anchorCurrentPhoto();
-    onSaved?.(stop);
+    if (onSaved) { onSaved(stop); setOpen(false); } else setSavedStop(stop);
     setChosen(null);
     setResults([]);
     setQuery("");
@@ -115,15 +101,14 @@ export default function PlaceAssigner({ photo, dayPhotos = [], buttonLabel = nul
     );
     dispatch({ type: "UPDATE_STOP", stop: { ...stop, photoIds } });
     toast.success(t("assign.toast_saved", stop.name, targetPhotos.length));
-    setSavedStop({ ...stop, photoIds });
     anchorCurrentPhoto();
-    onSaved?.({ ...stop, photoIds });
+    if (onSaved) { onSaved({ ...stop, photoIds }); setOpen(false); } else setSavedStop({ ...stop, photoIds });
   };
 
   if (savedStop) {
     return (
       <div className="mt-3 rounded-2xl border border-vintago-moss/30 bg-vintago-moss/10 p-4" role="status">
-        <p className="font-semibold text-vintago-ink">{t("proposal.saved", savedStop.name)}</p>
+        <p className="font-semibold text-vintago-ink">{t("place.saved", savedStop.name)}</p>
         <PlacePropagationOffer photo={photo} stop={savedStop} excludeIds={savedStop.photoIds || []} />
       </div>
     );
@@ -152,29 +137,6 @@ export default function PlaceAssigner({ photo, dayPhotos = [], buttonLabel = nul
     >
       <div className="text-lg font-semibold text-vintago-ink">{t("assign.title")}</div>
       <p className="mt-1 text-sm leading-relaxed text-vintago-ink-soft">{t("assign.intro")}</p>
-
-      {!fixedTargetPhotos && sameDayNoLocation.length > 1 && (
-        <div className="mt-3 grid grid-cols-1 gap-2" role="radiogroup">
-          <label className="flex min-h-[44px] items-center gap-2 rounded-xl bg-vintago-surface-container px-3 py-2 text-sm text-vintago-ink">
-            <input
-              type="radio"
-              name={`scope-${photo.id}`}
-              checked={!scopeDay}
-              onChange={() => setScopeDay(false)}
-            />
-            {t("assign.scope_one")}
-          </label>
-          <label className="flex min-h-[44px] items-center gap-2 rounded-xl bg-vintago-surface-container px-3 py-2 text-sm text-vintago-ink">
-            <input
-              type="radio"
-              name={`scope-${photo.id}`}
-              checked={scopeDay}
-              onChange={() => setScopeDay(true)}
-            />
-            {t("assign.scope_day", sameDayNoLocation.length)}
-          </label>
-        </div>
-      )}
 
       <form onSubmit={runSearch} className="mt-3">
         <label className="block text-sm font-medium text-vintago-ink-soft" htmlFor={`place-q-${photo.id}`}>

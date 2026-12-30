@@ -5,18 +5,18 @@
  *   in the background (stale-while-revalidate).
  * - Page navigations: network-first, falling back to the cached app shell
  *   when offline, so the installed app still opens without a connection.
- * - Everything else (map tiles, geocoding/recognition APIs, model files,
+ * - Everything else (map tiles, geocoding APIs,
  *   fonts, any cross-origin request, any non-GET request): network-only.
  *   The service worker never caches API responses or user data; photos and
  *   trips already live in the browser storage managed by the app itself.
  *
  * Updates: bump CACHE_VERSION when this file's logic changes. A new worker
  * activates immediately (skipWaiting + clients.claim) and deletes old
- * caches; the page does NOT force-reload, so an update never interrupts
+ * caches (including the obsolete vintago-dino-v1 model cache); the page does NOT force-reload, so an update never interrupts
  * someone mid-flow. New hashed assets are picked up on the next navigation
  * because navigations are network-first.
  */
-const CACHE_VERSION = "v1";
+const CACHE_VERSION = "v2";
 const STATIC_CACHE = `vintago-static-${CACHE_VERSION}`;
 const SHELL_URLS = [
   "./",

@@ -1,5 +1,5 @@
 import { Link, useLocation } from "react-router-dom";
-import { ArrowRight, CalendarRange, Check, ChevronRight, Home as HomeIcon, ImagePlus, Map as MapIcon, ScanSearch, TriangleAlert } from "lucide-react";
+import { ArrowRight, CalendarRange, Check, ChevronRight, Home as HomeIcon, ImagePlus, Map as MapIcon, MapPin, TriangleAlert } from "lucide-react";
 import UploadDropzone from "@/components/UploadDropzone";
 import PhotoProcessingState from "@/components/PhotoProcessingState";
 import HomeSettings from "@/components/HomeSettings";
@@ -67,7 +67,7 @@ export default function Home() {
             {[
               [CalendarRange, t("home.benefit_trips_title"), t("home.benefit_trips_body")],
               [MapIcon, t("home.benefit_map_title"), t("home.benefit_map_body")],
-              [ScanSearch, t("home.benefit_places_title"), t("home.benefit_places_body")],
+              [MapPin, t("home.benefit_places_title"), t("home.benefit_places_body")],
             ].map(([Icon, title, body]) => (
               <article key={title} className="rounded-3xl border border-vintago-border/60 bg-vintago-surface p-4 sm:p-5">
                 <Icon size={22} className="text-vintago-terracotta" aria-hidden="true" />

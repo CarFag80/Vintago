@@ -58,17 +58,14 @@ test("upload result names destination and CTA selects that trip and photo", () =
   expect(card).toContain("ring-vintago-moss/30");
 });
 
-test("unnamed context recognition has honest no-proposal state, never placeholder name", () => {
-  const panel = read("src/components/DinoPanel.jsx");
-  expect(panel).not.toContain('t("dino.photo_area")');
-  expect(panel).toContain("name: isRealPlaceName(proposedArea.name) ? proposedArea.name.trim() : null");
-  expect(panel).toContain('t("dino.use_context_area")');
-  expect(panel).toContain('t("dino.radius_from_there")');
-  expect(panel).toContain('t("dino.no_proposal_title")');
-  expect(panel).toContain("<PlaceAssigner");
-  expect(panel).toContain('t("proposal.leave_for_now")');
+test("manual place search is focused and no recognition panel remains", () => {
+  const assigner = read("src/components/PlaceAssigner.jsx");
+  expect(assigner).toContain("inputRef.current?.focus({ preventScroll: true })");
+  expect(assigner).toContain('panelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })');
+  expect(assigner).toContain("setTimeout(focusSearch, 380)");
+  expect(assigner).not.toContain("scopeDay");
   const translations = read("src/i18n/translations.js");
-  expect(translations).toContain("Non ho trovato un luogo da proporre per questa foto.");
-  expect(translations).toContain("Quanto lontano da lì?");
-  expect(translations).not.toMatch(/^\s+photo_area:/m);
+  expect(translations).toContain("entro 3 ore");
+  expect(translations).not.toContain("dino:");
+  expect(translations).not.toContain("Riconoscimento sperimentale");
 });

@@ -22,7 +22,6 @@ import {
   mapFitSignature,
   mapPointsForActiveTrip,
   photosForContext,
-  proposalPointsForActiveTrip,
   routePointsForContext,
   stopsForContext,
 } from "@/lib/activeTripMap";
@@ -41,7 +40,6 @@ const ICONS = {
   confirmed: buildIcon("confirmed"),
   unconfirmed: buildIcon("unconfirmed"),
   stop: buildIcon("stop"),
-  proposal: buildIcon("proposal"),
 };
 
 function MapClickHandler({ onClick }) {
@@ -104,10 +102,6 @@ export default function JourneyMap({ onMapClick, drawRoute = false, selectedStop
     [tripPhotos, linkedPhotoIds]
   );
 
-  const proposalPoints = useMemo(
-    () => proposalPointsForActiveTrip(tripPhotos),
-    [tripPhotos]
-  );
 
   const routePoints = useMemo(() => {
     if (!drawRoute || (focused && !focused.isActiveTrip)) return [];
@@ -195,56 +189,6 @@ export default function JourneyMap({ onMapClick, drawRoute = false, selectedStop
                     {t("confirm_stop.popup_button")}
                   </button>
                 )}
-              </div>
-            </Popup>
-          </Marker>
-        ))}
-
-        {proposalPoints.map((point) => (
-          <Marker key={point.id} position={[point.lat, point.lng]} icon={ICONS.proposal}>
-            <Popup>
-              <div className="w-[min(240px,calc(100vw-4rem))] p-3">
-                <div className="text-xs font-semibold uppercase tracking-[0.14em] text-amber-800">
-                  {t("map.popup_proposed")}
-                </div>
-                <div className="mt-1 break-words text-base font-medium text-vintago-ink">
-                  {point.name}
-                </div>
-                <p className="mt-2 text-sm text-vintago-ink-soft">
-                  {t("proposal.why_label")}: {t(`proposal.reason_${point.candidate.reasonCode || "weak"}`, point.proposal.areaName || "")}
-                </p>
-                <p className="mt-1 text-xs text-vintago-ink-soft">{t("proposal.not_in_route")}</p>
-                <button
-                  type="button"
-                  data-testid={`popup-confirm-proposal-${point.photoIds[0]}`}
-                  onClick={() => {
-                    dispatch({
-                      type: "ASSOCIATE_STOP",
-                      photoIds: point.photoIds,
-                      stop: {
-                        id: uid(),
-                        name: point.candidate.name,
-                        lat: point.candidate.lat,
-                        lng: point.candidate.lng,
-                        date: tripPhotos.find((photo) => photo.id === point.photoIds[0])?.dateTaken || null,
-                        source: "manual",
-                        locality: point.candidate.locality || null,
-                        municipality: point.candidate.municipality || point.candidate.locality || null,
-                        kind: point.candidate.kind || null,
-                        placeScope: point.candidate.matchBasis === "generic_fallback" ? "area" : "specific",
-                        confirmed: true,
-                        photoIds: point.photoIds,
-                      },
-                    });
-                    toast.success(t("proposal.saved", point.candidate.name));
-                  }}
-                  className="mt-3 flex min-h-[48px] w-full items-center justify-center rounded-full bg-vintago-moss px-4 py-2.5 text-sm font-medium text-white"
-                >
-                  {t("proposal.yes_save")}
-                </button>
-                <Link to="/photos" className="mt-2 flex min-h-[44px] w-full items-center justify-center rounded-full border border-vintago-border px-4 py-2 text-sm font-medium text-vintago-ink">
-                  {t("map.popup_correct_proposal")}
-                </Link>
               </div>
             </Popup>
           </Marker>

@@ -1,5 +1,5 @@
 // Pure journey state logic, kept free of React so it can be unit tested.
-import { isRealPlaceName, sanitizePlaceProposal } from "./placeProposal";
+import { isRealPlaceName } from "./placeNameValidation";
 
 export const initialJourneyState = {
   photos: [],
@@ -27,7 +27,6 @@ export function mergePhoto(existing, incoming) {
   const keepPreview =
     incoming.previewStatus === "unavailable" && existing.previewUrl;
   const manualDate = existing.dateSource === "manual" && existing.dateTaken;
-  const placeProposal = linkedStopIds.length > 0 ? null : sanitizePlaceProposal(existing.placeProposal) || sanitizePlaceProposal(incoming.placeProposal);
   return {
     ...existing,
     ...incoming,
@@ -53,13 +52,13 @@ export function mergePhoto(existing, incoming) {
     gps,
     exifStatus: gps ? "gps" : incoming.exifStatus || existing.exifStatus,
     linkedStopIds,
-    // A stripped re-import must not erase an unconfirmed recognition
-    // proposal; a saved place always wins over that hypothesis.
-    placeProposal,
+    // Legacy visual-recognition hypotheses are discarded; saved places,
+    // GPS and manual dates are preserved.
+    placeProposal: null,
     status:
       linkedStopIds.length > 0
         ? "confirmed"
-        : gps || placeProposal
+        : gps
           ? "needs_confirmation"
           : "unknown_location",
   };
@@ -83,7 +82,7 @@ function preferredStop(a, b) {
     if (stop.confirmed) value += 10;
     if (stop.placeScope === "specific") value += 8;
     if (stop.placeScope === "area" || stop.source === "generic_fallback") value -= 8;
-    if (stop.source === "manual" || stop.source === "dino") value += 5;
+    if (stop.source === "manual") value += 5;
     const name = normalizeStopName(stop.name);
     if (name && !/^(tappa|stop|luogo|place)\b/.test(name)) value += Math.min(name.length, 40) / 10;
     return value;
@@ -133,12 +132,11 @@ export function dedupeStops(photos = [], stops = []) {
     const chosenStop = chosen[0] ? cleanStops.find((stop) => stop.id === chosen[0]) : null;
     const confirmed = Boolean(chosenStop && chosenStop.confirmed !== false);
     const genericArea = Boolean(chosenStop && (chosenStop.placeScope === "area" || chosenStop.source === "generic_fallback"));
-    const proposal = confirmed && !genericArea ? null : sanitizePlaceProposal(photo.placeProposal);
     return {
       ...photo,
       linkedStopIds: chosen,
-      placeProposal: proposal,
-      status: proposal ? "needs_confirmation" : confirmed ? "confirmed" : photo.gps || chosen.length ? "needs_confirmation" : "unknown_location",
+      placeProposal: null,
+      status: confirmed ? "confirmed" : photo.gps || chosen.length ? "needs_confirmation" : "unknown_location",
     };
   });
   const finalStops = cleanStops.map((stop) => ({
@@ -230,7 +228,7 @@ export function journeyReducer(state, action) {
       return { ...state, photos: [], stops, corrections: { mergePairs: [], splitAt: [], movePhoto: {} }, titles: {}, activeTripKey: null, currentContext: null, updatedAt: new Date().toISOString() };
     }
     case "ASSOCIATE_STOP": {
-      // Recognition/manual association reuses an existing stop for the
+      // Manual association reuses an existing stop for the
       // same place instead of creating duplicates. The photo GPS is
       // deliberately preserved: associating a named stop is not a
       // request to overwrite the position read from the file.
@@ -329,37 +327,6 @@ export function journeyReducer(state, action) {
         };
       });
       return { ...state, stops, photos, updatedAt: new Date().toISOString() };
-    }
-    case "SET_PLACE_PROPOSAL": {
-      const proposal = sanitizePlaceProposal(action.proposal);
-      const photoIds = new Set(action.photoIds || []);
-      const normalize = (name) => String(name || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-      const canPropose = (photo) => {
-        const linked = state.stops.filter((stop) => (photo.linkedStopIds || []).includes(stop.id));
-        if (!linked.length) return true;
-        // A generic saved area can still receive a specific-place
-        // hypothesis; a specific saved place always wins.
-        return linked.every((stop) =>
-          stop.placeScope === "area" ||
-          stop.source === "generic_fallback" ||
-          (photo.placeMunicipality && normalize(stop.name) === normalize(photo.placeMunicipality))
-        );
-      };
-      const photos = state.photos.map((photo) =>
-        photoIds.has(photo.id) && canPropose(photo)
-          ? { ...photo, placeProposal: proposal, status: proposal ? "needs_confirmation" : (photo.linkedStopIds || []).length ? "confirmed" : photo.gps ? "needs_confirmation" : "unknown_location" }
-          : photo
-      );
-      return { ...state, photos, updatedAt: new Date().toISOString() };
-    }
-    case "CLEAR_PLACE_PROPOSAL": {
-      const photoIds = new Set(action.photoIds || []);
-      const photos = state.photos.map((photo) =>
-        photoIds.has(photo.id)
-          ? { ...photo, placeProposal: null, status: (photo.linkedStopIds || []).length ? "confirmed" : photo.gps ? "needs_confirmation" : "unknown_location" }
-          : photo
-      );
-      return { ...state, photos, updatedAt: new Date().toISOString() };
     }
     case "CLEAR_ALL":
       return { ...initialJourneyState, hydrated: true };

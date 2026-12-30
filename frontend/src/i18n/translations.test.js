@@ -19,6 +19,9 @@ test("home marketing copy is approved and equivalent in Italian and English", ()
   expect(translations.it.home.cta_add).toBe("Aggiungi le tue foto");
   expect(translations.en.home.title).toBe("Your photos remember the trip. Vintago rebuilds it.");
   expect(translations.en.home.cta_add).toBe("Add your photos");
-  expect(translations.it.home.benefit_places_title).toBe("Riconoscimento dei luoghi");
-  expect(translations.en.home.benefit_places_body).toBe("Even without a saved location");
+  expect(translations.it.home.benefit_places_title).toBe("GPS o luogo manuale");
+  expect(translations.en.home.benefit_places_body).toBe("Automatic with GPS, simple without it");
+  expect(translations.it.home.lede).toContain("entro 3 ore");
+  expect(translations.it.dino).toBeUndefined();
+  expect(translations.en.dino).toBeUndefined();
 });

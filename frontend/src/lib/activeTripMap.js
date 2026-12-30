@@ -189,3 +189,87 @@ export function routePointsForContext(context, aggregation, stops = []) {
   const trip = (aggregation?.trips || []).find((item) => item.key === context.key);
   return routePointsForActiveTrip(trip, stops);
 }
+
+// One numbering for the stop list and the numbered map pins. Stops are
+// ordered by their earliest linked photo (the order the trip was lived
+// and photographed), never by the stop record's own date/insertion
+// order, and each stop gets exactly one number even if the route
+// returns to it later or several photos share it.
+function photoTime(photo) {
+  const time = photo?.dateTaken ? new Date(photo.dateTaken).getTime() : NaN;
+  return Number.isFinite(time) ? time : null;
+}
+
+function distanceKm(a, b) {
+  if (!validPoint(a) || !validPoint(b)) return Infinity;
+  const rad = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * rad;
+  const dLng = (b.lng - a.lng) * rad;
+  const h = Math.sin(dLat / 2) ** 2 +
+    Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) ** 2;
+  return 6371 * 2 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+export function orderedNumberedStops(stops = [], photos = [], routePoints = []) {
+  const byId = new Map();
+  (stops || []).forEach((stop) => {
+    if (stop?.id && !byId.has(stop.id)) byId.set(stop.id, stop);
+  });
+  const routeIndex = new Map();
+  (routePoints || []).forEach((point, index) => {
+    if (point?.stopId && !routeIndex.has(point.stopId)) routeIndex.set(point.stopId, index);
+  });
+  const earliest = new Map();
+  (photos || []).forEach((photo) => {
+    const time = photoTime(photo);
+    if (time == null) return;
+    const linked = new Set([
+      ...(photo.linkedStopIds || []),
+      ...[...byId.values()].filter((stop) => (stop.photoIds || []).includes(photo.id)).map((stop) => stop.id),
+    ]);
+    linked.forEach((stopId) => {
+      if (!earliest.has(stopId) || time < earliest.get(stopId)) earliest.set(stopId, time);
+    });
+  });
+  const ordered = [...byId.values()].sort((a, b) => {
+    const ta = earliest.get(a.id);
+    const tb = earliest.get(b.id);
+    if (ta != null && tb != null && ta !== tb) return ta - tb;
+    if (ta != null && tb == null) return -1;
+    if (ta == null && tb != null) return 1;
+    const ra = routeIndex.get(a.id);
+    const rb = routeIndex.get(b.id);
+    if (ra != null && rb != null && ra !== rb) return ra - rb;
+    if (ra != null && rb == null) return -1;
+    if (ra == null && rb != null) return 1;
+    const da = a.date ? new Date(a.date).getTime() : NaN;
+    const db = b.date ? new Date(b.date).getTime() : NaN;
+    if (Number.isFinite(da) && Number.isFinite(db) && da !== db) return da - db;
+    return String(a.name || "").localeCompare(String(b.name || "")) ||
+      String(a.id).localeCompare(String(b.id));
+  });
+  // Pins at (nearly) the same coordinates would hide each other: give
+  // each a small pixel offset around the shared point so every number
+  // stays readable and tappable.
+  const clusters = [];
+  return ordered.map((stop, index) => {
+    let cluster = clusters.find((items) => distanceKm(items[0], stop) <= 0.03);
+    if (!cluster) {
+      cluster = [];
+      clusters.push(cluster);
+    }
+    const overlapIndex = cluster.length;
+    cluster.push(stop);
+    const angle = overlapIndex * (Math.PI * 2 / 6) - Math.PI / 2;
+    const radius = overlapIndex === 0 ? 0 : 18;
+    return {
+      ...stop,
+      displayNumber: index + 1,
+      overlapIndex,
+      pinOffset: {
+        x: Math.round(Math.cos(angle) * radius) || 0,
+        y: Math.round(Math.sin(angle) * radius) || 0,
+      },
+    };
+  });
+}

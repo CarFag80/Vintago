@@ -149,9 +149,45 @@ test("mobile/desktop layout and PWA shell stay intact without DINO", () => {
   expect(manifest.icons.length).toBeGreaterThanOrEqual(3);
 
   const sw = readRoot("public/service-worker.js");
-  expect(sw).toContain('const CACHE_VERSION = "v2"');
+  expect(sw).toContain('const CACHE_VERSION = "v3"');
   expect(sw).toContain("vintago-dino-v1");
   expect(sw).toContain('key.startsWith("vintago-") && key !== STATIC_CACHE');
   expect(sw).toContain("self.skipWaiting()");
   expect(sw).toContain("self.clients.claim()");
+});
+
+test("modals stay above Leaflet and delete confirmation omits filename", () => {
+  const bar = read("components/TripBar.jsx");
+  expect(bar).toContain("fixed inset-0 z-[1200]");
+  expect(bar).toContain("max-h-[88dvh]");
+  expect(bar).toContain("overflow-y-auto overscroll-contain");
+
+  const css = read("index.css");
+  expect(css).toContain(".leaflet-container");
+  expect(css).toContain("z-index: 0");
+  expect(css).toContain("isolation: isolate");
+
+  for (const file of ["components/ui/alert-dialog.jsx", "components/ui/dialog.jsx"]) {
+    const source = read(file);
+    expect(source).toContain("fixed inset-0 z-[1200]");
+    expect(source).toContain("z-[1200] grid max-h-[88dvh] overflow-y-auto overscroll-contain");
+    expect(source).not.toContain("z-50");
+  }
+
+  const alert = read("components/ui/alert-dialog.jsx");
+  expect(alert).toContain('"min-w-0 flex-1"');
+  expect(alert).toContain('"mt-2 min-w-0 flex-1 sm:mt-0"');
+
+  const translations = read("i18n/translations.js");
+  expect(translations).toContain('delete_one_title: "Elimina questa foto"');
+  expect(translations).toContain('delete_one_title: "Delete this photo"');
+  expect(translations).not.toContain('delete_one_title: (name)');
+
+  for (const file of ["components/JourneyMap.jsx", "components/TimelineDayCard.jsx"]) {
+    const source = read(file);
+    expect(source).toContain('t("photos_admin.delete_one_title")');
+    expect(source).toContain('t("photos_admin.delete_one_details"');
+    expect(source).not.toContain('delete_one_title",');
+  }
+  expect(read("components/JourneyMap.jsx")).not.toContain('title={photo.fileName}>{photo.fileName}</span>');
 });

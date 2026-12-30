@@ -3,16 +3,17 @@ import { useJourney } from "@/context/JourneyContext";
 import { useI18n } from "@/i18n/I18nContext";
 import { formatShortDate } from "@/lib/format";
 import PhotoPreview from "@/components/PhotoPreview";
-import { stopsForContext } from "@/lib/activeTripMap";
+import { orderedNumberedStops, routePointsForContext, stopsForContext } from "@/lib/activeTripMap";
 
 export default function StopsList({ onEdit, onFocus, compact = false }) {
   const { state, dispatch, aggregation, currentContext } = useJourney();
   const { t, locale } = useI18n();
-  const stops = [...stopsForContext(state.stops, state.photos, currentContext, aggregation)].sort((a, b) => {
-    const da = a.date ? new Date(a.date).getTime() : 0;
-    const db = b.date ? new Date(b.date).getTime() : 0;
-    return da - db;
-  });
+  const contextStops = stopsForContext(state.stops, state.photos, currentContext, aggregation);
+  const stops = orderedNumberedStops(
+    contextStops,
+    state.photos,
+    routePointsForContext(currentContext, aggregation, contextStops)
+  );
 
 
   if (stops.length === 0) {
@@ -28,14 +29,14 @@ export default function StopsList({ onEdit, onFocus, compact = false }) {
 
   return (
     <div className="space-y-3" data-testid="stops-list">
-      {stops.map((stop, idx) => (
+      {stops.map((stop) => (
         <div
           key={stop.id}
           className="bg-vintago-surface rounded-3xl border border-vintago-border/60 p-4 sm:p-5 flex items-start gap-4 group hover:shadow-md transition-shadow"
           data-testid={`stop-item-${stop.id}`}
         >
           <div className="shrink-0 w-10 h-10 rounded-2xl bg-vintago-terracotta text-white flex items-center justify-center font-semibold text-sm">
-            {idx + 1}
+            {stop.displayNumber}
           </div>
           <div className="flex-1 min-w-0">
             <div className="flex items-start justify-between gap-3">

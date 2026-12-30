@@ -167,14 +167,14 @@ export default function TripBar() {
       </section>
 
       {open && (
-        <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/45 p-0 sm:items-center sm:p-6" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setOpen(false); }}>
+        <div className="fixed inset-0 z-[1200] flex items-end justify-center bg-black/45 p-0 sm:items-center sm:p-6" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setOpen(false); }}>
           <div
             ref={dialogRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="context-selector-title"
             data-testid="context-selector"
-            className="max-h-[88vh] w-full max-w-2xl overflow-y-auto rounded-t-[2rem] bg-vintago-sand p-4 shadow-2xl sm:rounded-[2rem] sm:p-6"
+            className="max-h-[88dvh] w-full max-w-2xl overflow-y-auto overscroll-contain rounded-t-[2rem] bg-vintago-sand p-4 shadow-2xl sm:rounded-[2rem] sm:p-6"
           >
             <div className="flex items-center justify-between gap-3">
               <h2 id="context-selector-title" className="text-2xl font-semibold text-vintago-ink" style={{ fontFamily: "Outfit, sans-serif" }}>

@@ -262,7 +262,8 @@ export const translations = {
       delete_all_body: (stops) =>
         `Only the copies saved on this device are deleted: your original files are untouched.${stops > 0 ? ` Your ${stops} manual stop${stops === 1 ? "" : "s"} will stay, unlinked from the deleted photos.` : ""}`,
       delete_one: "Delete this photo",
-      delete_one_title: (name) => `Delete "${name}"?`,
+      delete_one_title: "Delete this photo",
+      delete_one_details: (date, place) => [date, place].filter(Boolean).join(" · "),
       delete_one_body:
         "Only the copy saved on this device is deleted: your original file is untouched. If this is the trip's only photo, the trip disappears too.",
       confirm_delete: "Yes, delete",
@@ -642,7 +643,8 @@ export const translations = {
       delete_all_body: (stops) =>
         `Si eliminano solo le copie salvate su questo dispositivo: i tuoi file originali non vengono toccati.${stops > 0 ? ` Le tue ${stops} tappe manuali resteranno, scollegate dalle foto eliminate.` : ""}`,
       delete_one: "Elimina questa foto",
-      delete_one_title: (name) => `Eliminare "${name}"?`,
+      delete_one_title: "Elimina questa foto",
+      delete_one_details: (date, place) => [date, place].filter(Boolean).join(" · "),
       delete_one_body:
         "Si elimina solo la copia salvata su questo dispositivo: il tuo file originale non viene toccato. Se è l'unica foto del viaggio, anche il viaggio sparisce.",
       confirm_delete: "Sì, elimina",

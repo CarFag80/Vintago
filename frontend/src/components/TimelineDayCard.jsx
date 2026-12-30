@@ -122,13 +122,14 @@ export default function TimelineDayCard({ dayKey, photos, defaultOpen = true, fo
                       <Trash2 size={18} />
                     </button>
                   </AlertDialogTrigger>
-                  <AlertDialogContent className="z-[1000] w-[calc(100vw-2rem)] max-w-md min-w-0 overflow-hidden [grid-template-columns:minmax(0,1fr)] bg-vintago-sand border border-vintago-border rounded-3xl">
+                  <AlertDialogContent className="z-[1200] w-[calc(100vw-2rem)] max-w-md min-w-0 overflow-x-hidden overflow-y-auto [grid-template-columns:minmax(0,1fr)] bg-vintago-sand border border-vintago-border rounded-3xl">
                     <AlertDialogHeader>
                       <AlertDialogTitle className="text-vintago-ink break-words">
-                        {t("photos_admin.delete_one_title", placeState.placeName || formatShortDate(p.dateTaken, locale))}
+                        {t("photos_admin.delete_one_title")}
                       </AlertDialogTitle>
-                      <AlertDialogDescription className="text-vintago-ink-soft leading-relaxed">
-                        {t("photos_admin.delete_one_body")}
+                      <AlertDialogDescription className="min-w-0 text-vintago-ink-soft leading-relaxed">
+                        <span className="block font-medium text-vintago-ink">{t("photos_admin.delete_one_details", formatShortDate(p.dateTaken, locale), placeState.placeName)}</span>
+                        <span className="mt-2 block">{t("photos_admin.delete_one_body")}</span>
                       </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>

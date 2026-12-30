@@ -43,7 +43,7 @@ test("Foto, Mappa and Riepilogo tabs/routes stay on desktop and mobile", () => {
   expect(nav).toContain("grid-cols-5");
   expect(nav).toContain("lg:hidden");
   expect(nav).toContain('aria-current={isActive ? "page" : undefined}');
-  expect(nav).toContain("min-h-[56px]");
+  expect(nav).toContain("h-12 min-h-[48px]");
 });
 
 test("current photo stays anchored after focus, search and save", () => {
@@ -169,7 +169,7 @@ test("Map has no delete action anywhere; Foto keeps confirmed deletion", () => {
 
 test("mobile/desktop layout and PWA shell stay intact without DINO", () => {
   const css = read("index.css");
-  expect(css).toContain("--vintago-tabbar-height: 56px");
+  expect(css).toContain("--vintago-tabbar-height: 48px");
   expect(css).toContain("env(safe-area-inset-bottom");
   expect(css).not.toContain("vintago-marker-pin.proposal");
 

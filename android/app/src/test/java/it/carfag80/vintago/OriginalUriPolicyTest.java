@@ -13,6 +13,14 @@ public class OriginalUriPolicyTest {
         assertFalse(OriginalUriPolicy.isMediaStoreAuthority("com.android.externalstorage.documents"));
     }
 
+    @Test public void resolvesPhotoPickerMediaId() {
+        assertTrue(OriginalUriPolicy.isPhotoPickerAuthority(
+                "com.android.providers.media.photopicker"));
+        assertEquals("11290", OriginalUriPolicy.mediaIdFromPickerPath(
+                "/picker/0/com.android.providers.media.photopicker/media/11290"));
+        assertNull(OriginalUriPolicy.mediaIdFromPickerPath("/picker/0/media"));
+    }
+
     @Test public void extractsImageMediaId() {
         assertEquals("12345", OriginalUriPolicy.mediaIdFromDocumentId("image:12345"));
         assertNull(OriginalUriPolicy.mediaIdFromDocumentId("video:12345"));

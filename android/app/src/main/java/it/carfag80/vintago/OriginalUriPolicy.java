@@ -8,6 +8,19 @@ final class OriginalUriPolicy {
         return "media".equals(authority);
     }
 
+    static boolean isPhotoPickerAuthority(String authority) {
+        return authority != null && authority.endsWith(".photopicker");
+    }
+
+    static String mediaIdFromPickerPath(String path) {
+        if (path == null) return null;
+        String[] parts = path.split("/");
+        for (int i = parts.length - 1; i > 0; i--) {
+            if ("media".equals(parts[i - 1]) && parts[i].matches("[0-9]+")) return parts[i];
+        }
+        return null;
+    }
+
     static String mediaIdFromDocumentId(String documentId) {
         if (documentId == null) return null;
         String[] parts = documentId.split(":", 2);

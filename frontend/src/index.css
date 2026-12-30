@@ -62,7 +62,7 @@ h6 {
         --vintago-ink: #2d2926;
         --vintago-ink-soft: #4a4542;
         --vintago-topbar-height: 5rem;
-        --vintago-tabbar-height: 56px;
+        --vintago-tabbar-height: 48px;
         --vintago-safe-area-bottom: env(safe-area-inset-bottom, 0px);
         /* Fixed mobile tab bar only; each page adds its own 24px
            breathing room (pb-6), so the last content ends

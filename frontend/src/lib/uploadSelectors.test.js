@@ -10,7 +10,7 @@ test("phone offers archive and gallery as two clear multi-photo choices", () => 
   expect(upload).toContain('"upload-button-compact-archive"');
   expect(upload).toContain('"upload-button-compact-gallery"');
   expect(upload).toContain('t("upload.archive_hint")');
-  expect(upload).toContain('t("upload.gallery_hint")');
+  expect(upload).toContain('t(isNativeAndroid ? "upload.gallery_hint_native" : "upload.gallery_hint")');
   expect(upload).not.toContain("showDirectoryPicker");
   expect(upload).not.toContain("collectDirectoryPhotos");
   expect(upload).not.toContain("savePhotoDirectoryHandle");
@@ -50,6 +50,7 @@ test("native labels use direct gallery and file selectors", () => {
 });
 
 test("selector labels are simple in Italian and English", () => {
+  const upload = read("src/components/UploadDropzone.jsx");
   const translations = read("src/i18n/translations.js");
   expect(translations).toContain('gallery: "Scegli da Galleria"');
   expect(translations).toContain('archive: "Scegli da archivio"');
@@ -57,6 +58,8 @@ test("selector labels are simple in Italian and English", () => {
   expect(translations).toContain('archive: "Choose from files"');
   expect(translations).toContain("Puoi scegliere più foto insieme dai file originali.");
   expect(translations).toContain("Puoi scegliere più foto insieme. Su Android il luogo può non arrivare da nessuna delle due scelte");
+  expect(translations).toContain("Puoi scegliere più foto insieme dalla Galleria.");
+  expect(upload).toContain('window.location.hostname === "vintago.local"');
   expect(translations).toContain("Pick several photos at once from the original files.");
 });
 

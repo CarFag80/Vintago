@@ -1,4 +1,4 @@
-import { detectFileKind, extractZipImages, listZipEntries } from "./photoFiles";
+import { detectFileKind, extractZipImages, inferFileKind, listZipEntries, readFileKind } from "./photoFiles";
 
 test("detects image kinds by signature, rejects others", () => {
   expect(detectFileKind(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]))).toBe("jpeg");
@@ -74,4 +74,20 @@ test("extracts images from a ZIP and ignores non-images", async () => {
   expect(images).toHaveLength(1);
   expect(images[0].name).toBe("IMG_1.jpg");
   expect(skipped).toEqual(["notes.txt"]);
+});
+
+test("Photo Picker JPEG with unreadable head is not unsupported", async () => {
+  const pickerFile = {
+    name: "11290.jpg",
+    type: "image/jpeg",
+    slice: () => ({ arrayBuffer: async () => new ArrayBuffer(0) }),
+  };
+  expect(inferFileKind(pickerFile)).toBe("jpeg");
+  await expect(readFileKind(pickerFile)).resolves.toBe("jpeg");
+  const brokenPickerFile = {
+    name: "11290.jpg",
+    type: "",
+    slice: () => ({ arrayBuffer: async () => { throw new Error("unreadable"); } }),
+  };
+  await expect(readFileKind(brokenPickerFile)).resolves.toBe("jpeg");
 });

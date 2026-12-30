@@ -77,7 +77,7 @@ export const translations = {
       gallery: "Choose from Gallery",
       gallery_warning: "Some pickers and apps provide reduced copies without a location; original files are safer.",
       originals_hint: "Best for keeping the place",
-      gallery_hint: "Pick several photos at once. On Android the place may not arrive from either choice: you can set it once afterwards.", indicate_place: "Set the place",
+      gallery_hint: "Pick several photos at once. On Android the place may not arrive from either choice: you can set it once afterwards.", gallery_hint_native: "Pick several photos at once from the Gallery.", indicate_place: "Set the place",
       add_originals: "Add originals",
       toast_rejected_names: (names) => `Not supported: ${names}`,
       toast_updated: (n) => `${n} photo${n === 1 ? "" : "s"} updated.`,
@@ -102,6 +102,7 @@ export const translations = {
           ? "Android did not pass this photo’s place to Vintago."
           : "Android did not pass these photos’ place to Vintago.")
         : `Place saved for ${found} photo${found === 1 ? "" : "s"}. ${missing} still need${missing === 1 ? "s" : ""} a place.`,
+      done_missing_place_native: (found, missing) => found === 0 ? (missing === 1 ? "This photo has no saved place." : "These photos have no saved place.") : `Place saved for ${found} photo${found === 1 ? "" : "s"}. ${missing} still need${missing === 1 ? "s" : ""} a place.`,
       done_missing_date: (n) => `${n} photo${n === 1 ? " has" : "s have"} no readable date.`,
       done_next: "Next step: check the photos, then see them on the map.",
       done_next_missing_place: (n) => n === 1
@@ -469,7 +470,7 @@ export const translations = {
       gallery: "Scegli da Galleria",
       gallery_warning: "Alcuni selettori e app forniscono copie ridotte senza posizione; i file originali sono più sicuri.",
       originals_hint: "Meglio per mantenere il luogo",
-      gallery_hint: "Puoi scegliere più foto insieme. Su Android il luogo può non arrivare da nessuna delle due scelte: lo indichi dopo, una volta.", indicate_place: "Indica il luogo",
+      gallery_hint: "Puoi scegliere più foto insieme. Su Android il luogo può non arrivare da nessuna delle due scelte: lo indichi dopo, una volta.", gallery_hint_native: "Puoi scegliere più foto insieme dalla Galleria.", indicate_place: "Indica il luogo",
       add_originals: "Aggiungi originali",
       toast_rejected_names: (names) => `Non supportati: ${names}`,
       toast_updated: (n) => `${n} foto aggiornat${n === 1 ? "a" : "e"}.`,
@@ -494,6 +495,7 @@ export const translations = {
           ? "Android non ha passato a Vintago il luogo di questa foto."
           : "Android non ha passato a Vintago il luogo di queste foto.")
         : `Luogo salvato per ${found} foto. Per ${missing} manca ancora.`,
+      done_missing_place_native: (found, missing) => found === 0 ? (missing === 1 ? "Questa foto non ha un luogo salvato." : "Queste foto non hanno un luogo salvato.") : `Luogo salvato per ${found} foto. Per ${missing} manca ancora.`,
       done_missing_date: (n) => `${n} foto non ${n === 1 ? "ha" : "hanno"} una data leggibile.`,
       done_next: "Prossimo passo: controlla le foto, poi vedile sulla mappa.",
       done_next_missing_place: (n) => n === 1

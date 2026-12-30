@@ -32,6 +32,7 @@ test("parses Photon results into tappable places", () => {
       lat: 42.2,
       lng: 12.71,
       kind: "locality",
+      address: "",
     },
   ]);
 });
@@ -220,4 +221,131 @@ test("searchPlaces asks equivalent Roma/Rome forms and merges duplicates", async
   expect(results[0]).toMatchObject({ name: "Roma", kind: "locality" });
   expect(results[0].detail).toContain("Lazio");
   expect(results.filter((result) => result.name === "Roma")).toHaveLength(1);
+});
+
+import { buildFallbackPlaceSearchUrl, derivePlaceSearchBias } from "./placeSearch";
+
+const FARA = { name: "Fara in Sabina", lat: 42.21, lng: 12.72 };
+const viaDelCorso = [
+  { name: "Via del Corso", detail: "Bologna, Emilia-Romagna, Italia", locality: "Bologna", lat: 44.4949, lng: 11.3426, kind: "street" },
+  { name: "Via del Corso", detail: "Firenze, Toscana, Italia", locality: "Firenze", lat: 43.7731, lng: 11.2558, kind: "street" },
+  { name: "Via del Corso", detail: "Roma, Lazio, Italia", locality: "Roma", lat: 41.9028, lng: 12.4964, kind: "street" },
+];
+
+test("Via del Corso from home in Fara in Sabina ranks Roma first", () => {
+  const biasPoints = derivePlaceSearchBias({ home: FARA });
+  const results = rankPlaceResults(viaDelCorso, "Via del Corso", "it", { biasPoints });
+  expect(results[0]).toMatchObject({ name: "Via del Corso", locality: "Roma" });
+  expect(results[0].detail).toContain("Lazio");
+});
+
+test("explicit far city beats home bias", () => {
+  const biasPoints = derivePlaceSearchBias({ home: FARA });
+  const results = rankPlaceResults(viaDelCorso, "Via del Corso Bologna", "it", { biasPoints });
+  expect(results[0].locality).toBe("Bologna");
+});
+
+test("Roma and Rome rank Italian capital before Rome abroad with Fara bias", () => {
+  const biasPoints = derivePlaceSearchBias({ home: FARA });
+  const candidates = [
+    { name: "Rome", detail: "Georgia, Stati Uniti d'America", locality: "Rome", lat: 34.257, lng: -85.164, kind: "locality", importance: 0.45 },
+    { name: "Roma", detail: "Lazio, Italia", locality: "Roma", lat: 41.9028, lng: 12.4964, kind: "locality", importance: 0.9 },
+  ];
+  expect(rankPlaceResults(candidates, "Roma", "it", { biasPoints })[0].name).toBe("Roma");
+  expect(rankPlaceResults(candidates, "Rome", "it", { biasPoints })[0].name).toBe("Roma");
+});
+
+test("trip abroad drops distant home bias", () => {
+  const biasPoints = derivePlaceSearchBias({
+    home: FARA,
+    photos: [{ id: "p1", gps: { lat: 48.85661, lng: 2.35222 }, dateTaken: "2026-12-30T10:00:00Z" }],
+    photo: { id: "p2", dateTaken: "2026-12-30T11:00:00Z" },
+  });
+  expect(biasPoints.some((point) => point.source === "home")).toBe(false);
+  expect(biasPoints[0]).toMatchObject({ lat: 48.86, lng: 2.35 });
+  const results = rankPlaceResults([
+    { name: "Rue de la Paix", detail: "Roma, Lazio, Italia", locality: "Roma", lat: 41.9, lng: 12.5, kind: "street" },
+    { name: "Rue de la Paix", detail: "Parigi, Francia", locality: "Parigi", lat: 48.869, lng: 2.331, kind: "street" },
+  ], "Rue de la Paix", "it", { biasPoints });
+  expect(results[0].locality).toBe("Parigi");
+});
+
+test("search URLs carry only coarse bias and Nominatim preference is not bounded", () => {
+  const biasPoints = derivePlaceSearchBias({ photo: { gps: { lat: 42.213456, lng: 12.723456 } } });
+  const photon = buildPlaceSearchUrl("Via del Corso", "it", { biasPoints });
+  const nominatim = buildFallbackPlaceSearchUrl("Via del Corso", "it", { biasPoints });
+  expect(photon).toContain("lat=42.21");
+  expect(photon).toContain("lon=12.72");
+  expect(photon).not.toContain("42.213456");
+  expect(nominatim).toContain("viewbox=");
+  expect(nominatim).toContain("bounded=0");
+});
+
+test.each([
+  ["Trinità dei Monti", "Trinità dei Monti"],
+  ["Scalinata di Trinità dei Monti", "Trinità dei Monti"],
+  ["Piazza Colonna", "Piazza Colonna"],
+  ["Altare della Patria", "Vittoriano"],
+  ["Colosseo", "Colosseo"],
+])("precise monument %s ranks exact place first with Roma/Fara bias", (query, expected) => {
+  const biasPoints = derivePlaceSearchBias({ home: FARA });
+  const candidates = [
+    { name: "Roma", detail: "Lazio, Italia", locality: "Roma", lat: 41.9028, lng: 12.4964, kind: "locality", importance: 0.9 },
+    { name: `Via ${query}`, detail: "Bologna, Emilia-Romagna, Italia", locality: "Bologna", lat: 44.49, lng: 11.34, kind: "street" },
+    { name: "Piazza di Spagna", detail: "Roma, Lazio, Italia", locality: "Roma", lat: 41.9057, lng: 12.4823, kind: "place", importance: 0.7 },
+    { name: expected, detail: "Roma, Lazio, Italia", locality: "Roma", lat: 41.906, lng: 12.483, kind: "place", importance: 0.8 },
+  ];
+  expect(rankPlaceResults(candidates, query, "it", { biasPoints })[0].name).toBe(expected);
+});
+
+test("monument parse keeps street address, city, region and country", () => {
+  const results = parseFallbackPlaceResults([{
+    lat: "41.9060", lon: "12.4830", name: "Trinità dei Monti", class: "tourism", type: "attraction", importance: 0.8,
+    address: { road: "Piazza della Trinità dei Monti", house_number: "3", city: "Roma", state: "Lazio", country: "Italia" },
+  }], "Trinità dei Monti", "it", { biasPoints: derivePlaceSearchBias({ home: FARA }) });
+  expect(results[0]).toMatchObject({ name: "Trinità dei Monti", locality: "Roma", address: "Piazza della Trinità dei Monti 3" });
+  expect(results[0].detail).toContain("Roma");
+  expect(results[0].detail).toContain("Lazio");
+  expect(results[0].detail).toContain("Italia");
+});
+
+test.each([
+  ["Via del Corso 123 Roma", "Via del Corso 123", "Roma"],
+  ["10 Downing Street London", "10 Downing Street", "London"],
+  ["221B Baker Street London", "221B Baker Street", "London"],
+  ["1600 Amphitheatre Parkway Mountain View", "1600 Amphitheatre Parkway", "Mountain View"],
+  ["Champs-Élysées Paris", "Avenue des Champs-Élysées", "Paris"],
+  ["Shibuya Crossing Tokyo", "Shibuya Crossing", "Tokyo"],
+  ["Times Square New York", "Times Square", "New York"],
+])("global address/place %s ranks exact result first", (query, expected, city) => {
+  const results = rankPlaceResults([
+    { name: city, detail: "Elsewhere", locality: city, lat: 0, lng: 0, kind: "locality", importance: 0.9 },
+    { name: expected.replace(/\d+[A-Z]? ?/, ""), detail: "Other Town, Other Country", locality: "Other Town", lat: 1, lng: 1, kind: "street" },
+    { name: expected, detail: `${city}, Country`, locality: city, lat: 2, lng: 2, kind: query.includes("Square") || query.includes("Crossing") || query.includes("Champs") ? "place" : "street", importance: 0.6 },
+  ], query, "it", { biasPoints: derivePlaceSearchBias({ home: FARA }) });
+  expect(results[0].name).toBe(expected);
+});
+
+test("Piazza Colonna Roma importance beats nearer same-named squares", () => {
+  const results = rankPlaceResults([
+    { name: "Piazza Colonna", detail: "Tivoli, Lazio, Italia", locality: "Tivoli", lat: 41.97, lng: 12.80, kind: "place", importance: 0.053 },
+    { name: "Piazza Colonna", detail: "Orte, Lazio, Italia", locality: "Orte", lat: 42.46, lng: 12.39, kind: "place", importance: 0.067 },
+    { name: "Piazza Colonna", detail: "Roma, Lazio, Italia", locality: "Roma", lat: 41.9009, lng: 12.4798, kind: "place", importance: 0.441 },
+  ], "Piazza Colonna", "it", { biasPoints: derivePlaceSearchBias({ home: FARA }) });
+  expect(results[0].locality).toBe("Roma");
+});
+
+test("detail label has no Roma Capitale fragment", () => {
+  const results = parseFallbackPlaceResults([{
+    lat: "41.9028", lon: "12.4964", name: "Roma", class: "boundary", type: "administrative", importance: 0.9,
+    address: { city: "Roma", county: "Roma Capitale", state: "Lazio", country: "Italia" },
+  }], "Roma");
+  expect(results[0].detail).toBe("Lazio, Italia");
+});
+
+test("house-number search also asks street in named city as fallback", async () => {
+  const calls = [];
+  const fetchImpl = async (url) => { calls.push(decodeURIComponent(url)); return { ok: true, json: async () => (url.includes("photon") ? { features: [] } : []) }; };
+  await searchPlaces("Via del Corso 123 Roma", "it", fetchImpl);
+  expect(calls.some((url) => url.replace(/\+/g, " ").includes("q=Via del Corso Roma"))).toBe(true);
 });

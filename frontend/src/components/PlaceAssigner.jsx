@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { MapPin, Search } from "lucide-react";
 import { toast } from "sonner";
 import { useJourney } from "@/context/JourneyContext";
@@ -18,6 +18,7 @@ export default function PlaceAssigner({ photo, dayPhotos = [], buttonLabel = nul
   const [status, setStatus] = useState("idle"); // idle|searching|empty|error
   const [chosen, setChosen] = useState(null);
   const [scopeDay, setScopeDay] = useState(false);
+  const resultRef = useRef(null);
 
   const sameDayNoLocation = useMemo(
     () =>
@@ -39,6 +40,16 @@ export default function PlaceAssigner({ photo, dayPhotos = [], buttonLabel = nul
     ? fixedTargetPhotos
     : scopeDay && sameDayNoLocation.length > 1 ? sameDayNoLocation : [photo];
 
+  useEffect(() => {
+    if (!results.length && !chosen) return undefined;
+    const timer = setTimeout(() => resultRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 80);
+    return () => clearTimeout(timer);
+  }, [results, chosen]);
+
+  const anchorCurrentPhoto = () => setTimeout(() => {
+    document.getElementById(`timeline-photo-${photo.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, 80);
+
   const runSearch = async (e) => {
     e.preventDefault();
     setStatus("searching");
@@ -58,6 +69,7 @@ export default function PlaceAssigner({ photo, dayPhotos = [], buttonLabel = nul
     dispatch({ type: "ADD_STOP", stop });
     toast.success(t("assign.toast_saved", stop.name, stop.photoIds.length));
     setOpen(false);
+    anchorCurrentPhoto();
     onSaved?.(stop);
     setChosen(null);
     setResults([]);
@@ -90,6 +102,7 @@ export default function PlaceAssigner({ photo, dayPhotos = [], buttonLabel = nul
     dispatch({ type: "UPDATE_STOP", stop: { ...stop, photoIds } });
     toast.success(t("assign.toast_saved", stop.name, targetPhotos.length));
     setOpen(false);
+    anchorCurrentPhoto();
     onSaved?.({ ...stop, photoIds });
   };
 
@@ -168,7 +181,7 @@ export default function PlaceAssigner({ photo, dayPhotos = [], buttonLabel = nul
       {status === "error" && <p className="mt-2 text-sm text-red-700">{t("assign.search_error")}</p>}
 
       {results.length > 0 && !chosen && (
-        <div className="mt-3 space-y-2">
+        <div ref={resultRef} className="mt-3 scroll-mt-24 space-y-2">
           {results.map((r, i) => (
             <button
               key={`${r.lat}-${r.lng}-${i}`}
@@ -187,7 +200,7 @@ export default function PlaceAssigner({ photo, dayPhotos = [], buttonLabel = nul
       )}
 
       {chosen && (
-        <div className="mt-3 rounded-xl bg-vintago-moss/10 p-3 text-sm text-vintago-ink">
+        <div ref={resultRef} className="mt-3 scroll-mt-24 rounded-xl bg-vintago-moss/10 p-3 text-sm text-vintago-ink">
           <div className="text-xs uppercase tracking-wide text-vintago-ink-soft">{t("assign.chosen")}</div>
           <div className="mt-0.5 font-medium">
             {chosen.name}

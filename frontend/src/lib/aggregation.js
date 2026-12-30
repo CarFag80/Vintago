@@ -476,6 +476,8 @@ function titleEvidence(tripPhotos, visits, stopsById) {
       municipality,
       specificName,
       confirmed: pos.source === "stop",
+      isArea,
+      isManualArea: pos.stopSource === "manual" && isArea,
     });
   });
   return evidence;
@@ -523,8 +525,30 @@ function groupTitleEvidence(evidence) {
     const substantialLocalities = localities.filter(
       (entry) => entry.count >= 2 || entry.count / group.items.length >= 0.25
     );
+    const specificNames = new Set(
+      group.items
+        .map((item) => item.specificName)
+        .filter(Boolean)
+        .map(normalizeTitleName)
+    );
+    const hasManualArea = group.items.some((item) => item.isManualArea);
+    const leadingLocalityCoverage = localities.length
+      ? localities[0].count / group.items.length
+      : 0;
     let displayName;
     if (!localities.length) displayName = group.municipality;
+    else if (
+      group.municipality &&
+      !sameTitleName(localities[0].name, group.municipality) &&
+      !hasManualArea &&
+      (specificNames.size >= 2 || leadingLocalityCoverage < 0.5)
+    ) {
+      // Several precise stops in one comune title the trip with the
+      // comune/city (Roma), not with one district/locality (Colonna).
+      // Precise stops remain in subtitle/visits. A single manually
+      // chosen area (Farfa) is exempt and keeps its own name.
+      displayName = group.municipality;
+    }
     else if (substantialLocalities.length <= 1) displayName = localities[0].name;
     else displayName = group.municipality || localities[0].name;
     return {

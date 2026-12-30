@@ -23,9 +23,14 @@ test("desktop has one photo action and drag and drop", () => {
 test("native labels use direct gallery and file selectors", () => {
   const upload = read("src/components/UploadDropzone.jsx");
   expect(upload).toContain('accept="image/*"');
-  expect(upload).toContain('accept=".jpg,.jpeg,.jfif,.png,.webp,.heic,.heif,.avif"');
-  expect(upload).not.toContain('accept="*/*"');
-  expect(upload.match(/multiple/g)).toHaveLength(2);
+  // Archive must be a generic document picker: an image-filtered
+  // accept list routes Android to the Photo Picker, which redacts GPS.
+  expect(upload).toContain('accept="*/*"');
+  expect(upload).not.toContain('accept=".jpg,.jpeg,.jfif,.png,.webp,.heic,.heif,.avif"');
+  // Regression a43c7c9 (12 Dec): extension accept replaced the proven
+  // generic document picker from 3a2b645 and GPS stopped arriving.
+  expect(upload).not.toContain("showOpenFilePicker");
+  expect(upload.match(/multiple/g).length).toBeGreaterThanOrEqual(2);
   expect(upload).toContain("htmlFor={galleryId}");
   expect(upload).toContain("htmlFor={originalsId}");
   expect(upload).toContain('e.currentTarget.value = ""');
@@ -80,4 +85,15 @@ test("manual place search is focused and no recognition panel remains", () => {
   expect(translations).toContain("entro 3 ore");
   expect(translations).not.toContain("dino:");
   expect(translations).not.toContain("Riconoscimento sperimentale");
+});
+
+test("android gps redaction guidance is honest, no zip fallback", () => {
+  const upload = read("src/components/UploadDropzone.jsx");
+  const translations = read("src/i18n/translations.js");
+  expect(translations).toContain("DCIM › Camera");
+  expect(translations).toContain("Android può rimuovere il GPS");
+  expect(translations).toContain("Photo Picker redige i metadati di posizione");
+  expect(translations).not.toContain("ZIP");
+  expect(upload).not.toContain("upload-button-zip");
+  expect(translations).not.toContain("controlla anche che browser o app abbiano posizione esatta");
 });

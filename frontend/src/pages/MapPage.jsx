@@ -152,12 +152,16 @@ export default function MapPage() {
         <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_24rem]">
           <div className="min-w-0">
             <div className="mb-3 flex flex-wrap items-center gap-2" aria-label={t("map.legend_confirmed")}>
-              <span className="inline-flex max-w-full items-center gap-2 rounded-full border border-vintago-border/60 bg-vintago-surface px-3 py-1.5 text-xs font-medium leading-tight">
-                <span className="vintago-marker-pin confirmed shrink-0" style={{ width: 12, height: 12, borderWidth: 2 }} />
+              <span className="inline-flex max-w-full items-center gap-2 rounded-full border border-vintago-border/60 bg-vintago-surface px-3 py-1.5 text-xs font-medium leading-tight" data-testid="map-legend-confirmed">
+                <span className="vintago-legend-pin confirmed" aria-hidden="true">1</span>
                 <span className="min-w-0">{t("map.legend_confirmed")}</span>
               </span>
-              <span className="inline-flex max-w-full items-center gap-2 rounded-full border border-vintago-border/60 bg-vintago-surface px-3 py-1.5 text-xs font-medium leading-tight">
-                <span className="vintago-marker-pin stop shrink-0" style={{ width: 12, height: 12, borderWidth: 2 }} />
+              <span className="inline-flex max-w-full items-center gap-2 rounded-full border border-vintago-border/60 bg-vintago-surface px-3 py-1.5 text-xs font-medium leading-tight" data-testid="map-legend-unconfirmed">
+                <span className="vintago-legend-pin unconfirmed" aria-hidden="true">2</span>
+                <span className="min-w-0">{t("map.legend_unconfirmed")}</span>
+              </span>
+              <span className="inline-flex max-w-full items-center gap-2 rounded-full border border-vintago-border/60 bg-vintago-surface px-3 py-1.5 text-xs font-medium leading-tight" data-testid="map-legend-manual">
+                <span className="vintago-legend-pin manual" aria-hidden="true">3<span className="manual-badge">✎</span></span>
                 <span className="min-w-0">{t("map.legend_stop")}</span>
               </span>
             </div>

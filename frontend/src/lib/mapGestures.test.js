@@ -54,7 +54,29 @@ test("confirming a stop keeps page scroll anchored and returns gestures to the p
   expect(journeyMap).toContain("overflow-x-auto");
   expect(journeyMap).toContain("snap-x");
   expect(journeyMap).toContain('data-testid="map-place-panel-close"');
-  expect(journeyMap).toContain("sticky bottom-0");
+  expect(journeyMap).toContain("map-place-panel-action");
+  expect(journeyMap).not.toContain("max-h-[72dvh] overflow-y-auto overscroll-contain");
+  expect(journeyMap).toContain('block: "start"');
+  const css = read("src/index.css");
+  expect(css).toContain(".map-place-panel-action");
+  expect(css).toContain("bottom: calc(var(--vintago-bottom-reserve) + 0.75rem)");
   expect(journeyMap).toContain("setMapActive(false)");
   expect(journeyMap).toContain("window.scrollTo({ top: scrollY");
+});
+
+test("pin colours mean confirmation state, manual origin is ring and pencil", () => {
+  const journeyMap = read("src/components/JourneyMap.jsx");
+  expect(journeyMap).toContain('vintago-numbered-pin ${s.confirmed === false ? "unconfirmed" : "confirmed"}');
+  expect(journeyMap).toContain('s.source === "manual" ? " manual"');
+  expect(journeyMap).toContain("manual-badge");
+  expect(journeyMap).not.toContain("background:#B95C3E");
+  const css = read("src/index.css");
+  expect(css).toContain(".vintago-numbered-pin.confirmed { background: var(--vintago-moss); }");
+  expect(css).toContain(".vintago-numbered-pin.unconfirmed { background: #d97706; }");
+  expect(css).toContain(".vintago-marker-pin.unconfirmed");
+  const page = read("src/pages/MapPage.jsx");
+  expect(page).toContain('data-testid="map-legend-confirmed"');
+  expect(page).toContain('data-testid="map-legend-unconfirmed"');
+  expect(page).toContain('data-testid="map-legend-manual"');
+  expect(page).toContain('t("map.legend_unconfirmed")');
 });

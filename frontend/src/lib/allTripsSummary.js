@@ -48,6 +48,8 @@ export function buildAllTripsSummary(aggregation, stops = []) {
         stopId: stop.id,
         photoId: (stop.photoIds || []).find((id) => photos.some((photo) => photo.id === id)) || null,
         at: stop.date || null,
+        confirmed: stop.confirmed !== false,
+        source: stop.source || null,
       }));
     const gpsPoints = photos
       .filter((photo) => validPoint(photo.gps) && !(photo.linkedStopIds || []).length)
@@ -58,6 +60,8 @@ export function buildAllTripsSummary(aggregation, stops = []) {
         stopId: null,
         photoId: photo.id,
         at: photo.dateTaken || null,
+        confirmed: photo.status === "confirmed",
+        source: null,
       }));
     const seenTripPlaces = new Set();
     const tripPoints = [...stopPoints, ...gpsPoints]

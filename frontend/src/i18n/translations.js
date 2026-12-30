@@ -155,7 +155,7 @@ export const translations = {
         "Photos with a saved place appear on the map. Tap the map to add a place and link its photos.",
       toggle_stops: "Places",
       hide_stops: "Hide places",
-      legend_confirmed: "Confirmed",
+      legend_confirmed: "Confirmed", legend_unconfirmed: "To confirm",
       legend_stop: "Place added by you",
       tip_label: "Tip",
       tip_body:
@@ -548,7 +548,7 @@ export const translations = {
         "Le foto con il luogo salvato compaiono sulla mappa. Tocca la mappa per aggiungere un luogo e collegare le sue foto.",
       toggle_stops: "Luoghi",
       hide_stops: "Nascondi luoghi",
-      legend_confirmed: "Confermata",
+      legend_confirmed: "Confermata", legend_unconfirmed: "Da confermare",
       legend_stop: "Luogo aggiunto da te",
       tip_label: "Suggerimento",
       tip_body:

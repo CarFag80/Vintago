@@ -3,17 +3,16 @@ import path from "path";
 
 const read = (relative) => fs.readFileSync(path.join(process.cwd(), relative), "utf8");
 
-test("phone shows Camera folder first when supported, outside other options", () => {
+test("phone has one simple photo action, no Camera folder path", () => {
   const upload = read("src/components/UploadDropzone.jsx");
-  const directory = upload.indexOf('directoryLabel(primaryClass, "upload-button-directory")');
-  const archive = upload.indexOf('archiveLabel(secondaryClass, "upload-button-archive")');
-  expect(directory).toBeGreaterThan(-1);
-  expect(archive).toBeGreaterThan(directory);
-  expect(upload).toContain("window.showDirectoryPicker");
-  expect(upload).toContain("collectDirectoryPhotos");
-  expect(upload).toContain("savePhotoDirectoryHandle");
-  expect(upload).not.toContain("gallery_option");
-  expect(upload).not.toContain("upload.gallery_option_body");
+  expect(upload).toContain('galleryLabel(primaryClass, "upload-button-gallery", "upload.choose")');
+  expect(upload).toContain('"upload-button-compact-gallery"');
+  expect(upload).not.toContain("showDirectoryPicker");
+  expect(upload).not.toContain("collectDirectoryPhotos");
+  expect(upload).not.toContain("savePhotoDirectoryHandle");
+  expect(upload).not.toContain("upload-button-directory");
+  expect(upload).not.toContain("upload-button-archive");
+  expect(upload).not.toContain("upload.other_options");
 });
 
 test("desktop has one photo action and drag and drop", () => {
@@ -103,15 +102,15 @@ test("manual place search is focused and no recognition panel remains", () => {
   expect(translations).not.toContain("Riconoscimento sperimentale");
 });
 
-test("android gps redaction guidance is honest, no zip fallback", () => {
+test("android gps limit is brief, no zip or folder workaround", () => {
   const upload = read("src/components/UploadDropzone.jsx");
   const translations = read("src/i18n/translations.js");
-  expect(translations).toContain("DCIM › Camera");
-  expect(translations).toContain("Foto dalla cartella Camera");
-  expect(translations).toContain("Una volta sola: scegli DCIM › Camera");
+  expect(translations).toContain("Su Android il luogo può non arrivare: lo indichi dopo, una volta.");
+  expect(translations).toContain("Android può non passare il luogo della foto alle web app. Indicalo una volta per nome.");
+  expect(translations).not.toContain("Foto dalla cartella Camera");
+  expect(translations).not.toContain("DCIM › Camera");
   expect(translations).not.toContain("Photo Picker");
   expect(translations).not.toContain("File ricevuto da Vintago");
   expect(translations).not.toContain("ZIP");
   expect(upload).not.toContain("upload-button-zip");
-  expect(translations).not.toContain("controlla anche che browser o app abbiano posizione esatta");
 });

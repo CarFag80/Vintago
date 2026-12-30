@@ -77,6 +77,9 @@ test("no artificial empty tail: one tab-bar reserve, no stretched footer", () =>
   expect(css).toContain("--vintago-bottom-reserve: calc(var(--vintago-tabbar-height) + var(--vintago-safe-area-bottom))");
   expect(css).toContain(".app-main");
   expect(nav).toContain("app-tabbar");
+  expect(nav).toContain("app-tabbar fixed inset-x-0 bottom-0 z-50 grid grid-cols-5 border-t border-vintago-border/50 lg:hidden");
+  expect(css).toContain("background: rgb(252 250 248 / 0.72)");
+  expect(css).toContain("backdrop-filter: blur(14px) saturate(1.25)");
   for (const page of ["src/pages/Home.jsx", "src/pages/Timeline.jsx", "src/pages/MapPage.jsx", "src/pages/Summary.jsx"]) {
     const source = read(page);
     expect(source).not.toContain("pb-28");

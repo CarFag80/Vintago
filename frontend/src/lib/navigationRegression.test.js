@@ -119,19 +119,47 @@ test("temporal propagation is confirmed, excludable and limited to 3 hours", () 
   expect(card).toContain("<PlacePropagationOffer photo={p} stop={savedPlace.stop}");
 });
 
-test("map popup has no photo deletion; Foto keeps it", () => {
+test("Map has no delete action anywhere; Foto keeps confirmed deletion", () => {
   const map = read("components/JourneyMap.jsx");
   expect(map).not.toContain("popup-delete-photo");
-  expect(map).not.toContain('dispatch({ type: "REMOVE_PHOTO"');
-  expect(map).not.toContain('t("photos_admin.delete_one")');
   expect(map).not.toContain("renderPhotoDelete");
   // Place/date remain the popup headline; filename is one truncated line.
   expect(map).toContain("p.placeName || formatShortDate(p.dateTaken, locale)");
   expect(map).toContain('className="truncate text-xs text-vintago-ink-soft"');
 
+  // Every Map surface: page, pins/popups, stops list under the map,
+  // pending-place list and the manual stop form. No trash icon, no
+  // stop/photo delete dispatch, no delete test ids or labels.
+  for (const file of [
+    "pages/MapPage.jsx",
+    "components/JourneyMap.jsx",
+    "components/StopsList.jsx",
+    "components/ConfirmStopsList.jsx",
+    "components/ManualStopForm.jsx",
+  ]) {
+    const source = read(file);
+    expect(source).not.toContain("Trash2");
+    expect(source).not.toContain("DELETE_STOP");
+    expect(source).not.toContain("REMOVE_PHOTO");
+    expect(source).not.toContain("stop-delete");
+    expect(source).not.toContain('t("stops.delete")');
+    expect(source).not.toContain('t("photos_admin.delete_one")');
+  }
+
+  // Editing a stop from the Map list stays available.
+  const stops = read("components/StopsList.jsx");
+  expect(stops).toContain("stop-edit-${stop.id}");
+  expect(stops).toContain("onEdit(stop)");
+
+  // Foto keeps single-photo deletion, always behind confirmation.
   const card = read("components/TimelineDayCard.jsx");
+  expect(card).toContain("<AlertDialog>");
+  expect(card).toContain("remove-photo-${p.id}");
+  expect(card).toContain("remove-photo-confirm-${p.id}");
   expect(card).toContain('dispatch({ type: "REMOVE_PHOTO", id: p.id })');
   expect(card).toContain('t("photos_admin.delete_one")');
+  expect(card).toContain('t("photos_admin.confirm_delete")');
+  expect(card).toContain('t("common.cancel")');
 });
 
 test("mobile/desktop layout and PWA shell stay intact without DINO", () => {
@@ -147,7 +175,7 @@ test("mobile/desktop layout and PWA shell stay intact without DINO", () => {
   expect(manifest.icons.length).toBeGreaterThanOrEqual(3);
 
   const sw = readRoot("public/service-worker.js");
-  expect(sw).toContain('const CACHE_VERSION = "v5"');
+  expect(sw).toContain('const CACHE_VERSION = "v6"');
   expect(sw).toContain("vintago-dino-v1");
   expect(sw).toContain('key.startsWith("vintago-") && key !== STATIC_CACHE');
   expect(sw).toContain("self.skipWaiting()");

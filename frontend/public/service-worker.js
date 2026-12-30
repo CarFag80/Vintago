@@ -16,7 +16,7 @@
  * someone mid-flow. New hashed assets are picked up on the next navigation
  * because navigations are network-first.
  */
-const CACHE_VERSION = "v5";
+const CACHE_VERSION = "v6";
 const STATIC_CACHE = `vintago-static-${CACHE_VERSION}`;
 const SHELL_URLS = [
   "./",

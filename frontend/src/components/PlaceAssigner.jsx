@@ -3,15 +3,16 @@ import { MapPin, Search } from "lucide-react";
 import { toast } from "sonner";
 import { useJourney } from "@/context/JourneyContext";
 import { useI18n } from "@/i18n/I18nContext";
-import { searchPlaces } from "@/lib/placeSearch";
+import { derivePlaceSearchBias, searchPlaces } from "@/lib/placeSearch";
 import { uid } from "@/lib/format";
 import PlacePropagationOffer from "@/components/PlacePropagationOffer";
+import PlacePreview from "@/components/PlacePreview";
 
 // Assign a place by name to one photo. Nearby photos within 3 hours are
 // offered separately after saving. Only the typed name leaves the
-// device (Photon / OpenStreetMap search).
+// device; only a coarse ~1 km area is added to rank nearby results first.
 export default function PlaceAssigner({ photo, dayPhotos = [], buttonLabel = null, secondary = false, defaultOpen = false, onSaved = null }) {
-  const { state, dispatch } = useJourney();
+  const { state, dispatch, currentContextPhotos } = useJourney();
   const { t, locale } = useI18n();
   const [open, setOpen] = useState(defaultOpen);
   const [query, setQuery] = useState("");
@@ -57,7 +58,7 @@ export default function PlaceAssigner({ photo, dayPhotos = [], buttonLabel = nul
     setResults([]);
     setChosen(null);
     try {
-      const found = await searchPlaces(query, locale);
+      const found = await searchPlaces(query, locale, fetch, { biasPoints: derivePlaceSearchBias({ photo, photos: currentContextPhotos?.length ? currentContextPhotos : dayPhotos, stops: state.stops, home: state.home }) });
       setResults(found);
       setStatus(found.length ? "idle" : "empty");
     } catch {
@@ -189,16 +190,13 @@ export default function PlaceAssigner({ photo, dayPhotos = [], buttonLabel = nul
       {chosen && (
         <div ref={resultRef} className="mt-3 scroll-mt-24 rounded-xl bg-vintago-moss/10 p-3 text-sm text-vintago-ink">
           <div className="text-xs uppercase tracking-wide text-vintago-ink-soft">{t("assign.chosen")}</div>
-          <div className="mt-0.5 font-medium">
-            {chosen.name}
-            {chosen.detail ? <span className="font-normal text-vintago-ink-soft"> · {chosen.detail}</span> : null}
-          </div>
+          <div className="mt-1"><PlacePreview place={chosen} /></div>
           <div className="mt-3 flex flex-wrap gap-2">
             <button
               type="button"
               onClick={saveChosen}
               data-testid={`assign-save-${photo.id}`}
-              className="inline-flex min-h-[44px] items-center rounded-full bg-vintago-moss px-5 py-2.5 text-sm font-medium text-white"
+              className="inline-flex min-h-[52px] flex-1 items-center justify-center rounded-full bg-vintago-moss px-6 py-3 text-base font-semibold text-white"
             >
               {t("assign.save")}
             </button>

@@ -6,9 +6,10 @@ import { useJourney } from "@/context/JourneyContext";
 import { useI18n } from "@/i18n/I18nContext";
 import { uid } from "@/lib/format";
 import { toast } from "sonner";
-import { searchPlaces } from "@/lib/placeSearch";
+import { derivePlaceSearchBias, searchPlaces } from "@/lib/placeSearch";
 import { isRealPlaceName } from "@/lib/placeNameValidation";
 import PhotoPreview from "@/components/PhotoPreview";
+import PlacePreview from "@/components/PlacePreview";
 
 export default function ManualStopForm({ pendingLatLng, onClose, editingStop = null }) {
   const { state, dispatch, activeTrip, currentContextPhotos } = useJourney();
@@ -27,7 +28,7 @@ export default function ManualStopForm({ pendingLatLng, onClose, editingStop = n
     setPlaceStatus("searching");
     setPlaceResults([]);
     try {
-      const found = await searchPlaces(placeQuery, locale);
+      const found = await searchPlaces(placeQuery, locale, fetch, { biasPoints: derivePlaceSearchBias({ point: pendingLatLng || editingStop, photos: currentContextPhotos, stops: state.stops, home: state.home }) });
       setPlaceResults(found);
       setPlaceStatus(found.length ? "idle" : "empty");
     } catch {
@@ -205,6 +206,9 @@ export default function ManualStopForm({ pendingLatLng, onClose, editingStop = n
             </div>
           )}
         </div>
+        {selectedPlace && (
+          <div className="rounded-2xl bg-vintago-moss/10 p-3"><PlacePreview place={selectedPlace} /></div>
+        )}
         <div>
           <Label htmlFor="stop-name" className="text-sm font-medium text-vintago-ink-soft mb-1.5 block">
             {t("stop_form.name_label")}

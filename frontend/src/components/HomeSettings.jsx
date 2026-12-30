@@ -3,7 +3,7 @@ import { Home, Search } from "lucide-react";
 import { toast } from "sonner";
 import { useJourney } from "@/context/JourneyContext";
 import { useI18n } from "@/i18n/I18nContext";
-import { searchPlaces } from "@/lib/placeSearch";
+import { derivePlaceSearchBias, searchPlaces } from "@/lib/placeSearch";
 import { buildReverseGeocodeUrl, placeLabelFromNominatim } from "@/lib/placeNaming";
 
 const approx = (lat, lng) => ({ lat: Math.round(lat * 100) / 100, lng: Math.round(lng * 100) / 100 });
@@ -38,7 +38,7 @@ export default function HomeSettings() {
     event.preventDefault();
     setBusy(true); setSearchStatus("searching"); setResults([]);
     try {
-      const found = await searchPlaces(query, locale);
+      const found = await searchPlaces(query, locale, fetch, { biasPoints: derivePlaceSearchBias({ home: state.home }) });
       setResults(found);
       setSearchStatus(found.length ? "idle" : "empty");
     } catch { setResults([]); setSearchStatus("error"); }

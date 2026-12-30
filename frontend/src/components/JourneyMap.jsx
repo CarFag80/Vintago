@@ -125,7 +125,7 @@ export default function JourneyMap({ onMapClick, drawRoute = false, selectedStop
 
   return (
     <div
-      className={`relative w-full rounded-3xl overflow-hidden border border-vintago-border/60 shadow-sm ${heightClassName}`}
+      className={`relative z-0 isolate w-full rounded-3xl overflow-hidden border border-vintago-border/60 shadow-sm ${heightClassName}`}
       style={height ? { height } : undefined}
       data-testid="map-container"
     >

@@ -69,7 +69,7 @@ export default function AllTripsMap({ overview }) {
 
   return (
     <div
-      className="all-trips-map-frame relative w-full overflow-hidden rounded-3xl border border-vintago-border/60 shadow-sm"
+      className="all-trips-map-frame relative z-0 isolate w-full overflow-hidden rounded-3xl border border-vintago-border/60 shadow-sm"
       data-testid="all-trips-map"
     >
       <MapContainer center={center} zoom={5} dragging={false} touchZoom={false} doubleClickZoom={false} scrollWheelZoom={false} zoomControl keyboard={false} className="h-full w-full">

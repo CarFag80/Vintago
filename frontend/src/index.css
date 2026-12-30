@@ -336,6 +336,10 @@ input, select, textarea { min-width: 0; }
     height: clamp(15rem, calc(100dvh - 32rem), 30rem);
 }
 
+.all-trips-map-frame {
+    height: clamp(16rem, calc(100dvh - 30rem), 32rem);
+}
+
 @media (min-width: 1024px) {
     .map-page-frame {
         height: clamp(28rem, 62vh, 42rem);
@@ -343,5 +347,9 @@ input, select, textarea { min-width: 0; }
 
     .summary-map-frame {
         height: clamp(24rem, 55vh, 34rem);
+    }
+
+    .all-trips-map-frame {
+        height: clamp(26rem, 60vh, 38rem);
     }
 }

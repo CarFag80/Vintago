@@ -49,9 +49,6 @@ export default function ConfirmStopsList() {
               <div className="break-words text-sm font-medium text-vintago-ink">
                 {photo.placeName || formatShortDate(photo.dateTaken, locale)}
               </div>
-              <div className="truncate text-xs text-vintago-ink-soft" title={photo.fileName}>
-                {photo.fileName}
-              </div>
               <div className="mt-0.5 text-xs text-vintago-ink-soft">
                 {formatShortDate(photo.dateTaken, locale)} {formatTime(photo.dateTaken, locale)}{photo.placeName ? ` · ${photo.placeName}` : ""}
               </div>

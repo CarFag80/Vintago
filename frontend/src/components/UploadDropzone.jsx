@@ -17,6 +17,7 @@ export default function UploadDropzone({ compact = false }) {
   const [isDesktop, setIsDesktop] = useState(false);
   const [lastUpload, setLastUpload] = useState(null);
   const resultRef = useRef(null);
+  const originalsRef = useRef(null);
   useEffect(() => {
     const query = window.matchMedia("(min-width: 768px) and (pointer: fine)");
     const update = () => setIsDesktop(query.matches);
@@ -66,6 +67,13 @@ export default function UploadDropzone({ compact = false }) {
           dispatch({ type: "PROCESSING_PROGRESS", current });
         });
         const summary = results.length > 0 ? buildUploadSummary(results, state) : null;
+        if (summary) summary.received = results.map((photo) => ({
+          fileName: photo.fileName,
+          fileSize: photo.fileSize,
+          fileType: photo.fileType || "",
+          exifStatus: photo.exifStatus,
+          gps: Boolean(photo.gps),
+        }));
         if (results.length > 0) {
           // Upsert: re-importing a photo refreshes diagnosis/GPS and
           // preserves stop links instead of being skipped as duplicate.
@@ -102,6 +110,30 @@ export default function UploadDropzone({ compact = false }) {
     [handleFiles]
   );
 
+  const openArchivePicker = async () => {
+    // Chrome Android 132+ exposes the File System Access picker. Call it
+    // with no image-type filter: an image-filtered request can be routed to the
+    // Android Photo Picker, which hands the page a GPS-redacted copy.
+    // The generic document picker is the closest web equivalent of the
+    // native ACTION_OPEN_DOCUMENT path and is our best chance to receive
+    // the original DCIM bytes. Fall back to the generic file input.
+    if (typeof window.showOpenFilePicker === "function") {
+      try {
+        const handles = await window.showOpenFilePicker({
+          multiple: true,
+          excludeAcceptAllOption: false,
+        });
+        const files = await Promise.all(handles.map((handle) => handle.getFile()));
+        if (files.length) handleFiles(files);
+        return;
+      } catch (error) {
+        if (error?.name === "AbortError") return;
+        // Fall through to the document input below.
+      }
+    }
+    originalsRef.current?.click();
+  };
+
   const onPick = (e) => {
     const files = e.target.files;
     if (files?.length) handleFiles(files);
@@ -114,6 +146,7 @@ export default function UploadDropzone({ compact = false }) {
   const inputs = (
     <>
       <input
+        ref={originalsRef}
         id={originalsId}
         type="file"
         accept="*/*"
@@ -137,10 +170,10 @@ export default function UploadDropzone({ compact = false }) {
   );
 
   const archiveLabel = (className, testId, textKey = "upload.archive") => (
-    <label htmlFor={originalsId} className={className} data-testid={testId}>
+    <button type="button" onClick={openArchivePicker} className={className} data-testid={testId}>
       <FolderOpen size={18} className="pointer-events-none" />
       <span className="pointer-events-none">{t(textKey)}</span>
-    </label>
+    </button>
   );
   const galleryLabel = (className, testId) => (
     <label htmlFor={galleryId} className={className} data-testid={testId}>
@@ -209,13 +242,13 @@ export default function UploadDropzone({ compact = false }) {
           )
         ) : (
           <>
-            {galleryLabel(
-              "inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full bg-vintago-terracotta px-5 py-2.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-vintago-terracotta-light",
-              "upload-button-compact-gallery"
-            )}
             {archiveLabel(
-              "inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border border-vintago-border bg-white px-5 py-2.5 text-sm font-medium text-vintago-ink-soft transition-colors hover:bg-vintago-surface-container",
+              "inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full bg-vintago-terracotta px-5 py-2.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-vintago-terracotta-light",
               "upload-button-compact-archive"
+            )}
+            {galleryLabel(
+              "inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border border-vintago-border bg-white px-5 py-2.5 text-sm font-medium text-vintago-ink-soft transition-colors hover:bg-vintago-surface-container",
+              "upload-button-compact-gallery"
             )}
           </>
         )}
@@ -249,6 +282,11 @@ export default function UploadDropzone({ compact = false }) {
               {lastUpload.withoutPlace > 0 && (
                 <p className="mt-2 text-sm leading-relaxed text-vintago-ink-soft">
                   {t("upload.done_missing_place", lastUpload.withPlace, lastUpload.withoutPlace)}
+                </p>
+              )}
+              {lastUpload.withoutPlace > 0 && lastUpload.received?.length > 0 && (
+                <p className="mt-2 break-words text-xs text-vintago-ink-soft" data-testid="upload-received-diagnosis">
+                  {t("upload.received_diagnosis", lastUpload.received.map((file) => `${file.fileName} · ${Math.max(1, Math.round(file.fileSize / 1024))} KB${file.fileType ? ` · ${file.fileType}` : ""} · ${file.gps ? "GPS" : file.exifStatus}`).join(" | "))}
                 </p>
               )}
               <p className="mt-1 text-sm text-vintago-ink-soft">
@@ -325,12 +363,12 @@ export default function UploadDropzone({ compact = false }) {
         ) : (
           <div className="grid w-full max-w-md gap-3">
             <div>
-              {galleryLabel(primaryClass, "upload-button-gallery")}
-              <p className="mt-1.5 text-xs text-vintago-ink-soft">{t("upload.gallery_hint")}</p>
+              {archiveLabel(primaryClass, "upload-button-archive")}
+              <p className="mt-1.5 text-xs text-vintago-ink-soft">{t("upload.archive_hint")}</p>
             </div>
             <div>
-              {archiveLabel(secondaryClass, "upload-button-archive")}
-              <p className="mt-1.5 text-xs text-vintago-ink-soft">{t("upload.archive_hint")}</p>
+              {galleryLabel(secondaryClass, "upload-button-gallery")}
+              <p className="mt-1.5 text-xs text-vintago-ink-soft">{t("upload.gallery_hint")}</p>
             </div>
           </div>
         )}

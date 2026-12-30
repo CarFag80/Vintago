@@ -3,12 +3,12 @@ import path from "path";
 
 const read = (relative) => fs.readFileSync(path.join(process.cwd(), relative), "utf8");
 
-test("phone shows gallery first and archive second, outside other options", () => {
+test("phone shows archive first and gallery second, outside other options", () => {
   const upload = read("src/components/UploadDropzone.jsx");
-  const gallery = upload.indexOf('galleryLabel(primaryClass, "upload-button-gallery")');
-  const archive = upload.indexOf('archiveLabel(secondaryClass, "upload-button-archive")');
-  expect(gallery).toBeGreaterThan(-1);
-  expect(archive).toBeGreaterThan(gallery);
+  const archive = upload.indexOf('archiveLabel(primaryClass, "upload-button-archive")');
+  const gallery = upload.indexOf('galleryLabel(secondaryClass, "upload-button-gallery")');
+  expect(archive).toBeGreaterThan(-1);
+  expect(gallery).toBeGreaterThan(archive);
   expect(upload).not.toContain("gallery_option");
   expect(upload).not.toContain("upload.gallery_option_body");
 });
@@ -29,10 +29,15 @@ test("native labels use direct gallery and file selectors", () => {
   expect(upload).not.toContain('accept=".jpg,.jpeg,.jfif,.png,.webp,.heic,.heif,.avif"');
   // Regression a43c7c9 (12 Dec): extension accept replaced the proven
   // generic document picker from 3a2b645 and GPS stopped arriving.
-  expect(upload).not.toContain("showOpenFilePicker");
+  // The generic input alone still arrived redacted on Carmine's Chrome,
+  // so archive now tries File System Access with no image types first.
+  expect(upload).toContain("window.showOpenFilePicker");
+  expect(upload).toContain("excludeAcceptAllOption: false");
+  expect(upload).not.toContain("types:");
+  expect(upload).toContain("originalsRef.current?.click()");
+  expect(upload).toContain("upload-received-diagnosis");
   expect(upload.match(/multiple/g).length).toBeGreaterThanOrEqual(2);
   expect(upload).toContain("htmlFor={galleryId}");
-  expect(upload).toContain("htmlFor={originalsId}");
   expect(upload).toContain('e.currentTarget.value = ""');
 });
 

@@ -416,7 +416,7 @@ function isPlaceholderStopName(name) {
 }
 
 // Evidence for the automatic title, one entry per photo. Only confirmed
-// stops and GPS positions count: an unconfirmed recognition proposal
+// stops and GPS positions count: an unconfirmed legacy hypothesis
 // never titles a trip. Specific places become the subtitle; the title
 // itself is the prevailing locality/municipality, so adding another
 // photo in the same city cannot rename the trip after its last stop.

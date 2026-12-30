@@ -3,21 +3,18 @@
 // leaving the user on whichever trip happened to be open before.
 import { aggregateJourney } from "./aggregation";
 import { mergePhoto } from "./journeyReducer";
-import { primaryProposalCandidate } from "./placeProposal";
 
 function hasPlace(photo) {
   const gps = photo?.gps;
   return Boolean(
     (gps && Number.isFinite(gps.lat) && Number.isFinite(gps.lng) &&
       Math.abs(gps.lat) <= 90 && Math.abs(gps.lng) <= 180) ||
-    (photo?.linkedStopIds || []).length ||
-    primaryProposalCandidate(photo?.placeProposal)
+    (photo?.linkedStopIds || []).length
   );
 }
 
 function hasPosition(photo, stopsById) {
   if (photo?.gps && hasPlace(photo)) return true;
-  if (primaryProposalCandidate(photo?.placeProposal)) return true;
   return (photo?.linkedStopIds || []).some((id) => {
     const stop = stopsById.get(id);
     return stop && Number.isFinite(stop.lat) && Number.isFinite(stop.lng) &&
@@ -38,7 +35,7 @@ function aggregateState(state, photos) {
 // Map each uploaded/updated photo to where aggregation actually put it:
 // an existing or new trip, the undated inbox, or Photos at home. The
 // resulting photos are merged exactly as UPSERT_PHOTOS merges them, so
-// manual dates, saved places and proposals are the real ones.
+// manual dates and saved places are the real ones.
 export function buildUploadSummary(results = [], beforeState = {}) {
   const beforePhotos = beforeState.photos || [];
   const existingIds = new Set(beforePhotos.map((photo) => photo.id));

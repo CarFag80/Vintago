@@ -6,8 +6,7 @@ import { useI18n } from "@/i18n/I18nContext";
 import { formatDayKey, formatTime } from "@/lib/format";
 import PhotoDiagnosis from "@/components/PhotoDiagnosis";
 import PlaceAssigner from "@/components/PlaceAssigner";
-import PlaceProposalCard from "@/components/PlaceProposalCard";
-import DinoPanel from "@/components/DinoPanel";
+import PlacePropagationOffer from "@/components/PlacePropagationOffer";
 import PhotoPreview from "@/components/PhotoPreview";
 import DatelessPhotoActions from "@/components/DatelessPhotoActions";
 import { isDatelessPhoto } from "@/lib/datelessPhoto";
@@ -20,6 +19,7 @@ import {
 
 export default function TimelineDayCard({ dayKey, photos, defaultOpen = true, focusedPhotoId = null }) {
   const [open, setOpen] = useState(defaultOpen);
+  const [savedPlace, setSavedPlace] = useState(null);
   const { state, dispatch } = useJourney();
   const { t, locale } = useI18n();
 
@@ -54,7 +54,7 @@ export default function TimelineDayCard({ dayKey, photos, defaultOpen = true, fo
           </div>
           <div className="min-w-0">
             <div
-              className="text-lg sm:text-xl font-medium text-vintago-ink truncate"
+              className="break-words text-lg font-medium leading-tight text-vintago-ink sm:text-xl"
               style={{ fontFamily: "Outfit, sans-serif", letterSpacing: "-0.01em" }}
             >
               {formatDayKey(dayKey, locale, t("timeline.unknown_date_label"))}
@@ -155,11 +155,11 @@ export default function TimelineDayCard({ dayKey, photos, defaultOpen = true, fo
                         {t("photo.unknown_place")}
                       </span>
                     ) : (
-                      <span className={`inline-flex max-w-full break-words rounded-full px-2.5 py-1 text-xs font-medium ${placeState.kind === "proposed" ? "border border-dashed border-amber-500 bg-amber-50 text-amber-900" : "bg-vintago-moss/15 text-vintago-moss"}`}>
-                        {placeState.kind === "proposed"
-                          ? t("photo.proposed_place", placeState.placeName)
-                          : placeState.kind === "saved_area"
-                            ? t("photo.saved_area", placeState.placeName)
+                      <span className={`inline-flex max-w-full break-words rounded-full px-2.5 py-1 text-xs font-medium ${placeState.kind === "proposed" || placeState.kind === "saved_area" ? "bg-amber-100 text-amber-900" : "bg-vintago-moss/15 text-vintago-moss"}`}>
+                        {placeState.kind === "saved_area"
+                          ? t("photo.saved_area", placeState.placeName)
+                          : placeState.kind === "proposed"
+                            ? t("photo.proposed_place", placeState.placeName)
                             : placeState.kind === "saved"
                               ? t("photo.saved_specific", placeState.placeName)
                               : t("photo.place", placeState.placeName)}
@@ -167,14 +167,8 @@ export default function TimelineDayCard({ dayKey, photos, defaultOpen = true, fo
                     )}
                   </div>
                   {!p.gps && placeState.kind === "missing" && <PhotoDiagnosis photo={p} />}
-                  {placeState.kind === "proposed" && placeState.proposal && (
-                    <PlaceProposalCard photo={p} proposal={placeState.proposal} dayPhotos={photos} compact />
-                  )}
                   {isDatelessPhoto(p) && (placeState.kind === "saved" || placeState.kind === "saved_area" || placeState.kind === "found") && (
                     <DatelessPhotoActions photo={p} primary />
-                  )}
-                  {placeState.kind === "saved_area" && (
-                    <DinoPanel photo={p} allPhotos={state.photos} buttonLabel={t("photo.recognise_specific")} secondary={isDatelessPhoto(p)} />
                   )}
                   {placeState.hasValidPosition && (placeState.primary === "view_map" || placeState.secondary === "view_map") && (
                     <Link
@@ -204,8 +198,8 @@ export default function TimelineDayCard({ dayKey, photos, defaultOpen = true, fo
                   )}
                   {placeState.kind === "missing" ? (
                     <>
-                      <PlaceAssigner photo={p} dayPhotos={photos} />
-                      <DinoPanel photo={p} allPhotos={state.photos} secondary buttonLabel={t("photo.dont_know_recognise")} />
+                      <p className="mt-2 text-sm leading-relaxed text-vintago-ink-soft">{t("photo.manual_first")}</p>
+                      <PlaceAssigner photo={p} dayPhotos={photos} onSaved={(stop) => setSavedPlace({ photoId: p.id, stop })} />
                     </>
                   ) : (
                     <details className="mt-1">
@@ -213,10 +207,15 @@ export default function TimelineDayCard({ dayKey, photos, defaultOpen = true, fo
                         {t("photo.change_place")}
                       </summary>
                       <div className="pb-1">
-                        <DinoPanel photo={p} allPhotos={state.photos} secondary buttonLabel={t("photo.recognise_again")} />
-                        <PlaceAssigner photo={p} dayPhotos={photos} secondary buttonLabel={t("photo.indicate_another")} />
+                        <PlaceAssigner photo={p} dayPhotos={photos} secondary buttonLabel={t("photo.indicate_another")} onSaved={(stop) => setSavedPlace({ photoId: p.id, stop })} />
                       </div>
                     </details>
+                  )}
+                  {savedPlace?.photoId === p.id && (
+                    <div className="mt-3 rounded-2xl border border-vintago-moss/30 bg-vintago-moss/10 p-4" role="status">
+                      <p className="font-semibold text-vintago-ink">{t("place.saved", savedPlace.stop.name)}</p>
+                      <PlacePropagationOffer photo={p} stop={savedPlace.stop} excludeIds={savedPlace.stop.photoIds || [p.id]} />
+                    </div>
                   )}
                   {isDatelessPhoto(p) && !(placeState.kind === "saved" || placeState.kind === "saved_area" || placeState.kind === "found") && (
                     <DatelessPhotoActions photo={p} primary={false} />

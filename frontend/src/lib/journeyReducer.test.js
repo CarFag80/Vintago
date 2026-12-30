@@ -85,7 +85,7 @@ test("upsert replaces instead of duplicating", () => {
   expect(next.photos[0].status).toBe("needs_confirmation");
 });
 
-test("associating a DINO stop links the group and preserves photo GPS", () => {
+test("associating a manual stop links the group and preserves photo GPS", () => {
   const state = {
     ...initialJourneyState,
     hydrated: true,
@@ -95,12 +95,12 @@ test("associating a DINO stop links the group and preserves photo GPS", () => {
     type: "ASSOCIATE_STOP",
     photoIds: ["p1", "p2"],
     stop: {
-      id: "stop_dino",
+      id: "stop_manual",
       name: "abbazia di Farfa",
       lat: 42.222,
       lng: 12.719,
       photoIds: ["p1", "p2"],
-      source: "dino",
+      source: "manual",
       sourceRef: "Q123",
       confirmed: true,
     },
@@ -108,7 +108,7 @@ test("associating a DINO stop links the group and preserves photo GPS", () => {
   expect(next.stops).toHaveLength(1);
   expect(next.photos[0].gps).toEqual({ lat: 42.19, lng: 12.71 });
   expect(next.photos.map((item) => item.status)).toEqual(["confirmed", "confirmed"]);
-  expect(next.photos.map((item) => item.linkedStopIds)).toEqual([["stop_dino"], ["stop_dino"]]);
+  expect(next.photos.map((item) => item.linkedStopIds)).toEqual([["stop_manual"], ["stop_manual"]]);
 
   const reused = journeyReducer(next, {
     type: "ASSOCIATE_STOP",
@@ -119,13 +119,13 @@ test("associating a DINO stop links the group and preserves photo GPS", () => {
       lat: 42.222,
       lng: 12.719,
       photoIds: ["p2"],
-      source: "dino",
+      source: "manual",
       sourceRef: "Q123",
       confirmed: true,
     },
   });
   expect(reused.stops).toHaveLength(1);
-  expect(reused.stops[0].id).toBe("stop_dino");
+  expect(reused.stops[0].id).toBe("stop_manual");
   expect(reused.stops[0].photoIds).toEqual(["p1", "p2"]);
 });
 
@@ -189,15 +189,11 @@ test("manual date survives stripped re-import and prevails", () => {
   expect(state.photos[0]).toMatchObject({ dateTaken: manual.dateTaken, dayKey: "2026-06-15", dateSource: "manual" });
 });
 
-test("specific proposal can replace generic area with one linked stop", () => {
-  const photo = { id: "v", linkedStopIds: ["area"], placeMunicipality: "Città del Vaticano", gps: { lat: 41.9022, lng: 12.4539 }, status: "confirmed" };
+test("manual specific place replaces generic area with one linked stop", () => {
+  const photo = { id: "v", linkedStopIds: ["area"], placeMunicipality: "Città del Vaticano", gps: { lat: 41.9022, lng: 12.4539 }, status: "confirmed", placeProposal: { candidates: [{ name: "Luogo sbagliato", lat: 41.9, lng: 12.45 }] } };
   const area = { id: "area", name: "Città del Vaticano", placeScope: "area", lat: 41.9022, lng: 12.4539, confirmed: true, photoIds: ["v"] };
   let state = { ...initialJourneyState, photos: [photo], stops: [area] };
-  state = journeyReducer(state, { type: "SET_PLACE_PROPOSAL", photoIds: ["v"], proposal: { status: "needs_confirmation", candidates: [{ name: "Piazza San Pietro", lat: 41.9022, lng: 12.4568 }], primaryIndex: 0 } });
-  expect(state.photos[0].placeProposal.candidates[0].name).toBe("Piazza San Pietro");
-  expect(state.photos[0].status).toBe("needs_confirmation");
-
-  const specific = { id: "specific", name: "Piazza San Pietro", placeScope: "specific", source: "dino", lat: 41.9022, lng: 12.4568, confirmed: true, photoIds: ["v"] };
+  const specific = { id: "specific", name: "Piazza San Pietro", placeScope: "specific", source: "manual", lat: 41.9022, lng: 12.4568, confirmed: true, photoIds: ["v"] };
   state = journeyReducer(state, { type: "ADD_STOP", stop: specific });
   expect(state.photos[0].linkedStopIds).toHaveLength(1);
   expect(state.stops[0]).toMatchObject({ name: "Piazza San Pietro", placeScope: "specific" });
@@ -230,34 +226,28 @@ test("placeholder proposal and generic stop are cleaned on hydrate, real/manual 
   expect(cleaned.photos[1]).toMatchObject({ linkedStopIds: ["manual"], status: "confirmed" });
 });
 
-test("mixed stored proposal promotes the real candidate on hydrate", () => {
+test("legacy stored visual proposal is discarded on hydrate, saved data stays", () => {
   const cleaned = journeyReducer(initialJourneyState, {
     type: "HYDRATE",
     payload: {
       photos: [photo({
         gps: null, status: "needs_confirmation",
-        placeProposal: {
-          status: "needs_confirmation", primaryId: "x",
-          candidates: [
-            { id: "x", name: "the photo's place", lat: 41.9, lng: 12.45 },
-            { id: "real", name: "Piazza San Pietro", lat: 41.9022, lng: 12.4568 },
-          ],
-        },
+        placeProposal: { status: "needs_confirmation", primaryId: "real", candidates: [{ id: "real", name: "Piazza di Spagna", lat: 41.9057, lng: 12.4823 }] },
       })],
       stops: [],
     },
   });
-  expect(cleaned.photos[0].placeProposal.primaryId).toBe("real");
-  expect(cleaned.photos[0].status).toBe("needs_confirmation");
+  expect(cleaned.photos[0].placeProposal).toBeNull();
+  expect(cleaned.photos[0].status).toBe("unknown_location");
 });
 
-test("placeholder cannot be persisted as proposal or saved stop", () => {
+test("placeholder cannot be persisted as saved stop; legacy proposal action is ignored", () => {
   const state = { ...initialJourneyState, hydrated: true, photos: [photo({ gps: null, status: "unknown_location" })] };
   const proposed = journeyReducer(state, {
     type: "SET_PLACE_PROPOSAL", photoIds: ["p1"],
     proposal: { status: "needs_confirmation", primaryId: "x", candidates: [{ id: "x", name: "Q12345", lat: 41.9, lng: 12.45 }] },
   });
-  expect(proposed.photos[0].placeProposal).toBeNull();
+  expect(proposed.photos[0].placeProposal).toBeFalsy();
   expect(proposed.photos[0].status).toBe("unknown_location");
 
   const badStop = { id: "bad", name: "il luogo della foto", source: "generic_fallback", placeScope: "area", lat: 41.9, lng: 12.45, confirmed: true, photoIds: ["p1"] };

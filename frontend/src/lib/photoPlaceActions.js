@@ -1,4 +1,4 @@
-import { isRealPlaceName, primaryProposalCandidate } from "./placeProposal";
+import { isRealPlaceName } from "./placeNameValidation";
 
 function normalizeName(name) {
   return String(name || "")
@@ -43,13 +43,12 @@ export function isGenericAreaStop(photo, stop) {
 // One clear next step for a photo, based only on what is already known.
 // The UI renders exactly one primary action for the returned state;
 // changing an already found/saved place stays a quiet secondary option.
-// An unconfirmed recognition proposal is never treated as saved, and a
-// generic saved area is never presented as a specific recognised place.
+// A generic saved area is never presented as the specific place. GPS is
+// automatic; without GPS the next step is manual entry.
 export function photoPlaceState(photo, stops = []) {
   const linkedIds = photo?.linkedStopIds || [];
   const linkedStop =
     (stops || []).find((stop) => linkedIds.includes(stop.id) && (isRealPlaceName(stop.name) || stop.source === "manual")) || null;
-  const candidate = primaryProposalCandidate(photo?.placeProposal);
   const genericArea = isGenericAreaStop(photo, linkedStop);
   const hasValidPosition = isValidPlacePosition(linkedStop) || isValidPlacePosition(photo?.gps);
 
@@ -58,25 +57,9 @@ export function photoPlaceState(photo, stops = []) {
       kind: "saved",
       placeName: linkedStop.name || photo.placeName || "",
       stop: linkedStop,
-      proposal: null,
-      candidate: null,
       genericArea: false,
       hasValidPosition,
       primary: hasValidPosition ? "view_map" : "correct_place",
-      secondary: "change_place",
-    };
-  }
-
-  if (candidate) {
-    return {
-      kind: "proposed",
-      placeName: candidate.name,
-      stop: linkedStop,
-      proposal: photo.placeProposal,
-      candidate,
-      genericArea,
-      hasValidPosition: isValidPlacePosition(candidate),
-      primary: "confirm_place",
       secondary: "change_place",
     };
   }
@@ -86,11 +69,9 @@ export function photoPlaceState(photo, stops = []) {
       kind: "saved_area",
       placeName: linkedStop.name || photo.placeName || "",
       stop: linkedStop,
-      proposal: null,
-      candidate: null,
       genericArea: true,
       hasValidPosition,
-      primary: "recognise_specific",
+      primary: "correct_place",
       secondary: hasValidPosition ? "view_map" : "correct_place",
     };
   }
@@ -100,8 +81,6 @@ export function photoPlaceState(photo, stops = []) {
       kind: "proposed",
       placeName: linkedStop.name || photo.placeName || "",
       stop: linkedStop,
-      proposal: null,
-      candidate: null,
       genericArea,
       hasValidPosition,
       primary: "confirm_place",
@@ -114,8 +93,6 @@ export function photoPlaceState(photo, stops = []) {
       kind: "found",
       placeName: photo.placeName || "",
       stop: null,
-      proposal: null,
-      candidate: null,
       genericArea: false,
       hasValidPosition: true,
       primary: "view_map",
@@ -132,6 +109,6 @@ export function photoPlaceState(photo, stops = []) {
     genericArea: false,
     hasValidPosition: false,
     primary: "indicate_place",
-    secondary: "recognise_place",
+    secondary: null,
   };
 }

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Compass, Map as MapIcon, ScanSearch, TriangleAlert } from "lucide-react";
+import { Compass, Map as MapIcon, MapPin, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import EmptyState from "@/components/EmptyState";
 import TimelineDayCard from "@/components/TimelineDayCard";
@@ -62,7 +62,7 @@ export default function Timeline() {
 
   const otherTrips = aggregation.trips.filter((trip) => trip.key !== activeTrip?.key);
   const firstPlaceToCheck = (currentContextPhotos || []).find(
-    (photo) => photo.placeProposal || !(photo.linkedStopIds || []).length
+    (photo) => !(photo.linkedStopIds || []).length
   );
 
   if (!state.photos.length) return <div className="empty-state-page mx-auto w-full max-w-4xl px-4 py-8 pb-6 sm:px-6 lg:pb-10"><EmptyState icon={Compass} title={t("timeline.empty_title")} description={t("timeline.empty_body")} actionLabel={t("trips.add_photos")} actionTo="/add" testId="timeline-empty" /></div>;
@@ -88,7 +88,7 @@ export default function Timeline() {
         <h1 className="text-2xl font-medium text-vintago-ink sm:text-3xl" style={{ fontFamily: "Outfit, sans-serif" }}>{pageTitle}</h1>
         {currentContext?.kind === "trip" && (firstPlaceToCheck ? (
           <Link to={`/photos?photo=${encodeURIComponent(firstPlaceToCheck.id)}`} className="inline-flex min-h-[52px] items-center gap-2 rounded-full bg-vintago-terracotta px-6 py-3 font-medium text-white hover:bg-vintago-terracotta-light">
-            <ScanSearch size={18} aria-hidden="true" /> {t("context.check_places")}
+            <MapPin size={18} aria-hidden="true" /> {t("context.check_places")}
           </Link>
         ) : (
           <Link to="/map" className="inline-flex min-h-[52px] items-center gap-2 rounded-full bg-vintago-terracotta px-6 py-3 font-medium text-white hover:bg-vintago-terracotta-light">

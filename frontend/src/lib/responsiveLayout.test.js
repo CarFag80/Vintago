@@ -42,13 +42,16 @@ test("upload destinations and focused photo actions stay touchable and wrap", ()
   const upload = read("src/components/UploadDropzone.jsx");
   const timeline = read("src/pages/Timeline.jsx");
   const card = read("src/components/TimelineDayCard.jsx");
-  const panel = read("src/components/DinoPanel.jsx");
+  const panel = read("src/components/PlaceAssigner.jsx");
+  const propagation = read("src/components/PlacePropagationOffer.jsx");
   expect(upload).toContain("flex flex-col gap-2 sm:flex-row sm:flex-wrap");
   expect(upload).toContain("min-h-[52px]");
   expect(timeline).toContain("rounded-2xl");
   expect(card).toContain("scroll-mt-24");
-  expect(panel).toContain("sm:grid-cols-2");
-  expect(panel).toContain("min-h-[48px]");
+  expect(panel).toContain("sm:flex-row");
+  expect(panel).toContain("min-h-[52px]");
+  expect(propagation).toContain("grid-cols-3");
+  expect(propagation).toContain("min-h-[52px]");
 });
 
 test("no artificial empty tail: one tab-bar reserve, no stretched footer", () => {

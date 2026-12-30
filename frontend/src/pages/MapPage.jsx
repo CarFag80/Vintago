@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { MapPin, ScanSearch } from "lucide-react";
+import { MapPin } from "lucide-react";
 import EmptyState from "@/components/EmptyState";
 import JourneyMap from "@/components/JourneyMap";
 import ManualStopForm from "@/components/ManualStopForm";
@@ -17,7 +17,6 @@ import {
   hasVisibleRoute,
   mapPointsForActiveTrip,
   photosForContext,
-  proposalPointsForActiveTrip,
   routePointsForContext,
   stopsForContext,
 } from "@/lib/activeTripMap";
@@ -64,9 +63,8 @@ export default function MapPage() {
     [currentContextPhotos, contextStops, routePoints]
   );
   const firstPlaceToConfirm = (currentContextPhotos || []).find(
-    (photo) => photo.placeProposal || (photo.gps && !(photo.linkedStopIds || []).length)
+    (photo) => photo.gps && !(photo.linkedStopIds || []).length
   );
-  const proposalCount = proposalPointsForActiveTrip(currentContextPhotos || []).length;
 
   const handleMapClick = (latlng) => {
     setEditingStop(null);
@@ -103,9 +101,9 @@ export default function MapPage() {
         <h1 className="text-2xl font-medium tracking-tight text-vintago-ink sm:text-3xl" style={{ fontFamily: "Outfit, sans-serif" }}>
           {pageTitle}
         </h1>
-        {firstPlaceToConfirm || proposalCount > 0 ? (
+        {firstPlaceToConfirm ? (
           <Link to={`/photos?photo=${encodeURIComponent(firstPlaceToConfirm.id)}`} className="inline-flex min-h-[52px] items-center gap-2 rounded-full bg-vintago-terracotta px-6 py-3 font-medium text-white hover:bg-vintago-terracotta-light">
-            <ScanSearch size={18} aria-hidden="true" /> {t("context.confirm_places")}
+            <MapPin size={18} aria-hidden="true" /> {t("context.confirm_places")}
           </Link>
         ) : (
           <button type="button" onClick={() => setFitRequest((value) => value + 1)} className="inline-flex min-h-[52px] items-center rounded-full bg-vintago-terracotta px-6 py-3 font-medium text-white hover:bg-vintago-terracotta-light">
@@ -157,10 +155,6 @@ export default function MapPage() {
               <span className="inline-flex max-w-full items-center gap-2 rounded-full border border-vintago-border/60 bg-vintago-surface px-3 py-1.5 text-xs font-medium leading-tight">
                 <span className="vintago-marker-pin confirmed shrink-0" style={{ width: 12, height: 12, borderWidth: 2 }} />
                 <span className="min-w-0">{t("map.legend_confirmed")}</span>
-              </span>
-              <span className="inline-flex max-w-full items-center gap-2 rounded-full border border-vintago-border/60 bg-vintago-surface px-3 py-1.5 text-xs font-medium leading-tight">
-                <span className="vintago-marker-pin proposal shrink-0" style={{ width: 14, height: 14, borderWidth: 2, fontSize: 14 }} />
-                <span className="min-w-0">{t("map.legend_unconfirmed")}</span>
               </span>
               <span className="inline-flex max-w-full items-center gap-2 rounded-full border border-vintago-border/60 bg-vintago-surface px-3 py-1.5 text-xs font-medium leading-tight">
                 <span className="vintago-marker-pin stop shrink-0" style={{ width: 12, height: 12, borderWidth: 2 }} />

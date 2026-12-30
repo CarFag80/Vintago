@@ -338,6 +338,11 @@ export const translations = {
       saved: (name) => `Place saved: ${name}`,
       without_place: "Photo without a place",
       not_in_route: "Not in the route until you confirm it.",
+      propagate_title: (n) => `${n} nearby photo${n===1?"":"s"} without a place`,
+      propagate_body: (name) => `They were taken at a similar time. Apply ${name} to the selected ones too, or untick any that are elsewhere. Nothing is applied until you confirm.`,
+      propagate_apply: (n) => `Apply to ${n} selected photo${n===1?"":"s"}`,
+      propagate_skip: "No, leave them separate",
+      propagated: (name,n) => `${name} applied to ${n} photo${n===1?"":"s"}` ,
     },
     dino: {
       button: "Recognise the place",
@@ -801,6 +806,11 @@ export const translations = {
       saved: (name) => `Luogo salvato: ${name}`,
       without_place: "Foto senza luogo",
       not_in_route: "Non entra nel percorso finché non lo confermi.",
+      propagate_title: (n) => `${n} foto vicine senza luogo`,
+      propagate_body: (name) => `Sono state scattate a orari vicini. Applica ${name} anche a quelle selezionate, oppure deseleziona quelle di un altro posto. Niente viene applicato finché non confermi.`,
+      propagate_apply: (n) => `Applica a ${n} foto selezionate`,
+      propagate_skip: "No, lasciale separate",
+      propagated: (name,n) => `${name} applicato a ${n} foto`,
     },
     dino: {
       button: "Riconosci il luogo",

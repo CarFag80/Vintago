@@ -5,6 +5,7 @@ import { useJourney } from "@/context/JourneyContext";
 import { useI18n } from "@/i18n/I18nContext";
 import { searchPlaces } from "@/lib/placeSearch";
 import { uid } from "@/lib/format";
+import PlacePropagationOffer from "@/components/PlacePropagationOffer";
 
 // Assign a place by name to one photo without GPS, or to every
 // no-location photo of the same day. Only the typed name leaves the
@@ -18,6 +19,7 @@ export default function PlaceAssigner({ photo, dayPhotos = [], buttonLabel = nul
   const [status, setStatus] = useState("idle"); // idle|searching|empty|error
   const [chosen, setChosen] = useState(null);
   const [scopeDay, setScopeDay] = useState(false);
+  const [savedStop, setSavedStop] = useState(null);
   const resultRef = useRef(null);
 
   const sameDayNoLocation = useMemo(
@@ -68,7 +70,7 @@ export default function PlaceAssigner({ photo, dayPhotos = [], buttonLabel = nul
   const assignStop = (stop) => {
     dispatch({ type: "ADD_STOP", stop });
     toast.success(t("assign.toast_saved", stop.name, stop.photoIds.length));
-    setOpen(false);
+    setSavedStop(stop);
     anchorCurrentPhoto();
     onSaved?.(stop);
     setChosen(null);
@@ -101,11 +103,19 @@ export default function PlaceAssigner({ photo, dayPhotos = [], buttonLabel = nul
     );
     dispatch({ type: "UPDATE_STOP", stop: { ...stop, photoIds } });
     toast.success(t("assign.toast_saved", stop.name, targetPhotos.length));
-    setOpen(false);
+    setSavedStop({ ...stop, photoIds });
     anchorCurrentPhoto();
     onSaved?.({ ...stop, photoIds });
   };
 
+  if (savedStop && !onSaved) {
+    return (
+      <div className="mt-3 rounded-2xl border border-vintago-moss/30 bg-vintago-moss/10 p-4" role="status">
+        <p className="font-semibold text-vintago-ink">{t("proposal.saved", savedStop.name)}</p>
+        <PlacePropagationOffer photo={photo} stop={savedStop} excludeIds={savedStop.photoIds || []} />
+      </div>
+    );
+  }
   if (!open) {
     return (
       <button

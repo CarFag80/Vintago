@@ -21,6 +21,7 @@ import { visibleRecognitionResults } from "@/lib/recognitionResults";
 import { buildPlaceProposal, isRealPlaceName } from "@/lib/placeProposal";
 import PlaceAssigner from "@/components/PlaceAssigner";
 import PlaceProposalCard from "@/components/PlaceProposalCard";
+import PlacePropagationOffer from "@/components/PlacePropagationOffer";
 import { embedImage, fetchReferenceBlob, loadDinoSession } from "@/lib/dinoModel";
 import { nextPhotoToFix } from "@/lib/nextPhotoToFix";
 
@@ -59,6 +60,7 @@ export default function DinoPanel({ photo, allPhotos = [], buttonLabel = null, s
   const [selectedAreaSource, setSelectedAreaSource] = useState("searched_area");
   const [localProposal, setLocalProposal] = useState(null);
   const [associatedName, setAssociatedName] = useState(null);
+  const [associatedStop, setAssociatedStop] = useState(null);
   const [deferred, setDeferred] = useState(false);
   const [noProposal, setNoProposal] = useState(false);
   const abortRef = useRef(null);
@@ -282,6 +284,7 @@ export default function DinoPanel({ photo, allPhotos = [], buttonLabel = null, s
 
   const handleProposalSaved = (candidate) => {
     setAssociatedName(candidate.name);
+    setAssociatedStop(candidate?.id && candidate?.lat != null ? candidate : null);
     setLocalProposal(null);
     setDeferred(false);
     setNoProposal(false);
@@ -596,7 +599,8 @@ export default function DinoPanel({ photo, allPhotos = [], buttonLabel = null, s
           <Link to={`/map?photo=${encodeURIComponent(photo.id)}`} className="mt-3 flex min-h-[52px] w-full items-center justify-center rounded-full bg-vintago-moss px-5 py-3 font-medium text-white">
             {t("photo.view_map")}
           </Link>
-          <button type="button" onClick={() => setAssociatedName(null)} className="mt-2 min-h-[44px] w-full rounded-full px-4 py-2 text-sm font-medium text-vintago-muted underline">
+          {associatedStop && <PlacePropagationOffer photo={photo} stop={associatedStop} excludeIds={usableGroup.map((item) => item.id)} />}
+          <button type="button" onClick={() => { setAssociatedName(null); setAssociatedStop(null); }} className="mt-2 min-h-[44px] w-full rounded-full px-4 py-2 text-sm font-medium text-vintago-muted underline">
             {t("photo.change_place")}
           </button>
         </div>

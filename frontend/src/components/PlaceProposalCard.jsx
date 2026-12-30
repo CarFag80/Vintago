@@ -45,10 +45,7 @@ export default function PlaceProposalCard({
 
   const saveCandidate = (candidate) => {
     if (!candidate || !isRealPlaceName(candidate.name)) return;
-    dispatch({
-      type: "ASSOCIATE_STOP",
-      photoIds: targetPhotoIds,
-      stop: {
+    const stop = {
         id: uid("stop"),
         name: candidate.name,
         date: photo.dateTaken || null,
@@ -63,10 +60,10 @@ export default function PlaceProposalCard({
         sourceRef: candidate.sourceRef,
         confirmed: true,
         createdAt: new Date().toISOString(),
-      },
-    });
+      };
+    dispatch({ type: "ASSOCIATE_STOP", photoIds: targetPhotoIds, stop });
     toast.success(t("proposal.saved", candidate.name));
-    onSaved?.(candidate);
+    onSaved?.(stop);
   };
 
   const defer = () => {

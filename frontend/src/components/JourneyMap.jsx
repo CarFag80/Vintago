@@ -9,7 +9,7 @@ import {
   useMap,
 } from "react-leaflet";
 import L from "leaflet";
-import { MapPin, Trash2 } from "lucide-react";
+import { MapPin } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useJourney } from "@/context/JourneyContext";
 import { useI18n } from "@/i18n/I18nContext";
@@ -17,11 +17,6 @@ import { formatShortDate, uid } from "@/lib/format";
 import { stopFromPhoto } from "@/lib/journeyReducer";
 import { toast } from "sonner";
 import PhotoPreview from "@/components/PhotoPreview";
-import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
-  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader,
-  AlertDialogTitle, AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
 import {
   focusedPhotoMapData,
   mapFitSignature,
@@ -82,46 +77,6 @@ export default function JourneyMap({ onMapClick, drawRoute = false, selectedStop
   const { state, dispatch, aggregation, activeTrip, currentContext } = useJourney();
   const { t, locale } = useI18n();
   const mapRef = useRef(null);
-  const renderPhotoDelete = (photo, placeName = null) => {
-    if (!photo) return null;
-    return (
-      <AlertDialog>
-        <AlertDialogTrigger asChild>
-          <button
-            type="button"
-            data-testid={`popup-delete-photo-${photo.id}`}
-            className="mt-3 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full border border-red-300 bg-white px-4 py-2.5 text-sm font-medium text-red-700"
-          >
-            <Trash2 size={16} aria-hidden="true" /> {t("photos_admin.delete_one")}
-          </button>
-        </AlertDialogTrigger>
-        <AlertDialogContent className="z-[1200] w-[calc(100vw-2rem)] max-w-md min-w-0 overflow-x-hidden overflow-y-auto [grid-template-columns:minmax(0,1fr)] bg-vintago-sand border border-vintago-border rounded-3xl">
-          <AlertDialogHeader className="min-w-0">
-            <AlertDialogTitle className="text-vintago-ink break-words">
-              {t("photos_admin.delete_one_title")}
-            </AlertDialogTitle>
-            <AlertDialogDescription className="min-w-0 text-vintago-ink-soft leading-relaxed">
-              <span className="block font-medium text-vintago-ink">{t("photos_admin.delete_one_details", formatShortDate(photo.dateTaken, locale), placeName || photo.placeName)}</span>
-              <span className="mt-2 block">{t("photos_admin.delete_one_body")}</span>
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel className="min-h-[44px] rounded-full border-vintago-border bg-transparent text-vintago-ink-soft">
-              {t("common.cancel")}
-            </AlertDialogCancel>
-            <AlertDialogAction
-              data-testid={`popup-delete-photo-confirm-${photo.id}`}
-              className="min-h-[44px] rounded-full bg-red-600 hover:bg-red-700 text-white"
-              onClick={() => dispatch({ type: "REMOVE_PHOTO", id: photo.id })}
-            >
-              {t("photos_admin.confirm_delete")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    );
-  };
-
   // Only the open context: switching it must move pins, route and
   // framing there, never mix in another trip or section.
   const focused = useMemo(
@@ -243,7 +198,6 @@ export default function JourneyMap({ onMapClick, drawRoute = false, selectedStop
                     {t("confirm_stop.popup_button")}
                   </button>
                 )}
-                {renderPhotoDelete(p)}
               </div>
             </Popup>
           </Marker>
@@ -286,7 +240,6 @@ export default function JourneyMap({ onMapClick, drawRoute = false, selectedStop
                     <div className="truncate text-xs text-vintago-ink-soft" title={photo.fileName}>
                       {photo.fileName}
                     </div>
-                    {renderPhotoDelete(photo, s.name)}
                   </div>
                 ))}
               </div>

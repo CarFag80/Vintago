@@ -541,11 +541,11 @@ function groupTitleEvidence(evidence) {
       group.municipality &&
       !sameTitleName(localities[0].name, group.municipality) &&
       !hasManualArea &&
-      (specificNames.size >= 2 || leadingLocalityCoverage < 0.5)
+      (specificNames.size >= 1 || leadingLocalityCoverage < 0.5)
     ) {
-      // Several precise stops in one comune title the trip with the
-      // comune/city (Roma), not with one district/locality (Colonna).
-      // Precise stops remain in subtitle/visits. A single manually
+      // Even one precise POI stop titles the trip with its comune/city
+      // (Rieti, Roma), not with a district/locality (Regina Pacis,
+      // Colonna). Precise stops remain in subtitle/visits. A manually
       // chosen area (Farfa) is exempt and keeps its own name.
       displayName = group.municipality;
     }

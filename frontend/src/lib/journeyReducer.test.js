@@ -93,6 +93,49 @@ test("deleting the only photo removes its trip, linked manual place and context"
     .toMatchObject({ context: null, trip: null, changed: true, reason: "empty" });
 });
 
+test("deleting the only photo with zero stops removes the trip and open context", () => {
+  // Exact reported case: "Viaggio del 2025-03-16 · 1 foto · 0 tappe"
+  // stayed open on the world map after its single photo was deleted.
+  const state = {
+    ...initialJourneyState,
+    hydrated: true,
+    photos: [photo({
+      gps: null,
+      status: "unknown_location",
+      linkedStopIds: [],
+      dateTaken: "2025-03-16T12:00:00.000Z",
+      dayKey: "2025-03-16",
+    })],
+    stops: [],
+    currentContext: { kind: "trip", key: "trip:p1", photoIds: ["p1"], title: "Viaggio del 2025-03-16" },
+    activeTripKey: "trip:p1",
+  };
+  expect(aggregateJourney(state).trips).toHaveLength(1);
+
+  const next = journeyReducer(state, { type: "REMOVE_PHOTO", id: "p1" });
+  expect(next.photos).toEqual([]);
+  expect(next.stops).toEqual([]);
+  expect(next.currentContext).toBeNull();
+  expect(next.activeTripKey).toBeNull();
+  const after = aggregateJourney(next);
+  expect(after.trips).toEqual([]);
+  expect(resolveCurrentContext(state.currentContext, after))
+    .toMatchObject({ context: null, trip: null, changed: true, reason: "empty" });
+
+  // A ghost context persisted by an older build is dropped on hydrate.
+  const reopened = journeyReducer(initialJourneyState, {
+    type: "HYDRATE",
+    payload: {
+      photos: [],
+      stops: [],
+      currentContext: state.currentContext,
+      activeTripKey: "trip:p1",
+    },
+  });
+  expect(reopened.currentContext).toBeNull();
+  expect(reopened.activeTripKey).toBeNull();
+});
+
 test("deleting one of two photos keeps the shared manual place and trip", () => {
   const stop = {
     id: "s1", name: "Via del Corso", lat: 41.9009, lng: 12.4803,

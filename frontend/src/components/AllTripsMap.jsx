@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { MapContainer, Marker, Polyline, Popup, TileLayer, useMap } from "react-leaflet";
+import { MapContainer, Marker, Polyline, TileLayer, useMap } from "react-leaflet";
 import L from "leaflet";
 import { useJourney } from "@/context/JourneyContext";
 import { useI18n } from "@/i18n/I18nContext";
 import { formatShortDate } from "@/lib/format";
 import { tripContext } from "@/lib/currentContext";
 import { formatTripTitle } from "@/lib/tripPresentation";
+import { X } from "lucide-react";
 import MapGestureOverlay, { MapInteractionController } from "@/components/MapGestureOverlay";
 
 function pinIcon(offsetIndex = 0) {
@@ -53,6 +54,7 @@ export default function AllTripsMap({ overview }) {
   const { t, locale } = useI18n();
   const points = overview?.points || [];
   const [mapActive, setMapActive] = useState(false);
+  const [selectedPoint, setSelectedPoint] = useState(null);
   const tripsByKey = useMemo(
     () => new Map((aggregation.trips || []).map((trip) => [trip.key, trip])),
     [aggregation.trips]
@@ -67,7 +69,10 @@ export default function AllTripsMap({ overview }) {
   if (!points.length) return null;
   const center = [points[0].lat, points[0].lng];
 
+  const selectedTrip = selectedPoint ? tripsByKey.get(selectedPoint.tripKey) : null;
+  const selectedTitle = selectedTrip ? formatTripTitle(selectedTrip, t) : selectedPoint?.tripTitle;
   return (
+    <>
     <div
       className="all-trips-map-frame relative z-0 isolate w-full overflow-hidden rounded-3xl border border-vintago-border/60 shadow-sm"
       data-testid="all-trips-map"
@@ -90,37 +95,30 @@ export default function AllTripsMap({ overview }) {
           const nearIndex = points.slice(0, index).filter((other) =>
             Math.abs(other.lat - point.lat) < 0.002 && Math.abs(other.lng - point.lng) < 0.002
           ).length;
-          const trip = tripsByKey.get(point.tripKey);
-          const tripTitle = trip ? formatTripTitle(trip, t) : point.tripTitle;
           return (
-            <Marker key={`${point.tripKey}-${point.stopId || point.photoId || index}`} position={[point.lat, point.lng]} icon={pinIcon(nearIndex)}>
-              <Popup autoPan autoPanPaddingTopLeft={[16, 72]} autoPanPaddingBottomRight={[16, 24]} keepInView maxWidth={280} maxHeight={360}>
-                <div className="w-[min(240px,calc(100vw-4rem))] p-3">
-                  <div className="text-xs font-semibold uppercase tracking-[0.18em] text-vintago-terracotta">
-                    {tripTitle}
-                  </div>
-                  <div className="mt-1 break-words text-base font-medium text-vintago-ink" style={{ fontFamily: "Outfit, sans-serif" }}>
-                    {point.name || tripTitle}
-                  </div>
-                  <div className="mt-1 text-xs text-vintago-ink-soft">
-                    {formatShortDate(point.at || point.tripStartAt, locale)}
-                  </div>
-                  {trip && (
-                    <Link
-                      to="/photos"
-                      onClick={() => dispatch({ type: "SET_CURRENT_CONTEXT", context: tripContext(trip) })}
-                      className="mt-3 flex min-h-[44px] w-full items-center justify-center rounded-full bg-vintago-terracotta px-4 py-2.5 text-sm font-medium text-white"
-                    >
-                      {t("summary.open_trip")}
-                    </Link>
-                  )}
-                </div>
-              </Popup>
-            </Marker>
+            <Marker key={`${point.tripKey}-${point.stopId || point.photoId || index}`} position={[point.lat, point.lng]} icon={pinIcon(nearIndex)} eventHandlers={{ click: () => setSelectedPoint(point) }} />
           );
         })}
       </MapContainer>
       <MapGestureOverlay active={mapActive} onChange={setMapActive} t={t} testId="all-trips-map" />
     </div>
+    {selectedPoint && (
+      <section data-testid="all-trips-place-panel" className="relative z-0 mt-3 rounded-t-3xl rounded-b-3xl border border-vintago-border/60 bg-white p-4 shadow-xl">
+        <div className="flex items-start gap-3">
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-semibold uppercase tracking-[0.18em] text-vintago-terracotta">{selectedTitle}</div>
+            <h3 className="break-words text-lg font-semibold text-vintago-ink" style={{ fontFamily: "Outfit, sans-serif" }}>{selectedPoint.name || selectedTitle}</h3>
+            <div className="mt-1 text-xs text-vintago-ink-soft">{formatShortDate(selectedPoint.at || selectedPoint.tripStartAt, locale)}</div>
+          </div>
+          <button type="button" aria-label={t("common.close")} onClick={() => setSelectedPoint(null)} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-vintago-surface-container text-vintago-ink"><X size={20} /></button>
+        </div>
+        {selectedTrip && (
+          <Link to="/photos" onClick={() => dispatch({ type: "SET_CURRENT_CONTEXT", context: tripContext(selectedTrip) })} className="mt-3 flex min-h-[52px] w-full items-center justify-center rounded-full bg-vintago-terracotta px-4 py-3 text-sm font-semibold text-white">
+            {t("summary.open_trip")}
+          </Link>
+        )}
+      </section>
+    )}
+    </>
   );
 }

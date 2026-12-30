@@ -80,6 +80,21 @@ function stopDistanceKm(a, b) {
   const h = Math.sin(dLat/2)**2 + Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dLng/2)**2;
   return 6371 * 2 * Math.asin(Math.sqrt(h));
 }
+// A manually chosen locality/area IS the locality for trip titles.
+// Search providers may attach a different administrative locality
+// (choosing "Farfa · Fara in Sabina" arrived with locality
+// "Castelnuovo di Farfa"), which titled the trip Castelnuovo even
+// though the saved area was Farfa. Normalize on every dedupe, so
+// existing saved stops migrate on hydrate and new selections are
+// stored correctly. Specific POIs keep their locality context, and
+// manual trip titles (state.titles) are never touched here.
+export function normalizeManualAreaStop(stop) {
+  if (!stop || stop.source !== "manual" || !stop.name) return stop;
+  const isLocalityChoice = stop.kind === "locality" || stop.placeScope === "area";
+  if (!isLocalityChoice) return stop;
+  return { ...stop, locality: String(stop.name).trim() };
+}
+
 function preferredStop(a, b) {
   const score = (stop) => {
     let value = 0;
@@ -103,7 +118,7 @@ function preferredStop(a, b) {
 }
 export function dedupeStops(photos = [], stops = []) {
   const merged = [];
-  (stops || []).filter(Boolean).filter((stop) => {
+  (stops || []).filter(Boolean).map(normalizeManualAreaStop).filter((stop) => {
     // Migration: a placeholder saved by the old generic-fallback bug is
     // not a user confirmation. Manual stops keep the user's own name.
     const placeholderGeneric = !isRealPlaceName(stop.name) && stop.source !== "manual" &&
@@ -314,7 +329,7 @@ export function journeyReducer(state, action) {
             lat: incoming.lat,
             lng: incoming.lng,
             source: incoming.source || existing.source,
-            locality: incoming.locality || existing.locality || null,
+            locality: normalizeManualAreaStop(incoming).locality || existing.locality || null,
             municipality: incoming.municipality || existing.municipality || null,
             kind: incoming.kind || existing.kind || null,
             placeScope: incoming.placeScope || existing.placeScope || null,

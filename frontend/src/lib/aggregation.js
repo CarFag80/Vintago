@@ -163,8 +163,10 @@ export function resolvePhotoPosition(photo, stopsById) {
         // Manual confirmed places never inherit locality/municipality
         // from reverse geocoding: choosing Farfa must not title the
         // trip Castelnuovo di Farfa because GPS labelling said so.
-        locality: stop.source === "manual"
-          ? cleanPlaceField(stop.locality) || cleanPlaceField(stop.name)
+        locality: stop.source === "manual" && (stop.kind === "locality" || stop.placeScope === "area")
+          ? cleanPlaceField(stop.name)
+          : stop.source === "manual"
+            ? cleanPlaceField(stop.locality) || cleanPlaceField(stop.name)
           : cleanPlaceField(stop.locality) || cleanPlaceField(photo.placeLocality),
         municipality: stop.source === "manual"
           ? cleanPlaceField(stop.municipality) || cleanPlaceField(stop.locality) || cleanPlaceField(stop.name)

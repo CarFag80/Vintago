@@ -86,7 +86,7 @@ export default function PlaceAssigner({ photo, dayPhotos = [], buttonLabel = nul
       lat: chosen.lat,
       lng: chosen.lng,
       photoIds: targetPhotos.map((p) => p.id),
-      locality: chosen.locality || null,
+      locality: chosen.kind === "locality" ? chosen.name : chosen.locality || null,
       municipality: chosen.municipality || chosen.locality || null,
       kind: chosen.kind || null,
       placeScope: chosen.kind === "locality" ? "area" : "specific",

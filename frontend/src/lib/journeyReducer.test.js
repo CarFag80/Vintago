@@ -545,3 +545,42 @@ test("manual Farfa correction replaces pre-existing Castelnuovo on a no-GPS phot
   expect(late).toBe(next);
   expect(aggregateJourney(late).trips[0].title).toBe("Farfa");
 });
+
+test("manual Farfa area with provider locality Castelnuovo titles trip Farfa, existing data migrates", () => {
+  // Real saved shape behind the 1.0.6 screenshot: badge "Area
+  // salvata: Farfa" but trip titled Castelnuovo di Farfa, because
+  // the search result carried locality Castelnuovo di Farfa.
+  const savedPhoto = photo({
+    gps: null, exifStatus: "no_gps",
+    dateTaken: "2026-10-18T17:31:00.000Z", dayKey: "2026-10-18",
+    status: "confirmed", linkedStopIds: ["farfa"],
+  });
+  const savedStop = {
+    id: "farfa", name: "Farfa", lat: 42.222, lng: 12.719, photoIds: ["p1"],
+    locality: "Castelnuovo di Farfa", municipality: "Fara in Sabina",
+    kind: "locality", placeScope: "area", source: "manual", confirmed: true,
+  };
+  // Even before migration, aggregation must not title it Castelnuovo.
+  expect(aggregateJourney({ photos: [savedPhoto], stops: [savedStop] }).trips[0].title).toBe("Farfa");
+  // Hydrate migrates the persisted stop itself.
+  const hydrated = journeyReducer(initialJourneyState, {
+    type: "HYDRATE",
+    payload: { photos: [savedPhoto], stops: [savedStop], titles: {} },
+  });
+  expect(hydrated.stops[0]).toMatchObject({ name: "Farfa", locality: "Farfa", municipality: "Fara in Sabina" });
+  expect(aggregateJourney(hydrated).trips[0].title).toBe("Farfa");
+  // A manual trip title chosen by the user is never touched.
+  const renamed = journeyReducer(initialJourneyState, {
+    type: "HYDRATE",
+    payload: { photos: [savedPhoto], stops: [savedStop], titles: { p1: "Weekend a Farfa" } },
+  });
+  expect(renamed.titles).toEqual({ p1: "Weekend a Farfa" });
+  expect(aggregateJourney(renamed).trips[0]).toMatchObject({ title: "Weekend a Farfa", titleSource: "manual" });
+  // New manual selection carrying the provider locality is stored clean.
+  const selected = journeyReducer(
+    { ...initialJourneyState, hydrated: true, photos: [{ ...savedPhoto, linkedStopIds: [] }], stops: [] },
+    { type: "ADD_STOP", stop: { ...savedStop } }
+  );
+  expect(selected.stops[0].locality).toBe("Farfa");
+  expect(aggregateJourney(selected).trips[0].title).toBe("Farfa");
+});

@@ -17,6 +17,7 @@ export default function HomeSettings() {
   const [radiusKm, setRadiusKm] = useState(state.home?.radiusKm || 1);
   const [busy, setBusy] = useState(false);
   const [searchStatus, setSearchStatus] = useState("idle");
+  const [open, setOpen] = useState(false);
 
   const useCurrent = () => {
     if (!navigator.geolocation) return toast.error(t("trips.home_error"));
@@ -48,12 +49,12 @@ export default function HomeSettings() {
   const save = () => {
     if (!proposal) return;
     dispatch({ type: "SET_HOME", home: { name: proposal.name, lat: proposal.lat, lng: proposal.lng, radiusKm } });
-    setProposal(null); setResults([]); setQuery("");
+    setProposal(null); setResults([]); setQuery(""); setOpen(false);
     toast.success(t("trips.home_saved", proposal.name));
   };
 
   return (
-    <details className="rounded-3xl border border-vintago-border/60 bg-vintago-surface p-5">
+    <details open={open} onToggle={(event) => setOpen(event.currentTarget.open)} className="rounded-3xl border border-vintago-border/60 bg-vintago-surface p-5">
       <summary className="flex min-h-[48px] cursor-pointer items-center gap-2 font-medium text-vintago-ink">
         <Home size={18} aria-hidden="true" />
         <span className="min-w-0 flex-1 break-words">{t("trips.home_row", state.home?.name || "")}</span>
@@ -94,7 +95,7 @@ export default function HomeSettings() {
         </div>
       )}
       {state.home && !proposal && (
-        <button type="button" onClick={() => dispatch({ type: "SET_HOME", home: null })} className="mt-4 min-h-[44px] text-sm text-red-700">{t("trips.home_remove")}</button>
+        <button type="button" onClick={() => { dispatch({ type: "SET_HOME", home: null }); setOpen(false); }} className="mt-4 min-h-[44px] text-sm text-red-700">{t("trips.home_remove")}</button>
       )}
     </details>
   );

@@ -312,6 +312,13 @@ input, select, textarea { min-width: 0; }
 
 .app-tabbar {
     padding-bottom: var(--vintago-safe-area-bottom);
+    /* Continuous page: compact translucent footer, content scrolls
+       underneath with a light blur. Bottom reserve on .app-main still
+       lets the last content scroll fully above it and stay readable. */
+    background: rgb(252 250 248 / 0.72);
+    -webkit-backdrop-filter: blur(14px) saturate(1.25);
+    backdrop-filter: blur(14px) saturate(1.25);
+    box-shadow: 0 -8px 24px rgb(45 41 38 / 0.06);
 }
 
 /* Empty screens are deliberately centred in the space actually

@@ -7,7 +7,7 @@ import { useI18n } from "@/i18n/I18nContext";
 import { formatShortDate } from "@/lib/format";
 import { tripContext } from "@/lib/currentContext";
 import { formatTripTitle } from "@/lib/tripPresentation";
-import MapGestureOverlay from "@/components/MapGestureOverlay";
+import MapGestureOverlay, { MapInteractionController } from "@/components/MapGestureOverlay";
 
 function pinIcon(offsetIndex = 0) {
   // Nearby places (Via del Corso / Piazza Colonna) would hide each
@@ -72,7 +72,8 @@ export default function AllTripsMap({ overview }) {
       className="all-trips-map-frame relative w-full overflow-hidden rounded-3xl border border-vintago-border/60 shadow-sm"
       data-testid="all-trips-map"
     >
-      <MapContainer center={center} zoom={5} dragging={mapActive} touchZoom={mapActive} doubleClickZoom={mapActive} scrollWheelZoom={mapActive} zoomControl={mapActive} keyboard={mapActive} className="h-full w-full">
+      <MapContainer center={center} zoom={5} dragging={false} touchZoom={false} doubleClickZoom={false} scrollWheelZoom={false} zoomControl keyboard={false} className="h-full w-full">
+        <MapInteractionController active={mapActive} />
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -93,7 +94,7 @@ export default function AllTripsMap({ overview }) {
           const tripTitle = trip ? formatTripTitle(trip, t) : point.tripTitle;
           return (
             <Marker key={`${point.tripKey}-${point.stopId || point.photoId || index}`} position={[point.lat, point.lng]} icon={pinIcon(nearIndex)}>
-              <Popup autoPanPadding={[16, 96]} maxWidth={280}>
+              <Popup autoPan autoPanPaddingTopLeft={[16, 72]} autoPanPaddingBottomRight={[16, 24]} keepInView maxWidth={280} maxHeight={360}>
                 <div className="w-[min(240px,calc(100vw-4rem))] p-3">
                   <div className="text-xs font-semibold uppercase tracking-[0.18em] text-vintago-terracotta">
                     {tripTitle}

@@ -17,7 +17,7 @@ import { formatShortDate, formatTime, uid } from "@/lib/format";
 import { stopFromPhoto } from "@/lib/journeyReducer";
 import { toast } from "sonner";
 import PhotoPreview from "@/components/PhotoPreview";
-import MapGestureOverlay from "@/components/MapGestureOverlay";
+import MapGestureOverlay, { MapInteractionController } from "@/components/MapGestureOverlay";
 import {
   focusedPhotoMapData,
   mapFitSignature,
@@ -132,15 +132,16 @@ export default function JourneyMap({ onMapClick, drawRoute = false, selectedStop
       <MapContainer
         center={initialCenter}
         zoom={initialZoom}
-        dragging={mapActive}
-        touchZoom={mapActive}
-        doubleClickZoom={mapActive}
-        scrollWheelZoom={mapActive}
-        zoomControl={mapActive}
-        keyboard={mapActive}
+        dragging={false}
+        touchZoom={false}
+        doubleClickZoom={false}
+        scrollWheelZoom={false}
+        zoomControl
+        keyboard={false}
         className="w-full h-full"
         whenCreated={(m) => (mapRef.current = m)}
       >
+        <MapInteractionController active={mapActive} />
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -155,7 +156,7 @@ export default function JourneyMap({ onMapClick, drawRoute = false, selectedStop
             icon={p.status === "confirmed" ? ICONS.confirmed : ICONS.unconfirmed}
             ref={(marker) => { if (marker && focusPhotoId === p.id) setTimeout(() => marker.openPopup(), 700); }}
           >
-            <Popup autoPanPadding={[16, 96]} maxWidth={280}>
+            <Popup autoPan autoPanPaddingTopLeft={[16, 72]} autoPanPaddingBottomRight={[16, 24]} keepInView maxWidth={280} maxHeight={360}>
               <div className="w-[min(220px,calc(100vw-4rem))] p-3">
                 <div className="aspect-video w-full overflow-hidden rounded-xl mb-3 bg-vintago-surface-container">
                   <PhotoPreview photo={p} />
@@ -225,7 +226,7 @@ export default function JourneyMap({ onMapClick, drawRoute = false, selectedStop
             icon={L.divIcon({ className: "vintago-route-marker", html: `<div style="width:30px;height:30px;border-radius:999px;background:#B95C3E;color:white;display:flex;align-items:center;justify-content:center;font-weight:700;border:2px solid white;box-shadow:0 1px 6px rgba(0,0,0,.35)">${s.displayNumber}</div>`, iconSize: [30,30], iconAnchor: [15 - (s.pinOffset?.x || 0), 15 - (s.pinOffset?.y || 0)] })}
             ref={(marker) => { if (marker && focused?.photo && (s.photoIds || []).includes(focused.photo.id)) setTimeout(() => marker.openPopup(), 700); }}
           >
-            <Popup autoPanPadding={[16, 96]} maxWidth={320}>
+            <Popup autoPan autoPanPaddingTopLeft={[16, 72]} autoPanPaddingBottomRight={[16, 24]} keepInView maxWidth={320} maxHeight={420}>
               <div className="w-[min(280px,calc(100vw-4rem))] p-3">
                 <div className="text-xs uppercase tracking-[0.18em] text-vintago-terracotta font-semibold mb-1">
                   {t("map.popup_stop")} · {s.source === "manual" ? t("map.popup_manual") : t("map.popup_exif")}

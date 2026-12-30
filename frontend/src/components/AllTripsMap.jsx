@@ -10,7 +10,7 @@ import { formatTripTitle } from "@/lib/tripPresentation";
 import { X } from "lucide-react";
 import MapGestureOverlay, { MapInteractionController } from "@/components/MapGestureOverlay";
 
-function pinIcon(offsetIndex = 0) {
+function pinIcon(point, offsetIndex = 0) {
   // Nearby places (Via del Corso / Piazza Colonna) would hide each
   // other: fan repeated/nearby pins out a few pixels, like the
   // numbered stop pins on the trip map.
@@ -18,7 +18,7 @@ function pinIcon(offsetIndex = 0) {
   const [dx, dy] = offsets[offsetIndex % offsets.length];
   return L.divIcon({
     className: "vintago-marker",
-    html: '<div class="vintago-marker-touch"><div class="vintago-marker-pin stop"></div></div>',
+    html: `<div class="vintago-marker-touch"><div class="vintago-marker-pin ${point?.confirmed === false ? "unconfirmed" : "confirmed"}${point?.source === "manual" ? " manual" : ""}"></div></div>`, 
     iconSize: [44, 44],
     iconAnchor: [22 - dx, 40 - dy],
     popupAnchor: [dx, -38 + dy],
@@ -96,7 +96,7 @@ export default function AllTripsMap({ overview }) {
             Math.abs(other.lat - point.lat) < 0.002 && Math.abs(other.lng - point.lng) < 0.002
           ).length;
           return (
-            <Marker key={`${point.tripKey}-${point.stopId || point.photoId || index}`} position={[point.lat, point.lng]} icon={pinIcon(nearIndex)} eventHandlers={{ click: () => setSelectedPoint(point) }} />
+            <Marker key={`${point.tripKey}-${point.stopId || point.photoId || index}`} position={[point.lat, point.lng]} icon={pinIcon(point, nearIndex)} eventHandlers={{ click: () => setSelectedPoint(point) }} />
           );
         })}
       </MapContainer>
@@ -113,7 +113,7 @@ export default function AllTripsMap({ overview }) {
           <button type="button" aria-label={t("common.close")} onClick={() => setSelectedPoint(null)} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-vintago-surface-container text-vintago-ink"><X size={20} /></button>
         </div>
         {selectedTrip && (
-          <Link to="/photos" onClick={() => dispatch({ type: "SET_CURRENT_CONTEXT", context: tripContext(selectedTrip) })} className="mt-3 flex min-h-[52px] w-full items-center justify-center rounded-full bg-vintago-terracotta px-4 py-3 text-sm font-semibold text-white">
+          <Link to="/photos" onClick={() => dispatch({ type: "SET_CURRENT_CONTEXT", context: tripContext(selectedTrip) })} className="map-place-panel-action mt-3 flex min-h-[52px] w-full items-center justify-center rounded-full bg-vintago-terracotta px-4 py-3 text-sm font-semibold text-white shadow-lg">
             {t("summary.open_trip")}
           </Link>
         )}

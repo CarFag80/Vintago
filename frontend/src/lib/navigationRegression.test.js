@@ -128,7 +128,8 @@ test("Map has no delete action anywhere; Foto keeps confirmed deletion", () => {
   expect(map).toContain("selectedPhoto.placeName || formatShortDate(selectedPhoto.dateTaken, locale)");
   expect(map).not.toContain("fileName");
   expect(map).toContain("map-place-gallery");
-  expect(map).toContain("overflow-y-auto overscroll-contain");
+  expect(map).not.toContain("overflow-y-auto overscroll-contain");
+  expect(map).toContain("map-place-panel-action");
   expect(map).toContain("formatTime(photo.dateTaken, locale)");
   expect(map).toContain('t("map.open_photo")');
 
@@ -180,7 +181,7 @@ test("mobile/desktop layout and PWA shell stay intact without DINO", () => {
   expect(manifest.icons.length).toBeGreaterThanOrEqual(3);
 
   const sw = readRoot("public/service-worker.js");
-  expect(sw).toContain('const CACHE_VERSION = "v17"');
+  expect(sw).toContain('const CACHE_VERSION = "v18"');
   expect(sw).toContain("vintago-dino-v1");
   expect(sw).toContain('key.startsWith("vintago-") && key !== STATIC_CACHE');
   expect(sw).toContain("self.skipWaiting()");

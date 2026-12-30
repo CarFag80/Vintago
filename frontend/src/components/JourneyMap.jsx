@@ -124,7 +124,7 @@ export default function JourneyMap({ onMapClick, drawRoute = false, selectedStop
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusPhotoId]);
   useEffect(() => {
-    if (selected) panelRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    if (selected) panelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [selected]);
 
   const routePoints = useMemo(() => {
@@ -186,7 +186,7 @@ export default function JourneyMap({ onMapClick, drawRoute = false, selectedStop
             key={s.id}
             position={[s.lat, s.lng]}
             zIndexOffset={1000 + s.displayNumber}
-            icon={L.divIcon({ className: "vintago-route-marker", html: `<div style="width:30px;height:30px;border-radius:999px;background:#B95C3E;color:white;display:flex;align-items:center;justify-content:center;font-weight:700;border:2px solid white;box-shadow:0 1px 6px rgba(0,0,0,.35)">${s.displayNumber}</div>`, iconSize: [30,30], iconAnchor: [15 - (s.pinOffset?.x || 0), 15 - (s.pinOffset?.y || 0)] })}
+            icon={L.divIcon({ className: "vintago-route-marker", html: `<div class="vintago-numbered-pin ${s.confirmed === false ? "unconfirmed" : "confirmed"}${s.source === "manual" ? " manual" : ""}">${s.displayNumber}${s.source === "manual" ? '<span class="manual-badge" aria-hidden="true">✎</span>' : ""}</div>`, iconSize: [30,30], iconAnchor: [15 - (s.pinOffset?.x || 0), 15 - (s.pinOffset?.y || 0)] })}
             eventHandlers={{ click: () => setSelected({ type: "stop", id: s.id }) }}
           />
         ))}
@@ -213,9 +213,9 @@ export default function JourneyMap({ onMapClick, drawRoute = false, selectedStop
       <section
         ref={panelRef}
         data-testid="map-place-panel"
-        className="relative z-0 mt-3 max-h-[72dvh] overflow-y-auto overscroll-contain rounded-t-3xl rounded-b-3xl border border-vintago-border/60 bg-white shadow-xl"
+        className="relative z-0 mt-3 scroll-mb-24 scroll-mt-24 rounded-3xl border border-vintago-border/60 bg-white shadow-xl"
       >
-        <div className="sticky top-0 z-10 flex items-start gap-3 bg-white/95 px-4 pb-2 pt-4 backdrop-blur">
+        <div className="flex items-start gap-3 px-4 pb-2 pt-4">
           <div className="min-w-0 flex-1">
             <div className="text-xs font-semibold uppercase tracking-[0.18em] text-vintago-terracotta">
               {selectedStop ? `${t("map.popup_stop")} · ${selectedStop.source === "manual" ? t("map.popup_manual") : t("map.popup_exif")}` : t("map.popup_stop")}
@@ -248,7 +248,7 @@ export default function JourneyMap({ onMapClick, drawRoute = false, selectedStop
             </article>
           ))}
         </div>
-        <div className="sticky bottom-0 z-10 bg-white/95 px-4 pb-4 pt-2 backdrop-blur">
+        <div className="map-place-panel-action z-10 rounded-b-3xl bg-white/95 px-4 pb-4 pt-2 backdrop-blur" data-testid="map-place-panel-action">
           {selectedPhoto && !(selectedPhoto.linkedStopIds || []).length ? (
             <button
               type="button"

@@ -196,10 +196,88 @@ h6 {
     background-color: var(--vintago-moss);
 }
 .vintago-marker-pin.unconfirmed {
-    background-color: #8c8985;
+    background-color: #d97706;
 }
 .vintago-marker-pin.stop {
-    background-color: var(--vintago-terracotta);
+    background-color: var(--vintago-moss);
+}
+.vintago-marker-pin.manual {
+    box-shadow: 0 0 0 2px #fff, 0 0 0 5px var(--vintago-ink), 0 4px 12px rgba(0, 0, 0, 0.25);
+}
+/* Numbered stop pins: colour is confirmation state only (green
+   confirmed, orange to confirm). A place added by the user keeps
+   that colour and adds a dark ring + pencil badge, so origin never
+   masquerades as a third confirmation state. */
+.vintago-numbered-pin {
+    position: relative;
+    width: 30px;
+    height: 30px;
+    border-radius: 999px;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    border: 2px solid #fff;
+    box-shadow: 0 1px 6px rgba(0, 0, 0, 0.35);
+}
+.vintago-numbered-pin.confirmed { background: var(--vintago-moss); }
+.vintago-numbered-pin.unconfirmed { background: #d97706; }
+.vintago-numbered-pin.manual {
+    box-shadow: 0 0 0 2px #fff, 0 0 0 5px var(--vintago-ink), 0 1px 6px rgba(0, 0, 0, 0.35);
+}
+.vintago-numbered-pin .manual-badge {
+    position: absolute;
+    top: -7px;
+    right: -7px;
+    width: 16px;
+    height: 16px;
+    border-radius: 999px;
+    background: #fff;
+    color: var(--vintago-ink);
+    border: 2px solid var(--vintago-ink);
+    font-size: 9px;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.vintago-legend-pin {
+    position: relative;
+    width: 18px;
+    height: 18px;
+    flex: none;
+    border-radius: 999px;
+    color: #fff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    font-weight: 700;
+    border: 2px solid #fff;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+}
+.vintago-legend-pin.confirmed { background: var(--vintago-moss); }
+.vintago-legend-pin.unconfirmed { background: #d97706; }
+.vintago-legend-pin.manual {
+    background: var(--vintago-moss);
+    box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--vintago-ink), 0 1px 4px rgba(0, 0, 0, 0.3);
+}
+.vintago-legend-pin .manual-badge {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    width: 13px;
+    height: 13px;
+    border-radius: 999px;
+    background: #fff;
+    color: var(--vintago-ink);
+    border: 1.5px solid var(--vintago-ink);
+    font-size: 8px;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
 }
 .vintago-marker-pin:hover {
     transform: rotate(-45deg) scale(1.1);
@@ -372,4 +450,13 @@ input, select, textarea { min-width: 0; }
 .home-settings-anchor {
     margin-top: auto;
     padding-top: 1.5rem;
+}
+
+/* Map place panel lives in normal page flow: no nested vertical
+   scroll capturing the gesture. Its action sticks above the fixed
+   translucent tab bar (bottom reserve + breathing room), while the
+   page itself remains free to scroll underneath the footer. */
+.map-place-panel-action {
+    position: sticky;
+    bottom: calc(var(--vintago-bottom-reserve) + 0.75rem);
 }
